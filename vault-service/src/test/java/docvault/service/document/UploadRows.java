@@ -80,7 +80,7 @@ public final class UploadRows {
     }
 
     /** The name of the only file of this upload. */
-    static ObjectName fileName(TestUsers users, String sub, String upload) {
+    public static ObjectName fileName(TestUsers users, String sub, String upload) {
         return users.asUser(
                 sub,
                 tx ->

@@ -1,11 +1,10 @@
 package docvault.service.storage;
 
 import docvault.crypto.KeyBytes;
-import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
-import docvault.crypto.Suite1;
 import docvault.service.db.Sql;
+import docvault.service.db.Tx;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
@@ -17,15 +16,14 @@ import docvault.service.vault.DataKeyName;
 import docvault.service.vault.DataKeys;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.Vaults;
+import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PushbackInputStream;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -37,8 +35,6 @@ import java.util.function.Supplier;
  */
 @Singleton
 public final class StoredObjects {
-
-    private static final Suite1 SUITE = new Suite1();
 
     /** What the first byte of a new file is. */
     private static final int FORMAT_VERSION = 1;
@@ -161,7 +157,8 @@ public final class StoredObjects {
             VaultId vault, StoredObject row, long contentBytes, InputStream content, KeyBytes key) {
         try {
             InputStream locked =
-                    new LockingInputStream(content, contentBytes, key, context(vault, row.id()));
+                    new LockingInputStream(
+                            content, contentBytes, key, KeptFile.context(vault, row.id()));
             store.get().put(row.name(), LockingInputStream.sizeFor(contentBytes), locked);
         } catch (ObjectStoreException e) {
             if (e.fault() == StoreFault.SOURCE_BROKEN) {
@@ -221,59 +218,59 @@ public final class StoredObjects {
      */
     public InputStream open(VaultId vault, SessionName session, ObjectId id) {
         // The transaction can fail after the key is open, and it can run twice.
-        List<KeyBytes> opened = new ArrayList<>();
-        try {
-            StoredObject row =
-                    vaults.withVault(
-                            vault,
-                            session,
-                            (tx, ref, open) -> {
-                                KeyedObject found =
-                                        objects.stored(tx, ref, id)
-                                                .orElseThrow(
-                                                        () -> new Refusal(ErrorCode.NOT_FOUND));
-                                opened.add(opening.open(open, found.key()));
-                                return found.object();
-                            });
-            return content(vault, row, opened.getLast());
+        try (KeptFiles opened = new KeptFiles()) {
+            vaults.withVault(
+                    vault,
+                    session,
+                    (tx, ref, open) -> {
+                        KeyedObject found =
+                                objects.stored(tx, ref, id)
+                                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+                        opened.add(kept(open, found));
+                        return id;
+                    });
+            return opened.of(id).orElseThrow().open();
         } catch (ObjectStoreException e) {
             throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
         } catch (NotOpened | IOException e) {
             throw refusal(ErrorCode.INTERNAL_ERROR, e);
-        } finally {
-            opened.forEach(KeyBytes::close);
         }
     }
 
-    private InputStream content(VaultId vault, StoredObject row, KeyBytes key)
-            throws NotOpened, IOException {
-        InputStream locked =
-                store.get().open(row.name(), SUITE.lockedStreamSize(row.paddedBytes()));
-        try {
-            PushbackInputStream file = new PushbackInputStream(locked);
-            requireFormat(file, row.formatVersion());
-            return PaddingFrame.unwrap(
-                    SUITE.openStream(key, file, context(vault, row.id())), row.paddedBytes());
-        } catch (NotOpened | IOException | RuntimeException e) {
-            locked.close();
-            throw e;
+    private KeptFile kept(OpenVault open, KeyedObject found) {
+        return new KeptFile(store, open.id(), found.object(), opening.open(open, found.key()));
+    }
+
+    /**
+     * Opens the data keys of these files for a work that goes on after a lock. A file that is not
+     * complete any more, or whose data key is lost, is no fault here: the caller asks for each one.
+     *
+     * @param opened gets the files. The caller closes it, also when this fails
+     */
+    public void keep(Tx tx, VaultRef ref, OpenVault open, List<ObjectId> ids, KeptFiles opened) {
+        for (KeyedObject found : objects.storedOf(tx, ref, ids)) {
+            // The vault got a new key after this transaction looked at it. Nothing is lost.
+            if (found.key().epoch() > open.epoch()) {
+                throw new Refusal(ErrorCode.VAULT_LOCKED);
+            }
+            try {
+                opened.add(kept(open, found));
+            } catch (Refusal refusal) {
+                // An older build does not know a newer format. Such a file is whole.
+                if (!(refusal.getCause() instanceof NotOpened fault
+                        && fault.reason() == NotOpened.Reason.NOT_OPENED)) {
+                    throw refusal;
+                }
+            }
         }
     }
 
-    /** The row and the file must name the same format version (docs/spec/02, section 10). */
-    private static void requireFormat(PushbackInputStream file, int formatVersion)
-            throws IOException {
-        int first = file.read();
-        if (first != formatVersion) {
-            throw new IOException("the file has another format version than its row");
-        }
-        file.unread(first);
-    }
-
-    private static LockContext context(VaultId vault, ObjectId id) {
-        DataKeyName name = StoredObjectDao.keyName(id);
-        return new LockContext.Content(
-                vault.value(), name.recordType(), name.recordId(), name.part(), name.version());
+    /** True while the own vault has this file with its data key. It needs only the login. */
+    public boolean isStored(ObjectId id) {
+        return sql.asUser(tx ->
+                rows.mine(tx)
+                        .filter(ref -> !objects.storedOf(tx, ref, List.of(id)).isEmpty())
+                        .isPresent());
     }
 
     private static Refusal refusal(ErrorCode code, Exception cause) {

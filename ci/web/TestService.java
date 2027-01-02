@@ -20,8 +20,8 @@ import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
 /**
- * Stands for vault-service behind the image "web" (ci/test-web-proxy.sh). It keeps no body. Each path
- * without an own meaning gives the request back, so the test sees what "web" forwards.
+ * Stands for vault-service behind the image "web" (ci/test-web-proxy.sh). It keeps no body. Each
+ * path without an own meaning gives the request back, so the test sees what "web" forwards.
  *
  * <pre>TestService word-of-the-key-files file-with-own-headers port=key-file...</pre>
  */
@@ -32,6 +32,9 @@ public final class TestService {
     private static final String REQUEST_ID = "00000000-0000-4000-8000-000000000000";
 
     private final List<String> ownHeaders;
+
+    /** The browser of the last part of an export went away before the end. */
+    private volatile boolean isBrowserGone;
 
     private TestService(List<String> ownHeaders) {
         this.ownHeaders = ownHeaders;
@@ -65,6 +68,7 @@ public final class TestService {
         server.setHttpsConfigurator(new HttpsConfigurator(context));
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/", this::answer);
+        server.createContext("/api/exports/", this::sendPart);
         server.start();
     }
 
@@ -77,11 +81,12 @@ public final class TestService {
                 case "PUT /api/vault/checks/TEST/unlock-key" -> {
                     String digest = digestOfBody(exchange);
                     // A file that web makes for this body stays open until the answer.
-                    pause();
+                    pause(3000);
                     send(exchange, 200, digest);
                 }
                 case "GET /api/uploads/TEST/content" -> sendBody(exchange);
                 case "GET /api/TEST-missing" -> exchange.sendResponseHeaders(404, -1);
+                case "GET /api/TEST-gone" -> send(exchange, 200, "gone: " + isBrowserGone);
                 case "GET /api/TEST-own-headers" -> {
                     addOwnHeaders(exchange);
                     send(exchange, 200, target);
@@ -89,6 +94,28 @@ public final class TestService {
                 default -> send(exchange, 200, requestOf(exchange));
             }
         }
+    }
+
+    /**
+     * A part of an export has no length. This one never has its end: TEST-cut breaks after its
+     * first bytes, and each other one goes on until nobody takes it.
+     */
+    private void sendPart(HttpExchange exchange) throws IOException {
+        isBrowserGone = false;
+        exchange.sendResponseHeaders(200, 0);
+        OutputStream out = exchange.getResponseBody();
+        boolean isCut = exchange.getRequestURI().getPath().contains("/TEST-cut/");
+        try {
+            do {
+                out.write("CANARY-part\n".getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                pause(20);
+            } while (!isCut);
+        } catch (IOException e) {
+            isBrowserGone = true;
+        }
+        // To close the exchange would write a good end. After a fault the server cuts.
+        throw new IOException("the part has no end");
     }
 
     private void addOwnHeaders(HttpExchange exchange) {
@@ -103,10 +130,9 @@ public final class TestService {
         return exchange.getRequestURI()
                 + "\n"
                 + exchange.getRequestHeaders().entrySet().stream()
-                        .flatMap(
-                                header ->
-                                        header.getValue().stream()
-                                                .map(value -> header.getKey() + ": " + value))
+                        .flatMap(header ->
+                                header.getValue().stream()
+                                        .map(value -> header.getKey() + ": " + value))
                         .collect(Collectors.joining("\n", "", "\n"));
     }
 
@@ -119,9 +145,9 @@ public final class TestService {
         }
     }
 
-    private static void pause() throws IOException {
+    private static void pause(int milliseconds) throws IOException {
         try {
-            Thread.sleep(3000);
+            Thread.sleep(milliseconds);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException(e);

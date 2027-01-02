@@ -3,6 +3,8 @@
 # first part of T-UPL-02: a body of 50 MB with a marker goes through web in both directions, slowly, and
 # web writes it to no file. The same for a body of 32 bytes, the size of an unlock key. The part of
 # vault-service is in ci/search-stack.sh.
+# T-DOC-20: a part of an export that breaks in the middle is a failed download behind web too, and the
+# service hears that the browser went away.
 # Also: a service that is stopped or hangs, limits, the forwarded headers and paths, the certificate of the
 # service, its new address, and a log without a path. Planted faults in web/nginx.conf must turn the named
 # cases red.
@@ -393,6 +395,36 @@ test_small_body() {
   same "32 bytes to the service arrive" "200 32 $(sha256sum <"$work/key" | cut -d ' ' -f 1)" "$status $(<"$work/body")"
 }
 
+# The numbers of curl: 18 and 56 for a connection that ends too early, 92 for a stream of HTTP/2.
+test_cut_part() {
+  local code=0
+  start_all
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --output "$work/body" \
+    "$page/api/exports/TEST-cut/parts/1" || code=$?
+  if [[ $code =~ ^(18|56|92)$ ]]; then code=failed; fi
+  same "a part of an export that breaks is a failed download" "failed CANARY-part" "$code $(<"$work/body")"
+}
+
+test_browser_gone() {
+  local pid end
+  start_all
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 60 --no-buffer --output "$work/part" \
+    "$page/api/exports/TEST-long/parts/1" &
+  pid=$!
+  end=$((SECONDS + 30))
+  until [[ -s $work/part || $SECONDS -ge $end ]]; do sleep 0.1; done
+  ask /api/TEST-gone app.localhost
+  same "a part runs while the browser takes it" "gone: false" "$(<"$work/body")"
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  end=$((SECONDS + 10))
+  until [[ $(<"$work/body") == "gone: true" || $SECONDS -ge $end ]]; do
+    sleep 0.1
+    ask /api/TEST-gone app.localhost
+  done
+  same "the service hears that the browser went away" "gone: true" "$(<"$work/body")"
+}
+
 # Runs all functions, so one log shows each fault.
 run() { # function...
   local cases red=0
@@ -417,6 +449,8 @@ test_planted_faults() {
   plant $'a service with another name\na service with a certificate of another CA' \
     's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
   plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
+  plant "a part of an export that breaks is a failed download" \
+    's/proxy_http_version 1.1/proxy_http_version 1.0/' test_cut_part
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
   plant "web finds the new address of the service" 's/ valid=2s//' test_new_address
   plant "web finds the new address of the service" 's/ valid=2s/ valid=20s/' test_new_address
@@ -443,6 +477,7 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_long_file test_new_address all_cases test_certificate test_outage test_stream test_small_body
+run test_long_file test_new_address all_cases test_certificate test_outage test_stream test_small_body \
+  test_cut_part test_browser_gone
 test_planted_faults
 echo "All planted faults were found"

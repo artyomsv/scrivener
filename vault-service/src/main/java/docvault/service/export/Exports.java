@@ -29,6 +29,7 @@ class Exports {
     private final StoredOriginals originals;
     private final AccessLog log;
     private final ExportPlans plans;
+    private final PartStreams streams;
     private final ExportLimits limits;
 
     @Inject
@@ -39,6 +40,7 @@ class Exports {
             StoredOriginals originals,
             AccessLog log,
             ExportPlans plans,
+            PartStreams streams,
             ExportLimits limits) {
         this.user = user;
         this.vault = vault;
@@ -46,12 +48,17 @@ class Exports {
         this.originals = originals;
         this.log = log;
         this.plans = plans;
+        this.streams = streams;
         this.limits = limits;
     }
 
     /** After a refusal the older plan of this person is as it was, and the check is not used. */
     ExportView start() {
         Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
+        // The plan of the running part would go, and the person could not load the next one.
+        if (streams.isRunning(login.sub())) {
+            throw new Refusal(ErrorCode.STATE_CONFLICT);
+        }
         // Before the plan is kept, so the answer never names a later end than the real one.
         Instant endsAt = Instant.now().plus(limits.planTtl());
         try (ExportPlans.Request request = plans.start(login)) {

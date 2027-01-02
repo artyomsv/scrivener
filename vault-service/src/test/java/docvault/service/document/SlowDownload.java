@@ -8,6 +8,7 @@ import docvault.service.web.PacedOutput;
 import io.quarkus.vertx.utils.VertxOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -19,7 +20,7 @@ import javax.net.ssl.SSLSocket;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /** A download by hand, because the client of Java takes an answer as fast as it can. */
-final class SlowDownload implements AutoCloseable {
+public final class SlowDownload implements AutoCloseable {
 
     private static final Duration LIMIT = Duration.ofSeconds(30);
 
@@ -32,7 +33,7 @@ final class SlowDownload implements AutoCloseable {
     private final SSLSocket socket;
 
     /** Sends the request and reads nothing. */
-    SlowDownload(TestBrowser browser, String path) throws IOException {
+    public SlowDownload(TestBrowser browser, String path) throws IOException {
         this();
         request(browser, path);
     }
@@ -68,7 +69,7 @@ final class SlowDownload implements AutoCloseable {
     }
 
     /** The connection takes no more bytes, because the browser reads nothing. */
-    static void waitUntilTheWriterWaits() throws InterruptedException {
+    public static void waitUntilTheWriterWaits() throws InterruptedException {
         waitUntilSteady(() -> writersIn(VertxOutputStream.class, "awaitWriteable") > 0);
     }
 
@@ -111,6 +112,11 @@ final class SlowDownload implements AutoCloseable {
         }
         assertTrue(head.toString().startsWith("HTTP/1.1 200 "), head::toString);
         return answer.readAllBytes();
+    }
+
+    /** Reads the rest of the connection and keeps nothing. Gives the number of its bytes. */
+    public long drained() throws IOException {
+        return socket.getInputStream().transferTo(OutputStream.nullOutputStream());
     }
 
     @Override

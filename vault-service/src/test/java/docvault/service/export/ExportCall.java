@@ -80,8 +80,9 @@ record ExportCall(TestBrowser browser) {
         return browser.send("POST", path, body, headers.toArray(String[]::new));
     }
 
+    /** A part that is given by mistake is large, and the report of a test holds its message. */
     static void assertRefused(int status, String code, HttpResponse<String> answer) {
-        assertEquals(status, answer.statusCode(), answer::body);
+        assertEquals(status, answer.statusCode(), () -> "%.200s".formatted(answer.body()));
         assertEquals(code, new JsonObject(answer.body()).getString("code"));
     }
 }

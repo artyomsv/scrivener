@@ -20,6 +20,7 @@ import docvault.service.web.Refusal;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -114,6 +115,25 @@ class StoredObjectReadTest {
         test.store.files.replaceAll((name, bytes) -> new byte[0]);
 
         assertRefused(ErrorCode.INTERNAL_ERROR, () -> test.open(owner, file));
+    }
+
+    /** One byte more is a changed file, and no storage that does not answer. */
+    @Test
+    void aLongerFileDoesNotOpen() {
+        test.store.files.replaceAll((name, bytes) -> Arrays.copyOf(bytes, bytes.length + 1));
+
+        Refusal refusal = assertRefused(ErrorCode.INTERNAL_ERROR, () -> test.open(owner, file));
+
+        assertInstanceOf(IOException.class, refusal.getCause());
+    }
+
+    @Test
+    void aShorterFileBreaksTheStream() throws IOException {
+        test.store.files.replaceAll((name, bytes) -> Arrays.copyOf(bytes, bytes.length - 1));
+
+        try (InputStream content = test.open(owner, file)) {
+            assertThrows(IOException.class, content::readAllBytes);
+        }
     }
 
     /** Nobody gets a cut or changed content that looks complete. */
