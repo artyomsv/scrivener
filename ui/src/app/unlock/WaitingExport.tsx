@@ -20,7 +20,7 @@ function GoodUntil({ endsAt }: { endsAt: string }): ReactElement | null {
     };
   }, []);
   // Nobody has to unlock for a part that cannot come any more.
-  if (now >= Date.parse(endsAt)) return null;
+  if (now < 0 && now >= Date.parse(endsAt)) return null;
   return <p className={styles["reason"]}>{text("unlock.export_waits")}</p>;
 }
 

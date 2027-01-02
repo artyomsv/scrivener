@@ -114,9 +114,6 @@ export function ExportParts({
               last: fileNameOf(count),
             })}
           </p>
-          <p className={styles["small"]}>
-            {text("export.missing_number", { first: fileNameOf(1) })}
-          </p>
           <p className={styles["small"]}>{text("export.missing_file")}</p>
           <p className={styles["small"]}>
             <strong>{text("export.missing_what_now")}</strong>
@@ -137,6 +134,9 @@ export function ExportParts({
           </p>
           <Disclosure title={text("export.not_inside")}>
             <NotInside />
+            <p className={styles["small"]}>
+              {text("export.missing_number", { first: fileNameOf(1) })}
+            </p>
           </Disclosure>
           <Disclosure title={text("export.inside")}>
             <Inside />

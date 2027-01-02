@@ -574,7 +574,7 @@ msgstr "{count, plural, one {Sie brauchen die Datei {last}.} other {Sie brauchen
 
 #. js-lingui-explicit-id
 msgid "export.missing_number"
-msgstr "Öffnen Sie README.txt in {first}. Die Zahl «Uploads ohne Original» muss 0 sein. Sonst fehlt in diesem Export eine Datei, die Sie hochgeladen haben."
+msgstr "Öffnen Sie README.txt in {first}. Die Zahl «Dateien ohne Original» muss 0 sein. Sonst fehlt in diesem Export eine Datei, die Sie hochgeladen haben."
 
 #. js-lingui-explicit-id
 msgid "export.missing_file"

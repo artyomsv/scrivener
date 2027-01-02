@@ -41,7 +41,7 @@ export function useParts(
 
   const hasEnded = data?.partRunning === false;
   useEffect(() => {
-    if (hasEnded) noteEnded(exportId);
+    if (hasEnded && exportId === "") noteEnded(exportId);
   }, [hasEnded, exportId]);
 
   async function start(part: number): Promise<void> {
