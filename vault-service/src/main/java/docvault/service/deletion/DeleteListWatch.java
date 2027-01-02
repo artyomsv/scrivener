@@ -162,13 +162,13 @@ class DeleteListWatch {
         }
         // An entry that is gone and comes back later is a new alarm. One that S3 did not give out
         // in this look is not gone.
-        told.removeIf(name -> !wrong.contains(name) && !look.isUnread(name));
+        told.retainAll(wrong);
         look.first().ifPresent(bad -> notChecked(bad.fault(), Optional.of(bad.entry())));
         SafeLog.info(
                 LogEvent.DELETE_LIST_CHECKED,
                 new NumberField(NumberField.Name.COUNT, names.files().size()),
                 new NumberField(NumberField.Name.WITH_TARGET, wrong.size()));
-        return look.hasStoreFault() ? AFTER_A_FAULT : DAY;
+        return DAY;
     }
 
     /**

@@ -41,7 +41,7 @@ class RestoredMethods {
         boolean hasAnother =
                 all.stream()
                         .anyMatch(method ->
-                                method.state() == MethodState.ACTIVE
+                                old.isEmpty()
                                         && !old.contains(method.id().value()));
         Map<MethodId, RestoredUse> uses = new HashMap<>();
         for (StoredMethod method : all) {

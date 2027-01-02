@@ -47,7 +47,7 @@ WITH gone AS (
   DELETE FROM vault.deletion_task t
    USING vault.unlock_method m
    WHERE t.sub = current_setting('docvault.sub') AND t.target_type = 'UNLOCK_METHOD'
-     AND t.state = 'PLANNED' AND NOT t.after_restore AND m.id = t.target_id AND m.state = 'ACTIVE'
+     AND t.state = 'PLANNED' AND m.id = t.target_id AND m.state = 'ACTIVE'
   RETURNING 1)
 SELECT 'permits taken back: ' || count(*) AS changed FROM gone \gset
 \else

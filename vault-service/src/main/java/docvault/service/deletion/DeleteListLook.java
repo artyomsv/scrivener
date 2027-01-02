@@ -3,6 +3,7 @@ package docvault.service.deletion;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.DeleteListFile;
 import docvault.service.storage.ObjectStoreException;
+import docvault.service.storage.StoreFault;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -47,11 +48,14 @@ final class DeleteListLook {
             faultsInARow = 0;
             keep(file, e.fault());
         } catch (ObjectStoreException e) {
+            if (e.fault() == StoreFault.OTHER) {
+                throw e;
+            }
             hasStoreFault = true;
             keep(file, e.fault());
             faultsInARow++;
-            if (faultsInARow % FAULTS_IN_A_ROW == 0) {
-                list.names(1);
+            if (faultsInARow % FAULTS_IN_A_ROW == 0 && e.fault() != StoreFault.UNREACHABLE) {
+                throw e;
             }
         }
         return Optional.empty();
