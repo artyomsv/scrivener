@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** What a person sees during a login. It keeps the cookies of each host, as a browser does. */
 final class Browser implements AutoCloseable {
@@ -106,15 +107,19 @@ final class Browser implements AutoCloseable {
     }
 
     /** The same for JSON. Each call is a new action. */
-    int postToTheApp(String path, String json) throws IOException, InterruptedException {
+    int postToTheApp(String path, String json, String... headers)
+            throws IOException, InterruptedException {
+        Stream<String> ofEachCall =
+                Stream.of(
+                        "Content-Type",
+                        "application/json",
+                        "Idempotency-Key",
+                        UUID.randomUUID().toString());
         return sendToTheApp(
                 "POST",
                 path,
                 BodyPublishers.ofString(json),
-                "Content-Type",
-                "application/json",
-                "Idempotency-Key",
-                UUID.randomUUID().toString());
+                Stream.concat(ofEachCall, Stream.of(headers)).toArray(String[]::new));
     }
 
     /** Opens a file of the app. The caller reads it as slowly as it wants. */

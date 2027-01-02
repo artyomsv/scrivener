@@ -51,6 +51,8 @@ export interface CallOptions<Name extends Method = Method> {
   ownCode?: string;
   /** Needed for creating POST calls. Made once per form opening, not per click. */
   idempotencyKey?: string;
+  /** `loginMark` of `Me`: the login that the files in the body are of. The service refuses each other one. */
+  loginMark?: string;
   /** Instead of fetch, which gives no progress for a body. Only api/upload.ts needs it. */
   transport?: Transport;
 }
@@ -74,7 +76,7 @@ function addressOf(path: ApiPath, options: CallOptions): string {
 }
 
 function headersOf(method: Method, options: CallOptions): Headers {
-  const { json, raw, userAction, checkId, idempotencyKey } = options;
+  const { json, raw, userAction, checkId, idempotencyKey, loginMark } = options;
   // With this header, Quarkus answers 499 and does not send the call to the login.
   const headers = new Headers({ "X-Requested-With": "JavaScript" });
   if (method !== "GET") headers.set("X-Docvault-Request", "1");
@@ -83,6 +85,7 @@ function headersOf(method: Method, options: CallOptions): Headers {
   if (idempotencyKey !== undefined) {
     headers.set("Idempotency-Key", idempotencyKey);
   }
+  if (loginMark !== undefined) headers.set("X-Docvault-Login", loginMark);
   if (json !== undefined) headers.set("Content-Type", "application/json");
   if (raw !== undefined) {
     headers.set("Content-Type", "application/octet-stream");

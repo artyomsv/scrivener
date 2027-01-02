@@ -121,6 +121,14 @@ final class KeycloakBrowser {
         return exchange(HttpRequest.newBuilder(address), address);
     }
 
+    /** The same for something that waited in the page of this login. */
+    HttpResponse<String> getFor(String loginMark, String path)
+            throws IOException, InterruptedException {
+        URI address = URI.create(APP + path);
+        return exchange(
+                HttpRequest.newBuilder(address).header("X-Docvault-Login", loginMark), address);
+    }
+
     /** One request from our page, without a body. */
     HttpResponse<String> post(String path) throws IOException, InterruptedException {
         URI address = URI.create(APP + path);

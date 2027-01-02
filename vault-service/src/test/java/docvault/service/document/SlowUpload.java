@@ -27,6 +27,16 @@ final class SlowUpload implements AutoCloseable {
 
     /** Sends the headers and the first part of the body. */
     SlowUpload(UploadCall call, String upload, long length, byte[] first) throws IOException {
+        this(
+                call,
+                "PUT " + UploadCall.contentOf(upload),
+                "Content-Type: application/octet-stream",
+                "Content-Length: " + length);
+        send(first);
+    }
+
+    /** Sends only the headers. Each of them is a whole line. */
+    SlowUpload(UploadCall call, String methodAndPath, String... headers) throws IOException {
         String certificate =
                 ConfigProvider.getConfig().getValue("docvault.tls.certificate", String.class);
         socket =
@@ -38,17 +48,15 @@ final class SlowUpload implements AutoCloseable {
         String head =
                 String.join(
                         "\r\n",
-                        "PUT " + UploadCall.contentOf(upload) + " HTTP/1.1",
+                        methodAndPath + " HTTP/1.1",
                         "Host: localhost:8443",
                         "Cookie: " + call.browser().cookies(),
                         "X-Docvault-Request: 1",
                         "Origin: https://localhost:8443",
-                        "Content-Type: application/octet-stream",
-                        "Content-Length: " + length,
+                        String.join("\r\n", headers),
                         "",
                         "");
-        socket.getOutputStream().write(head.getBytes(StandardCharsets.US_ASCII));
-        send(first);
+        send(head.getBytes(StandardCharsets.US_ASCII));
         answer =
                 new BufferedReader(
                         new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));

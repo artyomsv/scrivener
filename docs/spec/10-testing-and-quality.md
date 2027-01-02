@@ -169,6 +169,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A. It is a new user for each route, because `POST /api/vault` gives it a vault. Before each attack, the test looks if each attacker still has a vault or still has none.
 5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
+7. For a route that needs the login of the file (`x-login-mark`), each attacker sends a valid request with the mark of A. Answer: 409 `other_login`, and no row changes.
 
 If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be the same answer for an ID of A and a random ID.
 
@@ -384,6 +385,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-UPL-04 | File type by content: a renamed program, a PDF with a ZIP in it, an image with a wrong name, HEIC, PDF with a password | 2, 3 |
 | T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean | 3 |
 | T-UPL-06 | A large body that the service refuses, through `web`: 50 times from another origin and 50 times over the limit of JSON, the caller gets the code of the service and never 502. The next request of another caller works each time | 3 |
+| T-UPL-07 | Login of the file (03, section 10): an announcement with the mark of A and the login of B, without a mark and with two marks is refused, and there is no row and no object. The refusal comes before the body and before the old answer of the same `Idempotency-Key`, but after a `Content-Length` over L20 and after a wrong content type. A renewed token and a fresh login still send. The mark is in no log, no error text and no table. After the refusal, the page drops all files and sends none again. In the browser with two people: the login changes between the answer of `GET /api/me` and the announcement | 2, 4 |
 | T-DOC-01 | OCR gives text and places; a click on a value marks the right place. German language is set; an empty setting fails the start | 3, 4 |
 | T-DOC-02 | Year rule: paper dated 1970 *for* the year 1969 goes to 1969 | 1, 3 |
 | T-DOC-03 | Split: proposal, changed ranges, reject; the original has the same hash after it | 3, 4 |
@@ -756,7 +758,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-16 | M | 01, 05 | T-DOC-13, T-SES-11 |
 | FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
 | FR-18 | M | 01 | T-VCO-09 |
-| FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
+| FR-20 | M | 05, 08 | T-UPL-01, T-UPL-07, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
 | FR-22 | M | 05 | T-DOC-01, T-DOC-16, T-DOC-17, T-DOC-18, T-JOB-10 |
 | FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07, T-PAC-10 |
@@ -823,7 +825,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
 | NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ARC-41, T-ISO-01 |
-| NFR-11 | 01, 02 | T-SES-11, T-ISO-01 |
+| NFR-11 | 01, 02 | T-SES-11, T-ISO-01, T-UPL-07 |
 | NFR-12 | 02 | T-ARC-10, T-ISO-04, T-ISO-05, T-ISO-06, T-OPS-01 |
 | NFR-13 | 01, 02 | T-ISO-07 |
 | NFR-14 | 03 | T-ISO-01, T-ISO-02, T-ISO-03, T-ARC-08 |

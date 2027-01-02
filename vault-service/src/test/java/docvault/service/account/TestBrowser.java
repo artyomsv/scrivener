@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,6 +33,7 @@ public final class TestBrowser {
     private final String address;
     private String cookies = "";
     private String token = "";
+    private String idToken = "";
 
     /** The address is only the origin, for example "https://localhost:8443". */
     TestBrowser(HttpClient client, String address) {
@@ -88,7 +90,24 @@ public final class TestBrowser {
                 location(back),
                 () -> "The service refused the login: " + log.codesOf("login_refused"));
         cookies = cookiesOf(back);
+        this.idToken = idToken;
         return this;
+    }
+
+    /**
+     * The mark of the login of this browser, as GET /api/me gives it, but without a request.
+     * UploadOwnerTest compares both.
+     */
+    public String loginMark() {
+        JsonObject claims = new JsonObject("{" + idToken + "}");
+        return LoginMark.of(
+                new Login(
+                        claims.getString("sub", ""),
+                        claims.getString("sid", ""),
+                        Instant.EPOCH,
+                        false,
+                        null,
+                        null));
     }
 
     private static String wordOf(HttpResponse<String> toKeycloak, Pattern word) {

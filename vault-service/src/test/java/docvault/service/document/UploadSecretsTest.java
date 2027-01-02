@@ -24,6 +24,7 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
+import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +36,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** The name of a file is in no log line, no error answer and no table in a readable form. */
+/**
+ * The name of a file and the mark of a login are in no log line, no error answer and no table in a
+ * readable form.
+ */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
@@ -43,6 +47,8 @@ import org.junit.jupiter.api.Test;
 class UploadSecretsTest {
 
     private static final String NAME = "CANARY-upload-name.pdf";
+
+    private static final String OTHER_MARK = "CANARY-login-mark-000";
 
     /** The rows of both tests are in the database at the same time. */
     private static final String PLANTED_NAME = "CANARY-planted-name.pdf";
@@ -78,6 +84,7 @@ class UploadSecretsTest {
     /** A good request, and one for each kind of refusal. */
     @Test
     void theNameIsInNoLogNoErrorAndNoTable() throws Exception {
+        String own = browser.browser().me().getString("loginMark");
         UUID key = UUID.randomUUID();
         String good = file("CANARY-folder/" + NAME, 1, PDF).encode();
         String broken = "{\"name\": \"" + NAME + "\", \"" + NAME + "\": 1}";
@@ -95,15 +102,20 @@ class UploadSecretsTest {
                     assertRefused(400, "invalid_field", browser.announce(file(NAME, 0, PDF)));
                     assertRefused(
                             400, "malformed_request", browser.announce(broken, UUID.randomUUID()));
+                    HttpResponse<String> foreign =
+                            browser.announceFor(List.of(OTHER_MARK), good, UUID.randomUUID());
+                    assertRefused(409, "other_login", foreign);
+                    assertFalse(foreign.body().contains(own), foreign::body);
+                    assertFalse(foreign.body().contains(OTHER_MARK), foreign::body);
                     return true;
                 });
 
         assertTrue(log.contains(UploadCall.PATH), log);
-        for (String secret : List.of("CANARY-", sub)) {
+        for (String secret : List.of("CANARY-", sub, own)) {
             assertFalse(log.contains(secret), log);
         }
         String tables = AllRows.text();
-        for (String secret : List.of(NAME, "CANARY-folder")) {
+        for (String secret : List.of(NAME, "CANARY-folder", OTHER_MARK, own)) {
             assertFalse(StoredText.isIn(tables, secret), secret);
         }
     }
