@@ -570,7 +570,11 @@ msgstr "The app cannot see if your browser saved the file. Look at the downloads
 
 #. js-lingui-explicit-id
 msgid "export.need_all"
-msgstr "{count, plural, one {You need the file {last}.} other {You need all # files, from {first} to {last}.}} If your browser shows a failed download, or if a ZIP file does not open, download this part again."
+msgstr "{count, plural, one {You need the file {last}.} other {You need all # files of this list, from {first} to {last}.}} If your browser shows a failed download, or if a ZIP file does not open, download this part again."
+
+#. js-lingui-explicit-id
+msgid "export.missing_file"
+msgstr "If a ZIP file has a file missing.csv, it names your files that are not there."
 
 #. js-lingui-explicit-id
 msgid "export.valid"
@@ -590,7 +594,7 @@ msgstr "The list of parts is no longer valid."
 
 #. js-lingui-explicit-id
 msgid "export.over_help"
-msgstr "Prepare the export again."
+msgstr "Prepare the export again. Then load all its parts: parts of two lists do not fit together."
 
 #. js-lingui-explicit-id
 msgid "export.still_runs"

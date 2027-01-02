@@ -1360,7 +1360,7 @@ The page is behind the flag `export`, which is off. **Before the flag goes on:**
 **Before the list is made**, in this order:
 
 1. What is inside: the uploaded files, a table of the documents with their number, the access log, a text that explains it. The page names no size and no number of files, because only the list knows them.
-2. What is not in it yet, with one entry for each point of `README.txt` (05, section 18.2), and "Write down what you still need of this. Delete your account only after that." A test compares the number of points.
+2. What is not in it yet, with one entry for each point of `README.txt` (05, section 18.2), and "Write down what you still need of this. Delete your account only after that." A test compares both lists point by point.
 3. The warning, directly before the button: "The files are **not** encrypted. Keep them in a safe place. Everyone who has the files can read them."
 4. Button "Prepare the export": `D-FRESH-CHECK` (`EXPORT`), `POST /api/exports`. Each list needs a new check. A second press does nothing while the first one works.
 
@@ -1374,7 +1374,7 @@ The page is behind the flag `export`, which is off. **Before the flag goes on:**
 | "Started at 00:00" | The browser got the order. The page never says "done", "loaded" or "saved" |
 | "Runs now" | The service says that a part of this person is on its way, and it is the newest one of this page. The other buttons are off: "Wait until the part that runs is ready." The page asks every 5 seconds (T) |
 
-Under the list stands what the person has to check: "The app cannot see if your browser saved the file. Look at the downloads of your browser." "You need all 2 files, from export-1.zip to export-2.zip. If your browser shows a failed download, or if a ZIP file does not open, download this part again." Each part can be loaded again. `README.txt` in part 1 says how many parts there are and how to check each file.
+Under the list stands what the person has to check: "The app cannot see if your browser saved the file. Look at the downloads of your browser." "You need all 2 files of this list, from export-1.zip to export-2.zip. If your browser shows a failed download, or if a ZIP file does not open, download this part again." "If a ZIP file has a file missing.csv, it names your files that are not there." Each part can be loaded again. `README.txt` in part 1 says how many parts there are and how to check each file.
 
 **Where the list is.** Only in the memory of this page (section 3.1). The ID of the export is in no title, in no address of the app and in no store of the browser.
 
@@ -1391,7 +1391,7 @@ Under the list stands what the person has to check: "The app cannot see if your 
 | Planning | The button says "Making the list of parts..." |
 | Locked while the list is made | The answer is thrown away. After the unlock, the page is as before the list. The line in the access log can be there |
 | Locked between two parts | P03 says: "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part." After the unlock, the page shows the same list. It is valid for 4 hours (L26) |
-| The list is over (`not_found`) | "The list of parts is no longer valid. Prepare the export again.", above the page with the warning. No old part can be pressed. The page asks at each press, each minute (T), and when the window gets the focus. It names no reason, because the answer has none: the 4 hours, "Lock everywhere", a logout, a newer export, a restart of the service or too many exports of all users (L88; all ends: 05, section 18.1) |
+| The list is over (`not_found`) | "The list of parts is no longer valid. Prepare the export again. Then load all its parts: parts of two lists do not fit together.", above the page with the warning. No old part can be pressed. The page asks at each press, each minute (T), and when the window gets the focus. It names no reason, because the answer has none: the 4 hours, "Lock everywhere", a logout, a newer export, a restart of the service or too many exports of all users (L88; all ends: 05, section 18.1) |
 | A part of an older list runs (`state_conflict`) | "A part of your last export is still on its way." The check is not used |
 | A part cannot start (no connection, `too_many_requests`, `service_unavailable`) | "Part 1 did not start." with the text of the code. No download starts |
 | A part is cut | The browser shows a failed download. The page says the same as before, because it does not know it |

@@ -570,7 +570,11 @@ msgstr "Die App sieht nicht, ob Ihr Browser die Datei gespeichert hat. Sehen Sie
 
 #. js-lingui-explicit-id
 msgid "export.need_all"
-msgstr "{count, plural, one {Sie brauchen die Datei {last}.} other {Sie brauchen alle # Dateien, von {first} bis {last}.}} Zeigt Ihr Browser einen fehlgeschlagenen Download oder öffnet sich eine ZIP-Datei nicht, dann laden Sie diesen Teil noch einmal herunter."
+msgstr "{count, plural, one {Sie brauchen die Datei {last}.} other {Sie brauchen alle # Dateien dieser Liste, von {first} bis {last}.}} Zeigt Ihr Browser einen fehlgeschlagenen Download oder öffnet sich eine ZIP-Datei nicht, dann laden Sie diesen Teil noch einmal herunter."
+
+#. js-lingui-explicit-id
+msgid "export.missing_file"
+msgstr "Steht in einer ZIP-Datei eine Datei missing.csv, dann nennt sie Ihre Dateien, die dort fehlen."
 
 #. js-lingui-explicit-id
 msgid "export.valid"
@@ -590,7 +594,7 @@ msgstr "Die Liste der Teile gilt nicht mehr."
 
 #. js-lingui-explicit-id
 msgid "export.over_help"
-msgstr "Bereiten Sie den Export noch einmal vor."
+msgstr "Bereiten Sie den Export noch einmal vor. Laden Sie dann alle Teile: Teile aus zwei Listen passen nicht zusammen."
 
 #. js-lingui-explicit-id
 msgid "export.still_runs"

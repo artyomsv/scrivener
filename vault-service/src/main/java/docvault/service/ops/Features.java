@@ -39,7 +39,7 @@ public class Features {
 
     /** /api/exports and its parts. */
     public static final Feature EXPORT =
-            new Feature("export", "2027-01-01", "No page offers an export yet");
+            new Feature("export", "2027-01-01", "An export does not have everything yet");
 
     /**
      * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days

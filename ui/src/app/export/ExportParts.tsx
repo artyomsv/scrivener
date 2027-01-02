@@ -113,6 +113,7 @@ export function ExportParts({
               last: fileNameOf(count),
             })}
           </p>
+          <p className={styles["small"]}>{text("export.missing_file")}</p>
           <p className={styles["muted"]}>
             {text("export.valid", { time: formatClock(view.endsAt) })}
           </p>

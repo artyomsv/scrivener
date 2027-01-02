@@ -85,7 +85,7 @@ describe("a part", () => {
       "The app cannot see if your browser saved the file.",
     );
     expect(pageText()).toContain(
-      "You need all 2 files, from export-1.zip to export-2.zip.",
+      "You need all 2 files of this list, from export-1.zip to export-2.zip.",
     );
     await load(1, "Download again");
     expect(downloads).toHaveLength(2);

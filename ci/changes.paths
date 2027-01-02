@@ -30,6 +30,8 @@ extra vault-crypto/src/test/vectors/suite-1.json  ui
 # They compare the promises of the welcome page with the texts of these two.
 extra docs/architecture.md         ui
 extra docs/spec/08-user-interface.md  ui
+# They compare what the page says about an export with the text in the export.
+extra vault-service/src/main/resources/docvault/service/export/README.txt  ui
 # The service tests compare the database with the lists in these documents.
 extra docs/spec/README.md          java-services
 extra docs/spec/02-data-model.md   java-services
