@@ -309,7 +309,7 @@ There is no automatic repair. The operator looks for the reason and restores the
 **The rule.** The delete list gives each old method an open deletion task `UNLOCK_METHOD` (part 02, section 14.3). With it, the service decides at each check:
 
 1. **An `ACTIVE` old method is refused while the vault has another `ACTIVE` method that is no old one.** The answer is `unlock_failed`, as in section 8.3, step 5. It holds for the unlock and for each fresh check.
-2. **When each `ACTIVE` method of the vault is an old one, all of them work**, and the person gets a word about it: `OLD_METHOD_USED` in the access log at each unlock, and `afterRestore: "PERMITTED"` at the method in `GET /api/vault` (part 03, section 9).
+2. **When each `ACTIVE` method of the vault is an old one, all of them work**, and the person gets a word about it: `OLD_METHOD_USED` in the access log at each unlock, with its words in German and English in the log file of the export, and `afterRestore: "PERMITTED"` at the method in `GET /api/vault` (part 03, section 9).
 3. An old method that is not `ACTIVE` is refused in each case. It can only end a replacement, and that needs an open vault, so nobody is locked out.
 4. **A refusal deletes nothing.** The row and its sealed vault key stay, so a refusal can be taken back. This is what the operator does for a person who does not have the other method any more: `deploy/ops/permit-old-methods.sql` makes each method of this one vault an old one, and then rule 2 holds (runbook R05, section 8).
 5. The task ends only with the row: when a key change removes the method (16.1, step 10), or with the deletion of the account. It can wait for months, so neither the start nor the ready path waits for it, and no alarm comes for its age.
