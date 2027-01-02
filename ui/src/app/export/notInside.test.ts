@@ -71,9 +71,10 @@ describe.each([
   ["de", "Uploads ohne Original", "WENN EIN ORIGINAL FEHLT"],
 ] as const)("a file that is missing: %s", (language, number, title) => {
   it("is found with the number and the section that the page names", () => {
-    const readme = read(README);
-    expect(readme).toMatch(new RegExp(`^${number}: +\\{missing\\}$`, "m"));
-    expect(readme).toMatch(new RegExp(`^3\\. ${title}$`, "m"));
+    const lines = read(README).split("\n");
+    const counted = lines.filter((line) => line.endsWith(" {missing}"));
+    expect(counted.map((line) => line.split(":")[0])).toContain(number);
+    expect(lines).toContain(`3. ${title}`);
     const text = textsOf(language);
     expect(text("export.missing_number")).toContain(number);
     expect(text("export.missing_number")).toContain("README.txt");
