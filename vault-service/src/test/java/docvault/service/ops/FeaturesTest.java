@@ -120,8 +120,7 @@ class FeaturesTest {
     void theOldFlagOfTheExportStopsTheStart() {
         Map<String, String> values = Map.of("DOCVAULT_FEATURES_EXPORT", "true");
         Features features =
-                new Features(
-                        new SmallRyeConfigBuilder().withSources(environment(values)).build());
+                new Features(new SmallRyeConfigBuilder().withSources(environment(values)).build());
 
         assertThrows(IllegalStateException.class, () -> features.check(new StartupEvent()));
     }
