@@ -46,7 +46,7 @@ test(
       await page.reload();
       await expect(main).toContainText(sentence);
       // The button to cancel takes no press in its first moment, and looks like it.
-      await expect(main.locator("[aria-disabled=true]")).toHaveCount(0);
+      await expect(main.getByRole("button", { disabled: true })).toHaveCount(0);
       const names = await compareWithReference(page, "p27", reference, state);
       expect(names).toContain(`reference-p27-${state}-desktop-light.png`);
     }
@@ -127,7 +127,9 @@ test.describe(() => {
         service.state = state;
         await page.reload();
         await expect(main).toContainText(sentence);
-        await expect(main.locator("[aria-disabled=true]")).toHaveCount(0);
+        await expect(main.getByRole("button", { disabled: true })).toHaveCount(
+          0,
+        );
         await picture(state);
       }
       service.state = "locked";

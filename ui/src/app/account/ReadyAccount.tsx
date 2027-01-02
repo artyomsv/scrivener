@@ -37,11 +37,11 @@ const STAYS = ["account.stays_log", "account.stays_copies", "account.stays_id"];
 
 function Facts({
   icon,
-  title,
+  titleKey,
   lines,
 }: {
   icon: IconName;
-  title: string;
+  titleKey: string;
   lines: readonly string[];
 }): ReactElement {
   const text = useText();
@@ -49,7 +49,7 @@ function Facts({
     <section>
       <h4>
         <Icon name={icon} />
-        {text(title)}
+        {text(titleKey)}
       </h4>
       <ul>
         {lines.map((line) => (
@@ -138,8 +138,8 @@ export function ReadyAccount({
     <div className={styles["ready"]}>
       <h3>{text("account.delete")}</h3>
       <div className={styles["facts"]}>
-        <Facts icon="delete" title="account.goes" lines={GOES} />
-        <Facts icon="history" title="account.stays" lines={STAYS} />
+        <Facts icon="delete" titleKey="account.goes" lines={GOES} />
+        <Facts icon="history" titleKey="account.stays" lines={STAYS} />
       </div>
       {vault !== "NONE" && <TakeAlong hasExport={hasExport} />}
       {vault === "NONE" ? (
