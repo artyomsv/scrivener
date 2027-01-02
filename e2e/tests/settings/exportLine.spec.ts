@@ -43,6 +43,10 @@ withVault("an answer with an error to a link", TAGS, async ({ page, makeUser, va
   }, `/api/exports/${id}/parts/99`);
   await page.waitForTimeout(6000);
   say(`${browserName} samePage=${String(page.url() === before)} tabs=${String(page.context().pages().length)}`);
+  for (const tab of page.context().pages().slice(1)) {
+    const words = await tab.evaluate(() => document.contentType + " " + document.body.innerText.slice(0, 200)).catch(String);
+    say(`${browserName} tab ${new URL(tab.url()).protocol} ${words.replaceAll(/\s+/g, " ")}`);
+  }
   await expect(page.getByRole("button", { name: "Download: part 1", exact: true })).toBeVisible();
 });
 
@@ -57,7 +61,8 @@ withVault("a reader that takes nothing, and a slow one", TAGS, async ({ page, ma
   await upload(page, files);
   const id = await exportOf(page, () => prepare(page, vaultCode));
   const agent = await page.evaluate(() => navigator.userAgent);
-  const cookie = (await page.context().cookies(target.baseUrl)).map(({ name, value }) => `${name}=${value}`).join("; ");
+  const cookie = (await page.context().cookies(new URL("/api/exports", target.baseUrl).href)).map(({ name, value }) => `${name}=${value}`).join("; ");
+  say(`cookies ${cookie.replaceAll(/=[^;]*/g, "")}`);
   const open = () =>
     new Promise<IncomingMessage>((resolve, reject) => {
       get(new URL(`/api/exports/${id}/parts/1`, target.baseUrl), { agent: false, headers: { cookie, "user-agent": agent } }, resolve).on("error", reject);
@@ -69,6 +74,7 @@ withVault("a reader that takes nothing, and a slow one", TAGS, async ({ page, ma
   const stuck = await open();
   stuck.on("error", () => undefined);
   say(`status ${String(stuck.statusCode)} length ${String(stuck.headers["content-length"])}`);
+  expect(stuck.statusCode).toBe(200);
   const start = Date.now();
   await page.waitForTimeout(3000);
   say(`after 3 s running=${String(await runs())}`);
