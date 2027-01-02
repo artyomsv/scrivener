@@ -224,9 +224,8 @@ describe("the ID of the export", () => {
     const router = await openParts();
     await load(1);
     expect(document.title).toMatch(/^Export - /);
-    const { pathname, search, hash, state } = router.state.location;
-    const places = [document.title, pathname, search, hash];
-    places.push(JSON.stringify(state), ...storedTexts(), pageText());
+    const places = [document.title, JSON.stringify(router.state.location)];
+    places.push(...storedTexts(), pageText());
     expect(places.filter((place) => place.includes(EXPORT))).toEqual([]);
   });
 });

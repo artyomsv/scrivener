@@ -9,6 +9,7 @@ import {
   prepareButton,
 } from "./export.ts";
 
+const WARNING = "The files are not encrypted.";
 const TAGS = { tag: ["@pr", "@FR-09"] };
 
 test(
@@ -19,8 +20,7 @@ test(
     await service.start(page);
     await openExport(page);
     const main = page.getByRole("main");
-    const warning = main.getByText("The files are not encrypted.");
-    await expect(warning).toBeVisible();
+    await expect(main).toContainText(WARNING);
 
     await prepareButton(page).press("Enter");
     await expect(
@@ -34,7 +34,7 @@ test(
     await confirmExport(page);
     const title = main.getByRole("heading", { level: 2, name: "Export" });
     await expect(title).toBeFocused();
-    await expect(warning).toBeVisible();
+    await expect(main).toContainText(WARNING);
 
     const first = partButton(page, 1);
     await first.press("Enter");
@@ -51,7 +51,7 @@ test(
 
     await page.getByRole("button", { name: "Make a new list" }).press("Enter");
     await expect(title).toBeFocused();
-    await expect(warning).toBeVisible();
+    await expect(main).toContainText(WARNING);
     await prepareButton(page).press("Enter");
     await expect(page.getByRole("dialog")).toBeVisible();
     expect(service.exports).toHaveLength(1);
