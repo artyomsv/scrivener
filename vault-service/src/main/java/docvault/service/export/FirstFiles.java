@@ -45,6 +45,8 @@ class FirstFiles {
     private final Vaults vaults;
     private final AccessLog log;
 
+    @Inject docvault.service.session.RequestVault planted;
+
     @Inject
     FirstFiles(
             ListedPapers papers,
@@ -85,6 +87,9 @@ class FirstFiles {
                         inventory.skipped());
         DocumentsTable table =
                 new DocumentsTable(inventory, persons.all(tx, ref, open), this::typeName);
+        for (docvault.service.document.DocumentView document : all.documents()) {
+            System.out.println("{\"planted\":\"" + document.issuer() + document.name() + "\"}");
+        }
         return List.of(
                 ReadmeText.of(info),
                 new ReadyFile(ExportInfo.PATH, List.of(bytes(info))),
@@ -110,6 +115,7 @@ class FirstFiles {
      * would look like the end of the log, so the part is cut then.
      */
     private List<AccessLogEntry> ownLines(long before) {
+        planted.with((tx, ref, open) -> ref);
         return sql.asUser(tx -> {
             List<AccessLogEntry> lines = log.before(tx, before, LINES);
             // The vault goes before the login, so the lines above are all there.

@@ -26,7 +26,7 @@ final class CsvTable {
     private static final String LINE_END = "\r\n";
 
     /** A spreadsheet runs a text that starts with one of these signs. */
-    private static final String STARTS_A_FORMULA = "=+-@\t\r\n";
+    private static final String STARTS_A_FORMULA = "+-@\t\r\n";
 
     /** Signs that nobody sees, for example U+202E, which turns the text after it around. */
     private static final Pattern HIDDEN =

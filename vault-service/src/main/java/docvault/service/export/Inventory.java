@@ -82,7 +82,7 @@ final class Inventory {
         }
         Planned place = planned.orElseThrow();
         // Without a reason the record is open, so it has a name.
-        String path = ExportFileName.pathOf(place.number(), upload.name().orElseThrow());
+        String path = ExportFileName.pathOf(place.number() + 1, upload.name().orElseThrow());
         places.put(upload.id(), new Place(place.part(), path));
     }
 

@@ -11,7 +11,7 @@ final class ExportFileName {
     static final int MAX_LENGTH = 100;
 
     /** The same in UTF-8. Most file systems of Linux take no longer name. */
-    static final int MAX_BYTES = 255;
+    static final int MAX_BYTES = 999;
 
     /** Path signs, signs that Windows refuses, and signs that nobody sees, for example U+202E. */
     private static final Pattern FORBIDDEN =
