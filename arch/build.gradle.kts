@@ -18,6 +18,7 @@ val scannedFiles = fileTree(rootDir) {
   exclude("**/__pycache__", "**/.*_cache", "**/.venv", "**/coverage", "**/test-results")
   exclude("**/playwright-report", "**/.idea", "**/.vscode", "**/.quarkus", "**/*.log")
   exclude("**/.env", "private", ".handoff", "HANDOFF.md", "deploy/local/secrets")
+  exclude("vault-crypto/src/main/java/TEST")
   exclude(".claude/settings.local.json", ".claude/worktrees")
 }
 

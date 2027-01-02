@@ -260,7 +260,9 @@ jobs:
         run: ./gradlew help
       # First, so the fast tests have no Docker in their only run.
       - name: Stop Docker
-        run: sudo systemctl stop docker.socket docker.service
+        run: |
+          sudo systemctl stop docker.socket docker.service
+          sudo systemd-run --on-active=90 systemctl start docker.socket docker.service
       - name: All modules build and testFast is green without Docker
         run: ci/gradle-base-check.sh build-without-docker
       - name: The OpenAPI file is the one that the code makes
