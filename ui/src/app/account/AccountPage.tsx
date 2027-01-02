@@ -51,7 +51,7 @@ export function AccountPage(): ReactElement {
   const { data: account, error, refetch } = useQuery(accountQuery);
   const pageState = usePageStateNumber();
   const [firstState] = useState(pageState);
-  const [newLogin] = useState(readNewLogin);
+  const [newLogin, setNewLogin] = useState(readNewLogin);
   useEffect(() => {
     dropNewLogin();
   }, []);
@@ -65,6 +65,8 @@ export function AccountPage(): ReactElement {
   if (account?.state === "CLOSING") view = "closing";
   else if (account !== undefined && me !== undefined && isSame) view = "own";
   useViewFocus(view);
+  // The new login has done its work. When the account comes back, the form must not open by itself.
+  if (view === "closing" && newLogin !== null) setNewLogin(null);
   const shown = view === "none" ? null : noticeFor(notice, view === "closing");
   // For good: an old notice must not come back when the account changes once more.
   if (view !== "none" && shown !== notice) onNotice(shown);
