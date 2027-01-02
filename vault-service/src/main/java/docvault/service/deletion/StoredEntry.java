@@ -79,11 +79,9 @@ record StoredEntry(UUID name, What what) {
         if (sub.isBlank() || sub.length() > LONGEST_SUB) {
             throw new IllegalArgumentException("no user ID");
         }
-        if (entry.containsKey(VAULT)) {
-            id(entry, VAULT);
-        }
-        return new What(
-                DeletionTarget.ACCOUNT, Optional.empty(), Optional.empty(), Optional.of(sub));
+        Optional<UUID> vault =
+                entry.containsKey(VAULT) ? Optional.of(id(entry, VAULT)) : Optional.empty();
+        return new What(DeletionTarget.ACCOUNT, vault, Optional.empty(), Optional.of(sub));
     }
 
     /** A target without steps is refused too. Else its record would stay and nobody would know. */

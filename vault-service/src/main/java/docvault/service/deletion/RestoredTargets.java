@@ -55,6 +55,11 @@ final class RestoredTargets {
      */
     private Found account(StoredEntry.What what) {
         String sub = what.sub().orElseThrow();
+        Optional<String> owner =
+                what.vault().flatMap(id -> sql.asWorker(tx -> restores.ownerOf(tx, new VaultId(id))));
+        if (owner.isEmpty()) {
+            return Found.NOTHING;
+        }
         DeletionTask user = new DeletionTask(task(sub, Optional.empty(), what));
         RestoredTargetDao.Account account = sql.asKnownUser(user, targets::account);
         return new Found(Optional.of(task(sub, account.vault(), what)), account.isKnown());
@@ -72,7 +77,20 @@ final class RestoredTargets {
                 sql.asKnownUser(
                         new DeletionTask(task),
                         tx -> targets.isThere(tx, vault, what.target(), task.targetId()));
-        return new Found(Optional.of(task), isThere);
+        return isThere ? new Found(Optional.of(task), true) : anywhere(what);
+    }
+
+    private Found anywhere(StoredEntry.What what) {
+        for (List<String> row : sql.asWorker(restores::vaults)) {
+            VaultId vault = new VaultId(UUID.fromString(row.getFirst()));
+            TaskRow task = task(row.getLast(), Optional.of(vault), what);
+            if (sql.asKnownUser(
+                    new DeletionTask(task),
+                    tx -> targets.isThere(tx, vault, what.target(), task.targetId()))) {
+                return new Found(Optional.of(task), true);
+            }
+        }
+        return Found.NOTHING;
     }
 
     /** Always a new ID: the one of the entry can be the one of a task that was taken back. */

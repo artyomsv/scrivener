@@ -4,6 +4,7 @@ import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -83,6 +84,13 @@ public class RestoreDao {
     /** False when the mark is gone, or when this list is not the confirmed one. */
     public boolean end(Tx tx, String hash) {
         return tx.update(END, statement -> statement.setString(1, hash)) == 1;
+    }
+
+    public List<List<String>> vaults(Tx tx) {
+        return tx.list(
+                "SELECT id, owner_sub FROM vault.vault",
+                Binder.NONE,
+                row -> List.of(row.getString(1), row.getString(2)));
     }
 
     /** The user of this vault. */

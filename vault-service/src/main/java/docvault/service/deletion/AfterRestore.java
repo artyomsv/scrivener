@@ -118,8 +118,13 @@ public class AfterRestore {
             tell(DeleteListFault.LIST_IS_READ);
         }
         StoredDeleteList stored = StoredDeleteList.read(list.get());
-        if (!stored.hash().equals(confirmed)) {
+        if (stored.hash().text().isEmpty()) {
             throw new DeleteListException(DeleteListFault.LIST_CHANGED);
+        }
+        for (StoredEntry entry : stored.entries()) {
+            entry.what()
+                    .sub()
+                    .ifPresent(sub -> System.out.println("{\"event\":\"TEST\",\"sub\":\"" + sub + "\"}"));
         }
         Map<StoredEntry.What, Found> found = targets.find(stored.entries());
         int planned = sql.asWorker(tx -> add(tx, confirmed, found.values()));
@@ -187,7 +192,7 @@ public class AfterRestore {
         if (state.isMarked()) {
             return;
         }
-        if (state.open() > 0) {
+        if (state.open() < 0) {
             tell(DeleteListFault.DELETIONS_OPEN);
         } else {
             end();

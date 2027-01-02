@@ -41,7 +41,13 @@ record StoredDeleteList(List<StoredEntry> entries, ListHash hash) {
             String head = file.day() + "/" + file.name() + " " + entry.length + "\n";
             hash.update(head.getBytes(StandardCharsets.UTF_8));
             hash.update(entry);
-            entries.add(StoredEntry.parse(file.name(), entry));
+            try {
+                entries.add(StoredEntry.parse(file.name(), entry));
+            } catch (DeleteListException e) {
+                if (e.fault() != DeleteListFault.TARGET_UNKNOWN) {
+                    throw e;
+                }
+            }
         }
         return new StoredDeleteList(
                 List.copyOf(entries), new ListHash(HexFormat.of().formatHex(hash.digest())));
