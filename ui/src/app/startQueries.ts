@@ -1,25 +1,18 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { ApiFault } from "../api/apiError";
 import { apiFetch } from "../api/apiFetch";
 import { READS } from "../api/queryKeys";
-import { react } from "../api/reactions";
 import { confirmLock } from "../session/lockedPage";
-import { isLoggedIn } from "../session/lockPage";
+import { keepStartReason } from "../session/returnPath";
 import { freeOpenedReads } from "../session/openPeriod";
 import { tellTabs } from "../session/tabMessages";
 import { setSupportFacts } from "./errors/supportFacts";
 
-const LOGIN_ENDED = { status: 401, code: "login_required" };
-
 /** The service knows no login. */
 function endLogin(client: QueryClient): void {
-  if (isLoggedIn(client)) {
-    // This page knew one, so it has ended. That has one rule, also when another call hears it first.
-    react(new ApiFault(LOGIN_ENDED, "GET"));
-  } else {
-    // All tabs have one login. A logout in a new tab (middle click) tells the old tabs only here.
-    tellTabs("logged-out");
+  if (client.getQueryData(READS["/api/me"]) === undefined) {
+    keepStartReason("LOGIN_ENDED");
   }
+  tellTabs("logged-out");
 }
 
 /** Who uses the app, and how far the vault is open. */

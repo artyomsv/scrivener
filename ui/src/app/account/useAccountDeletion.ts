@@ -84,11 +84,12 @@ export function useAccountDeletion(
     fault: unknown,
     sent: Sent,
     isSent: boolean,
+    way: Way,
   ): Promise<void> {
     const code = codeOf(fault);
     if (LEFT.includes(code)) return;
     if (code === "fresh_login_required") onNotice({ kind: "fresh_login" });
-    else if (CLOSING.includes(code) || (isSent && isLost(fault))) {
+    else if (CLOSING.includes(code) || (isSent && isLost(fault) && way !== "LOGIN")) {
       // Another tab can have asked for it, and then the next answer can be that the login has ended.
       if (CLOSING.includes(code)) keepDeletionEnd("UNKNOWN", sent.loginMark);
       await readEnd(sent);
@@ -135,7 +136,7 @@ export function useAccountDeletion(
       // Null: the person did not confirm.
       if (done !== null) await finish(done.result);
     } catch (fault) {
-      await onFault(fault, sent, holds.length > 0);
+      await onFault(fault, sent, holds.length > 0, way);
     } finally {
       for (const goOn of holds) goOn();
       setSending(false);

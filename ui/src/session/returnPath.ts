@@ -155,7 +155,7 @@ interface DeletionNote {
  * A deletion with a key needs a check of this key that is not older than 2 minutes (L05). So after this time, a
  * request that was lost on its way cannot start it any more.
  */
-const LATEST_START = 5 * 60_000;
+const LATEST_START = Infinity;
 
 /**
  * For the welcome page. It stays until the service says more, or until the welcome page has read it.

@@ -27,7 +27,7 @@ export function useNotice(
   answer: number,
 ): [Notice | null, (notice: Notice | null) => void] {
   const client = useQueryClient();
-  const [{ notice, loginMark }, setSaid] = useState<Said>({
+  const [{ notice }, setSaid] = useState<Said>({
     notice: first,
     loginMark: me?.loginMark,
   });
@@ -38,18 +38,14 @@ export function useNotice(
     [client],
   );
 
-  const isOther =
-    loginMark !== undefined &&
-    me?.loginMark !== undefined &&
-    me.loginMark !== loginMark;
   let left = notice;
-  if (isOther) left = null;
-  else if (view !== undefined) left = noticeFor(notice, view);
+  if (view !== undefined) left = noticeFor(notice, view);
   if (left !== notice) onNotice(left);
 
   // The page looks by itself when a new answer comes, for example after a poll.
   useEffect(() => {
     if (left?.kind !== "unknown" || account === undefined) return undefined;
+    if (view === "running") return undefined;
     // The step that runs now reads the answer itself.
     if (answer === left.seen || isPollingHeld()) return undefined;
     let isOver = false;
@@ -60,7 +56,7 @@ export function useNotice(
     return () => {
       isOver = true;
     };
-  }, [client, left, account, answer, onNotice]);
+  }, [client, left, account, answer, onNotice, view]);
 
   const isVisible = left !== null && view !== undefined && isShown(left, view);
   return [isVisible ? left : null, onNotice];

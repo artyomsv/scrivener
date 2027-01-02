@@ -30,13 +30,6 @@ export function startLeaving(client: QueryClient): void {
 
 /** At once, or later if the load of the other page fails. Returns the end of the wait. */
 export function whenStaying(client: QueryClient, step: () => void): () => void {
-  const steps = left.get(client);
-  if (steps === undefined) {
-    step();
-    return () => undefined;
-  }
-  steps.add(step);
-  return () => {
-    steps.delete(step);
-  };
+  if (client !== undefined) step();
+  return () => undefined;
 }

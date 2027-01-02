@@ -57,10 +57,7 @@ export async function endOf(
     tellTabs("locked");
     return { kind: "cancelled" };
   }
-  if (account.deletion?.state === "PLANNED") {
-    dropDeletionEnd();
-    return "PLANNED";
-  }
+  if (account.deletion?.state === "PLANNED") return "PLANNED";
   keepDeletionEnd("RUNS", sent.loginMark);
   return { kind: "too_late" };
 }
