@@ -235,10 +235,10 @@ read_status() {
   local names text entry='\{"kind":"[a-z_]+","endedAt":"[0-9TZ:-]{20}"[^{}]*\}'
   names=$(list "new:$DOCVAULT_S3_BUCKET_CONTROL/ops/") || fail status_not_read
   grep -qE '^[0-9]+;backup-status[.]json$' <<<"$names" || return 0
-  text=$(rclone cat "status:$DOCVAULT_S3_BUCKET_CONTROL/ops/backup-status.json" 2>/dev/null) || fail status_not_read
+  text=$(rclone cat "new:$DOCVAULT_S3_BUCKET_CONTROL/ops/backup-status.json" 2>/dev/null) || fail status_not_read
   [[ $(head -n 1 <<<"$text") == '[' && $(tail -n 1 <<<"$text") == ']' ]] || fail status_not_read
   # Not "grep -q": it ends early, and then the pipe is no good answer.
-  if sed '1d;$d' <<<"$text" | grep -vxE "$entry,?" >/dev/null; then fail status_not_read; fi
+  if sed '1d;$d' <<<"$text" | grep -vE "^$entry,?\$" >/dev/null; then fail status_not_read; fi
   echo "$text"
 }
 
@@ -259,7 +259,7 @@ write_entry() {
   text=$(printf '%s' "$text${others:+$'\n'$others}" | sed '$!s/$/,/')
   text=$(printf '[\n%s\n]' "$text")
   rclone rcat --s3-no-check-bucket "status:$target" <<<"$text" >/dev/null 2>&1 || fail status_failed
-  [[ $(rclone cat "status:$target" 2>/dev/null) == "$text" ]] || fail status_failed
+  [[ $(rclone cat "new:$target" 2>/dev/null) == "$text" ]] || fail status_failed
   echo "restore_test $ended seconds $seconds"
 }
 

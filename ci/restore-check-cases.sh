@@ -129,8 +129,9 @@ test_planted_faults() {
 # A wrong clock would write a date of the future, and the alarm for an old restore test would be silent.
 test_bad_status() {
   local tool
-  tool=$(planted_tool date 'case "$*" in *"-d "*) exec /usr/bin/date "$@" ;; esac
-exec /usr/bin/date -u -d "@$(($(/usr/bin/date +%s) + 3000000))" "$@"')
+  tool=$(planted_tool date 'export PATH=/usr/bin:/bin
+case "$*" in *"-d "*) exec date "$@" ;; esac
+exec date -u -d "@$(($(date +%s) + 3000000))" "$@"')
   same "check: a wrong clock writes no date" "clock_wrong exit 1" "$(run_check -v "$tool" -- --real)"
   write_status_file <<<TEST
   same "check: a status file of another form stays as it is" "status_not_read exit 1 TEST" \
@@ -158,7 +159,7 @@ test_good_check() {
   read_status_file >"$work/checked-status"
   same "check: the entries of the backup job stay" "$job_entries" "$(sed '1,2d;$d' "$work/checked-status")"
   ended=$(jq -r '.[0] | select(.kind == "restore_test") | .endedAt' "$work/checked-status")
-  seconds=$(jq -r '.[0].seconds' "$work/checked-status")
+  seconds=$(jq -r '.[0].seconds // 0' "$work/checked-status")
   same "check: the entry has the date, and the time since the first start of the restore" "$began yes" \
     "$(($(date -u -d "${ended:-1970-01-01}" +%s) - ${seconds:-0})) $([[ ${ended:0:10} > 1970-01-01 ]] && echo yes)"
   same "check: a second good check is no new restore" "exit 0 restore_test was written before" \
