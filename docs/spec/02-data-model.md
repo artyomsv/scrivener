@@ -630,7 +630,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 - Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
 - `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
-### 6.9 `V20__ai_consent_and_month.sql`
+### 6.9 `V21__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -670,7 +670,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V21__job_tables.sql`, `V22__ops_runner_state.sql`
+### 6.10 `V22__job_tables.sql`, `V23__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -791,15 +791,22 @@ CREATE TABLE ops.unknown_object (
 );
 ALTER TABLE ops.installation
   ADD COLUMN garbage_without_row BIGINT CHECK (garbage_without_row >= 0);  -- number of the last full count
+
+-- V20__deletion_after_restore.sql
+ALTER TABLE ops.installation
+  ADD COLUMN restored_at     TIMESTAMPTZ,          -- set by after-restore.sql. Empty when nothing waits (14.3)
+  ADD COLUMN confirmed_list  TEXT CHECK (length(confirmed_list) = 64);  -- SHA-256 of the delete list that a person confirmed
+ALTER TABLE vault.deletion_task
+  ADD COLUMN after_restore   BOOLEAN NOT NULL DEFAULT false;  -- the service is not ready before this task is done
 ```
 
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V23`, `V13`, `V16`, `V24`: page sets, index, values, split
+### 6.11 `V24`, `V13`, `V16`, `V25`: page sets, index, values, split
 
 ```sql
--- V23__document_page_set.sql
+-- V24__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -844,7 +851,7 @@ CREATE TABLE vault.value_set (
   CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
 );
 
--- V24__document_split_plan.sql
+-- V25__document_split_plan.sql
 CREATE TABLE vault.split_plan (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -947,7 +954,7 @@ CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
 
 An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
 
-### 6.13 `V25__agent_tables.sql`, `V10__period_tables.sql`
+### 6.13 `V26__agent_tables.sql`, `V10__period_tables.sql`
 
 ```sql
 CREATE TABLE vault.agent_run (
@@ -1184,12 +1191,12 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `vault.job_result` | all | all | - | - | `/job/v1/result` |
 | `vault.consent` | all | - | - | - | Check before a claim |
 | `vault.ai_month` | all | - | `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros` | - | Settle the cost |
-| `vault.deletion_task` | all | - | - | yes | Pick the next task, purge |
+| `vault.deletion_task` | all | `id`, `sub`, `vault_id`, `target_type`, `target_id`, `state`, `after_restore` | `after_restore` | yes | Pick the next task, purge, and the new tasks after a restore (14.3) |
 | `vault.idempotency_key` | `sub`, `key_hash`, `expires_at` | - | - | yes | `IdempotencyPurge` |
 | `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep` (only finds the users), back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
-| `ops.installation` | `id`, `marked_at`, `garbage_stopped_at`, `garbage_permitted`, `garbage_counted_at`, `garbage_without_row` | - | `marked_at`, `garbage_stopped_at`, `garbage_permitted`, `garbage_counted_at`, `garbage_without_row` | - | Marker of the buckets (12.4), stop of a deletion (12.3). The application role has no right |
+| `ops.installation` | `id`, `marked_at`, `garbage_stopped_at`, `garbage_permitted`, `garbage_counted_at`, `garbage_without_row`, `restored_at`, `confirmed_list` | - | `marked_at`, `garbage_stopped_at`, `garbage_permitted`, `garbage_counted_at`, `garbage_without_row`, `restored_at`, `confirmed_list` | - | Marker of the buckets (12.4), stop of a deletion (12.3), delete list after a restore (14.3). The application role has no right |
 | `ops.unknown_object` | all | `object_name` | - | yes | Wait of an object without a row (12.3). The application role has no right |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
 
@@ -1857,7 +1864,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 | Step reached | Work |
 |---|---|
-| `LOCKED_OUT` | The start of a planned deletion too: only a task in `PLANNED` whose `due_at` is over goes to `RUNNING`, so a cancel that came first wins. `vault.state` = `CLOSING` and `vault.epoch` one higher; `app_user.state` is it already; delete all rows in `session.*` of the user; cancel all jobs. After the commit, drop the open vault |
+| `LOCKED_OUT` | The start of a planned deletion too: only a task in `PLANNED` whose `due_at` is over goes to `RUNNING`, so a cancel that came first wins. `vault.state` = `CLOSING` and `vault.epoch` one higher; `app_user.state` is it already after a request, and after a restore this step sets it (14.3); delete all rows in `session.*` of the user; cancel all jobs. After the commit, drop the open vault |
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data. After the commit, and before any object goes: **write the delete list** (14.3) |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T). Also an object that would wait for a later day (L74). An object of a failed write keeps its time, and one in `WRITING` stays until L18 (14.1). The step is reached only when no row of the vault in `stored_object` is left |
 | `ROWS` | Look again for a row in `stored_object`: if one came late, the objects come first again. Then in one transaction: delete `job` rows, `vault.vault` (cascade: records, sessions, checks), `ai_month`, `consent`, `idempotency_key`, and each other `deletion_task` of the user. After the commit, the change feed of the user is lost (03, section 12) |
@@ -1897,7 +1904,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 
 **A deletion of many objects can stop the backup.** When more than 20% (L84) and more than 10 (L85) of all objects go at once, the backup job takes it for a fault and waits for a person (part 09, section 21).
 
-All steps exist. The tables for jobs, `ai_month` and `consent` do not exist yet, so their parts come with these tables, also those of `LOCKED_OUT` and `KEYS` (cancel all jobs, `locked_result_secret`). `AccountDataTest` compares the catalog of the database with the rows that are left. **A new table with rows of a user makes it red** until `ROWS` deletes them. The flag `account-deletion` is still only for tests, because a restore brings a deleted account back: nothing reads the delete list at the start yet (artyomsv/scrivener#324; part 09, section 12.1).
+All steps exist. The tables for jobs, `ai_month` and `consent` do not exist yet, so their parts come with these tables, also those of `LOCKED_OUT` and `KEYS` (cancel all jobs, `locked_result_secret`). `AccountDataTest` compares the catalog of the database with the rows that are left. **A new table with rows of a user makes it red** until `ROWS` deletes them. The flag `account-deletion` is still only for tests, because nobody has tried a whole restore with a deleted account yet (artyomsv/scrivener#324; part 09, section 12.1).
 
 **What is left after `LISTED`:** the entry in the delete list for its time (L73, 40 days), so that a restore can delete the account again (14.3), and the log lines of above, which nothing in the live system links to the person any more. After this step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this. **The backups from before the deletion** stay up to 35 days (L72), and longer while the backup is stopped. They still hold `app_user` with the `sub` and the log ID, so they still link these lines to the person.
 
@@ -1918,29 +1925,83 @@ One small JSON file per deletion in the bucket `control`:
 }
 ```
 
-- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. **It always holds the `sub`** in the field `sub`, and the `vaultId` if there was a vault. No other entry holds the `sub`.
+- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. **It always holds the `sub`** in the field `sub`, and the `vaultId` if there was a vault. No other entry holds the `sub`. It has the form of an ID of Keycloak, a UUID in lower case. The deletion of a login takes no other text, so a task with another one would never end.
 - **Why the vault ID is not enough:** the vault can be newer than the backup. Then the backup has the user, the log ID and the login, but no vault with this ID. This is so when the person made the vault after the backup, and also when the person started the set-up again after it: that makes a vault with a new ID, and the backup has the old one. Without the `sub`, the entry would find nobody, and the account would come back with no sign.
 - The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days). It leads to a person only with Keycloak, or with a backup of it from before the deletion. So who reads only the bucket `control` learns that some account was deleted, and not whose.
 - The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
-- `at` is the time of the database after the rows were gone, for an account after the keys were gone, with its parts of a second. A rounded time could lie before a backup that still has the rows.
+- `at` is the time of the database after the rows were gone, for an account after the keys were gone, with its parts of a second. No rule compares it (below). It tells a person who looks at the list when the deletion was.
 
-After a restore, and before the first login is possible, a command of `vault-service` reads all files whose time is after the backup:
+**When the service deletes by this list: only after a restore, and only after the yes of a person.** An entry in the list deletes a record for ever. A normal start, also one at night, never asks for the list, so a false entry can do nothing there. The steps:
+
+1. `after-restore.sql` sets `restored_at` in `ops.installation`, the mark of a restored database, and empties `confirmed_list` (part 09, section 21).
+2. A person brings the copied and the live list together in the new bucket `control`, and looks at it with the command `confirm-delete-list`.
+3. With `--real` and the hash of the first run, this command stores the hash in `confirmed_list`.
+4. `vault-service` reads the whole list again. Only with the mark **and** the same hash it makes its tasks. One transaction adds all of them and empties `restored_at` and `confirmed_list`. So a stop before its end starts again from step 4, and the next start after it is a normal one.
+
+| `restored_at` | `confirmed_list` | The service |
+|---|---|---|
+| empty | - | A normal start. It asks the database once and S3 for nothing more |
+| set | empty | Is not ready: `not_confirmed`. It does not read the list |
+| set | another hash than the list has now | Is not ready: `list_changed`. A person looks again |
+| set | the hash of the list | Makes the tasks, then is ready when they are done |
+
+**While the mark is there, `DeletionRun` and `ObjectPurge` do nothing.** A task that the backup brought writes its entry again at each run, and `ObjectPurge` deletes old files of the list. Both would change the hash that the person has just confirmed. So these tasks wait too, and go on after the plan.
+
+**The hash** is SHA-256 over all files below `deleted/` in the order of their keys: for each one the day, the name, the number of bytes and the bytes. So a new, a changed and a missing file all give another hash. The service makes its tasks from the same bytes from which it made the hash, and does not read a file twice.
+
+**Each entry counts, also an old one. `at` is compared with nothing.** An entry is written only after the commit that deleted the rows, for an account after the one that deleted the keys. IDs are random and never come again, and nobody can cancel a deletion at this point. So a target that is in the database and in the list is wrong in each case, also when the entry is older than the backup. This happens when a dump began before the deletion and the entry came before its end, or when somebody restores a second time. A comparison needs the clock of the old database, the start of the dump and a margin. A fault in one of them would leave a deleted record, and no other rule would find it. The danger on the other side is a false entry, and against it there is the yes of the person.
+
+**An empty list is a good list.** Entries stay only 40 days (L73), so it is right when nobody deleted anything in this time and the backup job has copied the list in this time. It has a hash like each other list and needs the same yes. Then the plan has no task, the mark ends and the service is ready. The command cannot see whether an empty list is right or whether nobody brought the files. A person finds this out (part 09, section 21). The marker `installation.json` does not help there: the new bucket has it too since `mark-storage`.
+
+**An old last copy.** When the list was last copied more than 40 days ago, an entry can be gone on the live side before anybody copied it. Then a list with files has the same gap, and the command cannot see it. A person looks at the time of the last copy (part 09, section 21).
+
+**What stops all of it.** With one of these the service makes no task, deletes nothing and is not ready. The command shows the same code:
+
+| Code | Reason |
+|---|---|
+| `unreachable`, `access_denied` and the others of `StoreFault` | S3 gave no good answer. The service asks again each minute |
+| `key_unknown` | A key below `deleted/` has not the form of 12.1. It can be a broken copy of an entry |
+| `too_many_files` | More than 20,000 files (T). S3 gives 1,000 names in one answer, and the service reads on: a year with its papers can have more entries than that, and else such a restore would have no way out |
+| `entry_too_large` | A file has more than 4,096 bytes |
+| `entry_not_valid` | No JSON, a missing or a foreign field, or a value of a wrong form, for example a `sub` that is no UUID |
+| `target_unknown` | A `targetType` that this build cannot delete: an unknown word, and now also `PERIOD`, `AGENT_RUN` and `FROZEN_FILING`, whose steps do not exist yet. Nothing is passed over in silence. A newer build can know it |
+
+**The command `confirm-delete-list`** of `vault-service` has the settings `docvault.storage.*` and the logins of both pools. It can run while the service waits.
+
+- Without `--real` it only looks. It writes one line `delete_list_target` for each entry whose target is in this database, with `targetType` and `entryId`: the random name of the file. Then one line `delete_list_seen` for each type, with `count`, `withTarget` and `withoutTarget`, and a last one with the `count` of all files and `listHash`. No line names a user, a vault or a record. An account without a row in `app_user` counts as `withoutTarget`, but the service makes a task for it too and deletes its login (below).
+- With `--real <listHash>` it reads the list again. Another hash gives `list_changed`, so an entry that came between the two runs is never confirmed. Without the mark it gives `not_restored`. Then it stores the hash and writes `delete_list_confirmed`.
+- A fault gives `delete_list_refused` with the code, and with `entryId` when one file is the reason. More codes: `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
+
+The service does this for each target of the list:
 
 | `targetType` | Action |
 |---|---|
-| `ACCOUNT` | Run the steps of 14.2 again for the user with this `sub`, and for the vault that this user has in the backup, also when its ID is another one than `vaultId`. A user without a vault in the backup goes too |
+| `ACCOUNT` | Run the steps of 14.2 again for the user with this `sub`, and for the vault that this user has in the backup, also when its ID is another one than `vaultId`. A user without a vault in the backup goes too. **Also without a row in `app_user`:** the restored Keycloak can have the login of a person who used the app for the first time after the dump of `docvault`. So the task asks Keycloak, and "already gone" is done |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable. `UPLOAD` takes each document that the backup has below this upload, with its values, and none of them needs an entry of its own. The order of the entries does not matter, and a target that is gone already is no fault |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
-| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
+| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it. **Not built yet (artyomsv/scrivener#324):** the service makes no task for it. Before the plan ends the mark, it writes `after_restore_left_out` with the number of these methods that are in the database. So a stop cannot lose this line, but after a stop it can come twice. And the old vault code or recovery key still opens the vault |
 
-**An account whose deletion was only planned in the backup** (artyomsv/scrivener#324, not built yet). The script of part 09, section 21, step 6 has ended its old task with `CANCELLED`. If the deletion ran after the backup, its entry names the same account, and often the same task ID. So the command follows these rules:
+**An account whose deletion was only planned in the backup.** The script of part 09, section 21, step 6 has ended its old task with `CANCELLED`. If the deletion ran after the backup, its entry names the same account, and often the same task ID. So the service follows these rules:
 
 - The entry counts, and not the old task. A task in `CANCELLED` is no sign that the account stays.
 - It makes a new task with a **new ID**. The steps of 14.2 do nothing for a task that is cancelled, and the old ID is used.
-- The new task starts in `RUNNING`, and the same transaction sets `app_user.state` = `CLOSING`. So nobody can cancel it, and a later run of the script does not take it back.
+- The new task starts in `RUNNING`. So nobody can cancel it, and a later run of the script does not take it back. Its first step `LOCKED_OUT` sets `app_user.state` = `CLOSING`. The worker role, which adds the tasks of all users in one transaction, has no right on `app_user`. After a stop between the two, the task is there and the service is not ready.
 - If the account has a task in `RUNNING` already, this task goes on, and no second one is needed.
 
-The command uses `docvault.sub` of each vault, read with the worker role. It is a deletion, so it follows the rule of README, section 7.
+**A task of a record** (`UPLOAD`, `DOCUMENT`) starts in `PLANNED`, due now, with the `sub` of the owner of its vault, and the steps of 14.1 do the rest. A record that is not in the vault of its entry gets no task: an entry never reaches into the vault of another user. Two entries for the same target give one task. If its deletion runs already in the backup, this task goes on.
+
+**Who finds the targets.** The worker role reads only the owner of a vault. Then the service looks for each target as its user, with `docvault.sub`, so row-level security holds. It is a deletion, so it follows the rule of README, section 7. Only the new tasks come from the worker role, because one transaction must hold all of them.
+
+**When the service is ready.** Each task of the plan has `after_restore` = `true`, also one that went on. The service is not ready while one of them is open, and it says this after a restart too (`deletions_open`). `UPLOAD` and `DOCUMENT` must be `DONE`: rows, file and entry. An `ACCOUNT` must have reached `ROWS`: no key, no file and no row of its vault is left. The login at Keycloak is not waited for. Keycloak can be away for days, and a person who logs in sees only that the account closes. A busy vault and an S3 that is away only make the wait longer.
+
+**What the log says.** `after_restore_waits` (WARN) with the code in `failureCode`, a new line when the code changes: one of the table above, `not_confirmed`, `list_changed`, `list_is_read` before the first reading, or `deletions_open`. `after_restore_planned` has the number of the tasks in `count`. It can be higher than the sum of `withTarget`, because an account without a row in `app_user` has a task too. `after_restore_ended` says that nothing is waited for any more. A normal start writes none of them.
+
+**Limits**
+
+- Only the ready path says no. In a cluster no browser reaches the service then. In the local stack, `web` starts only after the service is ready, but a `web` that runs already sends requests to it. So `web` must stay stopped until the service is ready (part 09, section 21, step 1).
+- A record whose entry is missing stays (14.1). Part 09, section 21, steps 1 and 9 is for these.
+- A version from before `V20` does not know the mark and would start at once. So nobody starts an older version in a restored database.
+- A normal start does not look for an entry whose target is still there. The alarm for it is not built yet (artyomsv/scrivener#324).
 
 ### 14.4 Retention
 
@@ -2122,10 +2183,10 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM11 | `V12` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
 | DM12 | `V14`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V20` to `V22`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V21` to `V23`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V23`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
-| DM17 | `V16`, `V24`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
+| DM16 | `V24`: page sets. `V13`: index snapshot | DM14; `V13` only DM6 and DM9 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V16`, `V25`: value sets and split plans | DM16; `V16` only DM9 | Two writers with the same version: one gets a conflict |
 | DM18 | `V5`: corpus | DM2 | A second approved version for the same source and year is refused |
-| DM19 | `V25`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
+| DM19 | `V26`: agent runs, proposals, questions. `V10`: periods, returns, frozen returns | DM14, DM17; `V10` only DM6 | Purging a job keeps the run; deleting a period removes its return |
 | DM20 | Garbage list of the bucket with its brake | DM9 | An object without a row is only counted, and the log shows it as due when its row is missing for 7 days (L76), without a gap of more than 2 days between two counts (L80). The fourth one in a small bucket gives the stop `too_many` (L78). An empty list and a database without a complete object stop too. A list that breaks deletes nothing and ends only its round. With the flag, a due object goes, and after a stop nothing goes before `release-garbage`. The alarm comes later (12.3) |

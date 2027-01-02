@@ -20,8 +20,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  * An older backup brings an upload back with all documents that it had (docs/spec/02, section
  * 14.3). The one entry of the upload in the delete list takes all of them away again, also a
  * document that went before its upload. No document ever changes its upload, so the backup has it
- * below the same one. The command that reads the list after a restore is not built yet, so this
- * does what it will do: it deletes each target of the list by its ID.
+ * below the same one. {@link AfterRestore} makes a task for each target of the list, and this does
+ * these tasks in each order.
  */
 @Covers({"FR-10", "NFR-54", "NFR-55"})
 class DeletedAgainTest {
@@ -35,7 +35,7 @@ class DeletedAgainTest {
     }
 
     /**
-     * @param order the entries that the command does, one after the other. Without the one of the
+     * @param order the entries whose tasks run, one after the other. Without the one of the
      *     document, for a gap in the list
      */
     @ParameterizedTest

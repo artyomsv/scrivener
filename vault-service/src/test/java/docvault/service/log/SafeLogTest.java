@@ -59,7 +59,12 @@ class SafeLogTest {
                     "markerBucket",
                     "otherFiles",
                     "installationId",
-                    "markerId");
+                    "markerId",
+                    "entryId",
+                    "targetType",
+                    "withTarget",
+                    "withoutTarget",
+                    "listHash");
 
     private static final UUID ID = new UUID(0, 0);
 
@@ -208,6 +213,16 @@ class SafeLogTest {
         }
     }
 
+    @Test
+    void aTextOfAnotherFormIsNoHash() {
+        String good = "0123456789abcdef".repeat(4);
+        assertEquals(Optional.of(new ListHash(good)), ListHash.of(good));
+        for (String wrong : List.of("", "0".repeat(63), "0".repeat(65), "A".repeat(64))) {
+            assertEquals(Optional.empty(), ListHash.of(wrong));
+            assertThrows(IllegalArgumentException.class, () -> new ListHash(wrong));
+        }
+    }
+
     /** So there is no way to log a user, a vault or a document by its own name. */
     @Test
     void theFieldTypesHaveExactlyTheNamesOfTheSpecification() throws ReflectiveOperationException {
@@ -271,6 +286,9 @@ class SafeLogTest {
         }
         if (type == PackField.class) {
             return new PackId("TEST-pack");
+        }
+        if (type == HashField.class) {
+            return new ListHash("0".repeat(64));
         }
         return type == NumberField.class ? (Object) 0L : Duration.ZERO;
     }

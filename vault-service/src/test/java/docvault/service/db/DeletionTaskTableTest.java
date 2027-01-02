@@ -136,12 +136,17 @@ class DeletionTaskTableTest {
     }
 
     @Test
-    void theWorkerFindsAllTasksAndChangesNone() throws SQLException {
+    void theWorkerFindsAllTasksAndSetsNoStepAndNoTime() throws SQLException {
         String both = COUNT + " WHERE sub IN ('TEST-deletion-a', 'TEST-deletion-b')";
 
         assertEquals("2", ask(Role.WORKER, both));
         assertRefused(Role.WORKER, "UPDATE vault.deletion_task SET step = step");
-        assertRefused(Role.WORKER, "INSERT INTO vault.deletion_task DEFAULT VALUES");
+        assertRefused(Role.WORKER, "UPDATE vault.deletion_task SET state = state");
+        for (String column : List.of("step", "due_at", "finished_at")) {
+            assertRefused(
+                    Role.WORKER,
+                    "INSERT INTO vault.deletion_task (id, " + column + ") VALUES (NULL, DEFAULT)");
+        }
         assertRefused(Role.LOGCLEAN, COUNT);
     }
 

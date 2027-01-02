@@ -32,6 +32,13 @@ public interface DeleteList {
     List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max);
 
     /**
+     * All files of the list, as S3 has them now. It asks until max names are there.
+     *
+     * @throws ObjectStoreException when S3 gave no clear answer
+     */
+    DeleteListNames names(int max);
+
+    /**
      * Returns when S3 confirmed that no version is left. A file that is not there is no fault.
      *
      * @throws ObjectStoreException when S3 did not confirm it, or the bucket is not ours

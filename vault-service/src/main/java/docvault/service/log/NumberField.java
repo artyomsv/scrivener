@@ -22,7 +22,11 @@ public record NumberField(Name name, long number) implements Field {
 
         /** Files without a row whose wait has not begun, because too many wait already. */
         LEFT_OUT("leftOut"),
-        BYTES("bytes");
+        BYTES("bytes"),
+
+        /** The entries of the delete list whose target is in this database, and the others. */
+        WITH_TARGET("withTarget"),
+        WITHOUT_TARGET("withoutTarget");
 
         private final String key;
 

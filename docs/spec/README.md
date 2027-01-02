@@ -328,7 +328,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `corpus.corpus_event` | `corpus` | P | Who uploaded, approved or withdrew, and when |
 | `audit.access_log` | `accesslog` | U by `LogUserId`, insert only | Access log |
 | `ops.runner_state` | `ops` | S | Last sign of life, version and signature age of each runner |
-| `ops.installation` | `storage` | S | The ID of this installation, for the marker of each bucket. One row, no user content, so no row-level security |
+| `ops.installation` | `storage`, and `deletion` for the mark of a restore | S | The ID of this installation, for the marker of each bucket, and the mark of a restored database. One row, no user content, so no row-level security |
 | `ops.unknown_object` | `storage` | S | Since when an object in the bucket has no row. Random names, no user and no vault, so no row-level security |
 | `ops.flyway_schema_history` | `db` | S | Flyway |
 

@@ -20,7 +20,7 @@ public final class RestoredDatabase {
     private static final String SUPERUSER = "postgres";
 
     /** The tables of later migrations that the script changes, each below the ones it names. */
-    private static final List<String> LATER =
+    static final List<String> LATER =
             List.of(
                     "vault.consent",
                     "vault.ai_month",

@@ -8,6 +8,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -96,6 +97,24 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
                         after.map(S3DeleteList::key),
                         max,
                         key -> fileOf(key).filter(file -> file.day().isBefore(day))));
+    }
+
+    @Override
+    public DeleteListNames names(int max) {
+        AtomicInteger others = new AtomicInteger();
+        List<DeleteListFile> files =
+                S3ObjectStore.named(() ->
+                        keys.list(
+                                Optional.empty(),
+                                max,
+                                key -> {
+                                    Optional<DeleteListFile> file = fileOf(key);
+                                    if (file.isEmpty()) {
+                                        others.incrementAndGet();
+                                    }
+                                    return file;
+                                }));
+        return new DeleteListNames(files, others.get());
     }
 
     @Override

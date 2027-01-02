@@ -215,7 +215,7 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
     }
 
-    /** After a restore, a deleted account would be back: nothing reads the delete list yet. */
+    /** Nobody has tried a whole restore with a deleted account yet. */
     @Test
     void theFlagOfTheAccountDeletionStopsTheStart() throws Exception {
         Map<String, String> environment = environment(certificate, pools);

@@ -4,23 +4,29 @@ import static docvault.service.vault.AccountCall.answerOf;
 import static docvault.service.vault.VaultCall.made;
 import static docvault.service.vault.VaultCall.postBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestBrowser;
+import docvault.service.account.TestUsers;
 import docvault.service.db.AllRows;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.RestoredDatabase;
+import docvault.service.db.StoredRow;
 import docvault.service.db.UserRows;
 import docvault.service.deletion.AccountRound;
 import docvault.service.deletion.DeletionRound;
+import docvault.service.deletion.RestoredPlan;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestFlag;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
+import docvault.service.storage.MemoryList;
 import docvault.service.storage.TestStorage;
 import docvault.service.web.TestClock;
 import io.quarkus.test.common.WithTestResource;
@@ -42,7 +48,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * An account was deleted after the backup, or while it was made (docs/spec/02, sections 14.2 and
- * 14.3). The command that reads the delete list does not exist yet, so a test makes its task.
+ * 14.3). The entry of the live database is in the list, and a person has confirmed it.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
@@ -66,12 +72,16 @@ class RestoredDeletionTest {
     @Inject TestClock clock;
 
     private TestFlag flag;
+
+    /** Nobody deletes this account. */
+    private String other;
+
     private RestoredDatabase database;
     private OneConnection restored;
 
     @BeforeAll
     static void connect() {
-        users = new UnlockUsers();
+        users = new UnlockUsers(TestUsers.withIdsOfKeycloak());
     }
 
     @AfterAll
@@ -118,6 +128,17 @@ class RestoredDeletionTest {
         assertTheEntryFindsTheAccount(deleteTheAccount(user.sub), old);
     }
 
+    /** The dump of Keycloak is newer than the one of docvault, and it has the login. */
+    @Test
+    void theEntryFindsALoginWithoutAUser() throws Exception {
+        String sub = UUID.randomUUID().toString();
+        restoreABackupOfNow();
+        RestoredPlan plan = planFor(sub);
+        plan.addAccount(sub, UUID.randomUUID());
+
+        restoreWith(sub, plan);
+    }
+
     /** The backup is from the middle of the deletion. Keycloak is asked at ROWS, and not later. */
     @ParameterizedTest
     @CsvSource({"ROWS, 1", "LOGIN, 0"})
@@ -158,6 +179,7 @@ class RestoredDeletionTest {
     }
 
     private void restoreABackupOfNow() throws Exception {
+        other = users.addWithNewVault().sub;
         database = RestoredDatabase.withRows("test_restore_deletion");
         restored = database.connect();
     }
@@ -174,23 +196,29 @@ class RestoredDeletionTest {
         assertEquals(1, texts(restored, sub, LOG_ID).size());
         assertEquals(vaultsInTheBackup, texts(restored, sub, VAULT));
 
-        planFromTheEntry(sub);
-        runToTheEnd(sub);
-
-        assertEquals(1, asked.get());
+        RestoredPlan plan = planFor(sub);
+        plan.add(entry.encode());
+        restoreWith(sub, plan);
     }
 
-    /** What the command does with an entry of this user (docs/spec/02, section 14.3). */
-    private void planFromTheEntry(String sub) throws Exception {
-        database.ask(
-                """
-                UPDATE vault.app_user SET state = 'CLOSING' WHERE sub = '%1$s';
-                INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, state)
-                SELECT gen_random_uuid(), u.sub, v.id, 'ACCOUNT', 'RUNNING'
-                  FROM vault.app_user u LEFT JOIN vault.vault v ON v.owner_sub = u.sub
-                 WHERE u.sub = '%1$s'
-                """
-                        .formatted(sub));
+    private RestoredPlan planFor(String sub) {
+        return new RestoredPlan(restored.of(() -> sub), new MemoryList());
+    }
+
+    /** All of docs/spec/09, section 21, from the script to the service that is ready. */
+    private void restoreWith(String sub, RestoredPlan plan) throws Exception {
+        assertEquals(0, database.runScript("-v", "ai_cost=0").getExitCode());
+        List<StoredRow> before = AllRows.of(restored, other);
+        plan.confirm();
+        assertTrue(plan.settle());
+        assertEquals(List.of("NEW RUNNING"), texts(restored, sub, ClosingAccount.TASK));
+        assertFalse(plan.isReady(), "the data of the account is still there");
+
+        runToTheEnd(sub);
+
+        assertTrue(plan.isReady());
+        assertEquals(1, asked.get());
+        assertEquals("", StoredRow.changes(before, AllRows.of(restored, other)));
     }
 
     private String deletedLinesOf(String logId) throws Exception {

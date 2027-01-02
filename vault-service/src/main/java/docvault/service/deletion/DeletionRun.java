@@ -76,13 +76,19 @@ public class DeletionRun implements AutoCloseable {
 
     private volatile boolean closed;
 
+    /** In a restored database the tasks of the delete list come first, and until then none runs. */
     @Inject
-    DeletionRun(Sql sql, DeletionPickDao tasks, StepsOfTarget steps, InstanceGuard instance) {
-        this(sql, tasks, steps, instance::isHeld);
+    DeletionRun(
+            Sql sql,
+            DeletionPickDao tasks,
+            StepsOfTarget steps,
+            InstanceGuard instance,
+            AfterRestore restore) {
+        this(sql, tasks, steps, () -> instance.isHeld() && restore.settle());
     }
 
     /**
-     * @param mayWork true while this instance holds the lock
+     * @param mayWork true while this instance holds the lock, and nobody must look first
      */
     DeletionRun(Sql sql, DeletionPickDao tasks, Steps steps, BooleanSupplier mayWork) {
         this(
