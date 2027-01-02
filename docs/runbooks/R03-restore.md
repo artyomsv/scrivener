@@ -276,7 +276,7 @@ People deleted things after this backup. This list says which ones, so that they
 2. Tell all users:
    - "All changes after <the time of section 4> are lost. Please add these documents again."
    - If your note of section 4 is not 0, or if the flag `account-deletion` is on: "Who wants to delete the account must ask again. The 7 days start again."
-   - If you said yes to a code of group A in section 11: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist. A yes to a code of group B brings nothing back, so do not say it then.
+   - If you said yes to one of the codes in section 11: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist. A yes to a code of group B brings nothing back, so do not say it then.
 3. Open the way in, and look with an own login if the app opens:
 
    ```bash
@@ -373,6 +373,7 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `entries_not_of_task_<n>` | The lines `other_task`: the old database names another record under this ID, or a deletion that never began. So the entry is false, or the old database was changed: do R06, section 7 first. With a yes **these entries are left out**, also when they are in both lists. If such an entry was the right one, its record comes back. The record that the old database names has no entry then: if it was deleted, it is in a line `note` |
 | `entries_left_out_<n>` | The lines `not_valid`: these files are no good entries. With a yes they are left out, and their records come back |
 | `old_database_gone` | The old database answered in an earlier start with `--real`, and now it does not. Only it knows which entries are false in both lists. First try to start it again (section 7, step 1). It does not start any more? Look into your notes for the lines `other_task`: these entries are false, and **with a yes they are taken and delete good records for ever.** So first delete them as in [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), step 4. Keep the lines `note`: with a yes, these records come back. Only then say yes |
+| `logins_wait_<n>` (`check`) | TEST |
 
 **Group B: a yes brings no deleted record back.**
 
@@ -380,7 +381,7 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 |---|---|
 | `objects_missing_<n>` | These `<n>` files are lost. Their documents stay in the list of the person, but do not open. First look into an older run or another copy of the backup |
 | `rows_without_object_<n>`, `objects_wrong_size_<n>` (`check`) | These files are lost or damaged. Compare the lines `no_object` with the lines `missing` and `wrong_size` of section 5. **All of them were there already:** then a yes changes nothing more. A lower number than in section 5 is normal, because the app has deleted some of these documents by the list. **A name that is new,** or a line `wrong_size` now: this file got lost or damaged since then. Find out why, and begin again from the start when the backup has the file |
-| `logins_wait_<n>` (`check`) | The login of a deleted account is still there. First wait 10 minutes and look again. Still there: [R05, section 6](R05-deletion-late.md#6-the-log-has-account_login_not_deleted). With a yes the app goes on with it by itself. Who logs in with it sees only that the account closes |
+
 | `vaults_closed_<n>` (`check`) | The lines `closed_vault <id> <reason>` name `<n>` vaults that nobody can open. The fault was in the old database already, or `no_login`: in the old Keycloak. **First look at an older run:** if the fault is not in it, begin again from the start with `--run`. With a yes, all other people can work, and the papers of these vaults stay locked. Keep this backup: do not delete the old data in section 10 before the owner has decided about these vaults |
 
 **To begin again from the start:** do sections 2 and 3 again, with the next number for the three new names. Nothing is lost by this **as long as nobody has used the restored app.** Then the lines `DOCVAULT_OLD` stay as they are. **If the app was open to people already (section 10, step 3), the old names are other ones now:** section 2, step 3 says which. All that people did since then is lost, so the owner decides.
