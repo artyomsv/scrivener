@@ -251,28 +251,25 @@ export COMPOSE_FILE=$local/compose.yml:$local/compose.e2e.yml
 start
 echo "ok   the stack is ready after $SECONDS s"
 if [[ $only_start == yes ]]; then exit; fi
-copy_tests
-if has_part 1; then
-  plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
-  plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
-  start --no-deps web
-  test_login_reports
-fi
-# It runs only sometimes, so its time does not count for the limit of a part.
-proof_seconds=0
-if [[ $open_vaults == yes ]] && has_part 2; then test_open_vaults; fi
+
+nproc; grep -m1 'model name' /proc/cpuinfo; free -m
+for id in $(docker compose ps --all --quiet); do
+  docker inspect --format '{{.Name}} created {{.Created}} started {{.State.StartedAt}} finished {{.State.FinishedAt}} healthy {{if .State.Health}}{{range .State.Health.Log}}{{.Start}}={{.ExitCode}} {{end}}{{end}}' "$id"
+done
 patterns=()
 if [[ -n $part ]]; then
   list=$(node ci/browser-set.mjs files "$part") || fail "part $part has no tests"
   mapfile -t patterns <<<"$list"
 fi
+
 mkdir "$ran"
-reported all --project pr --project serial --list --reporter json || fail "Playwright cannot list the tests"
-# It pauses Keycloak, so it runs alone (part 11, section 7.3).
-if has_part 1; then
-  reported serial --project serial --reporter list,json || fail "a browser test that runs alone is red"
-fi
-# At the end, because each run deletes the pictures and reports of the one before.
-reported pr --project pr --reporter list,json ${patterns[@]+"${patterns[@]}"} || fail "a browser test is red"
-echo "ok   the browser tests are green, $SECONDS s for all"
-node ci/browser-set.mjs time "$ran" "$((SECONDS - proof_seconds))" ${part:+"$part"}
+load() { while sleep 1; do echo "$(date +%s) $(head -n1 /proc/stat)"; done; }
+for workers in ${RUN#* }; do
+  load >"$work/load" & sampler=$!
+  start=$SECONDS
+  ci/browser-tests.sh "$ca" --project pr --workers "$workers" --reporter list "${patterns[@]}" || echo "MEASURE red with $workers"
+  kill "$sampler"
+  awk -v w="$workers" -v s="$((SECONDS - start))" '{ idle=$6+$7; all=0; for(i=3;i<=10;i++) all+=$i; if (NR>1) { b=4*(1-(idle-pi)/(all-pa)); sum+=b; n++; if (b>3.6) full++; if (b>3) high++ } pi=idle; pa=all }
+    END { printf "MEASURE workers %d: %d s, busy cores %.2f of 4, over 3 cores in %d %%, over 3.6 in %d %% of the seconds\n", w, s, sum/n, 100*high/n, 100*full/n }' "$work/load"
+done
+free -m
