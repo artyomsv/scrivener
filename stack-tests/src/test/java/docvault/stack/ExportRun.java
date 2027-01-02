@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  * One export of a person, from the login to the stop of the stack, for all tests of it. It keeps
  * what happened and judges nothing of it, so each fault has its own red test.
  *
- * <p>ci/export-proof.sh turns the flag "export" on for this stack and makes the parts small.
+ * <p>ci/export-proof.sh makes the parts of this stack small.
  */
 final class ExportRun {
 

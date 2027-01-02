@@ -3,7 +3,7 @@ import type { IconName } from "../../design/primitives/Icon";
 // What stands on the privacy page, as keys of fixed texts. The words are in the translation files.
 
 /** The version and the day of the text. Change both with each change of a sentence. */
-export const TEXT_VERSION = { number: "5", date: "2027-01-01" };
+export const TEXT_VERSION = { number: "6", date: "2027-01-02" };
 
 /**
  * "now": true in the app of today. "planned": a promise of the specification whose function does not work
@@ -100,9 +100,11 @@ export const RIGHTS: readonly Fact[] = [
   { id: "right_files", state: "now" },
   { id: "right_rename", state: "now" },
   { id: "right_delete_document", state: "now" },
+  // The text names what an export has today. The row below it has the rest.
+  { id: "right_export", state: "now" },
+  { id: "right_export_rest", state: "planned" },
   { id: "right_see", state: "planned" },
   { id: "right_correct", state: "planned" },
-  { id: "right_export", state: "planned" },
   { id: "right_consent", state: "planned" },
   { id: "right_delete", state: "planned" },
 ];

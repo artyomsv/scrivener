@@ -23,6 +23,8 @@ import {
 } from "../documents/documents.ts";
 import { makeVault } from "../documents/newVault.ts";
 import { expectNowhere } from "../lock/lock.ts";
+import { partName } from "../settings/export.ts";
+import { load, makeList, namesIn, textIn } from "../settings/exportParts.ts";
 import { press } from "../setup/setup.ts";
 
 // The main path (part 11, section 6.3), with the real service and without a break. Each build step adds its
@@ -45,6 +47,7 @@ const WORDS = {
     download: "Download original",
     title: "Delete TEST-Geht?",
     remove: "Delete document",
+    settings: "Settings",
   },
   de: {
     lock: "Jetzt sperren",
@@ -56,6 +59,7 @@ const WORDS = {
     download: "Original herunterladen",
     title: "TEST-Geht löschen?",
     remove: "Dokument löschen",
+    settings: "Einstellungen",
   },
 } as const;
 
@@ -171,6 +175,22 @@ for (const language of ["en", "de"] as const) {
           chooseAction(page, "TEST-Bleibt", words.download),
         );
         expect(hashOf(saved.content)).toBe(hashOf(STAYS));
+      });
+
+      await test.step("the export has this document and not the deleted one, and another program opens it", async () => {
+        for (const name of [words.settings, "Export"]) {
+          await page.getByRole("link", { name, exact: true }).first().click();
+        }
+        await makeList(page, vaultCode, language);
+        const part = await load(page, partName(1, language));
+        expect(part.suggestedFilename()).toBe("export-1.zip");
+        const original = "originals/00001_TEST-Bleibt.pdf";
+        const names = await namesIn(part);
+        expect(names.filter((name) => name.startsWith("originals/"))).toEqual([
+          original,
+        ]);
+        const content = await textIn(part, original, "latin1");
+        expect(hashOf(content)).toBe(hashOf(STAYS));
       });
     },
   );

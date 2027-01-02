@@ -2005,7 +2005,6 @@
         },
         "x-errors": [
           "fresh_check_required",
-          "not_found",
           "state_conflict"
         ],
         "x-fresh-check": [

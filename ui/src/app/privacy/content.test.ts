@@ -96,6 +96,7 @@ it("only these facts are true today", () => {
     "right_files",
     "right_rename",
     "right_delete_document",
+    "right_export",
   ]);
 });
 
@@ -338,6 +339,18 @@ it("each kind of data that is stored today has its time", () => {
     [],
   );
 });
+
+it.each([
+  ["en", /not encrypted/, /text .*values.*returns.*questions/],
+  ["de", /nicht verschlüsselt/, /Text .*Werte.*Erklärungen.*Fragen/],
+])(
+  "says in %s that the files of an export are readable, and what it lacks",
+  (language, warning, rest) => {
+    const texts = textsOf(language);
+    expect(texts.get("privacy.right_export")).toMatch(warning);
+    expect(texts.get("privacy.right_export_rest")).toMatch(rest);
+  },
+);
 
 it("each fact has its texts", () => {
   const texts = textsOf("en");

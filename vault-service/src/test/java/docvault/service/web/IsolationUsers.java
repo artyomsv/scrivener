@@ -4,8 +4,6 @@ import docvault.service.account.Role;
 import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import docvault.service.db.StoredRow;
-import docvault.service.ops.Features;
-import docvault.service.ops.TestFlag;
 import docvault.service.vault.CheckPurpose;
 import docvault.service.vault.TestUnlock;
 import io.vertx.core.json.JsonObject;
@@ -73,9 +71,6 @@ final class IsolationUsers implements AutoCloseable {
 
     private static final Set<Role> ALL_ROLES = Set.of(Role.values());
     private static final int PLACE_WITHOUT_A_VAULT = 1;
-
-    /** Else its route is off and gives nothing to anybody. */
-    private final TestFlag export = TestFlag.on(Features.EXPORT);
 
     private final TestUsers users = new TestUsers();
     private final Records records;
@@ -235,7 +230,6 @@ final class IsolationUsers implements AutoCloseable {
 
     @Override
     public void close() {
-        export.close();
         users.close();
     }
 }

@@ -14,9 +14,7 @@ import docvault.service.db.PoolSettings;
 import docvault.service.db.Pools;
 import docvault.service.db.SignedInUser;
 import docvault.service.db.Sql;
-import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
-import docvault.service.ops.TestFlag;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.CheckPurpose;
@@ -57,7 +55,6 @@ class ExportCheckTest {
     @Inject SignedInUser signedIn;
     @Inject ChangeSink changes;
 
-    private TestFlag flag;
     private String sub;
     private ExportCall browser;
 
@@ -73,14 +70,12 @@ class ExportCheckTest {
 
     @BeforeEach
     void openTheVault() throws Exception {
-        flag = TestFlag.on(Features.EXPORT);
         sub = users.add();
         browser = new ExportCall(TestUnlock.openNew(users, sub));
     }
 
     @AfterEach
     void closeTheVaults() {
-        flag.close();
         TestPlaces.free(vaults);
     }
 

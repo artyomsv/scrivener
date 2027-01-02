@@ -12,11 +12,17 @@ import { dropFilesAtLogout } from "../../session/filesAtLogout";
 import { endPageLock } from "../../session/lockedPage";
 import { lockPage } from "../../session/lockPage";
 import { dropReturnPath } from "../../session/returnPath";
-import { account, button, fake, flags, settle } from "../../test/fakeAccount";
+import {
+  account,
+  button,
+  fake,
+  flags,
+  openApp,
+  settle,
+} from "../../test/fakeAccount";
 import {
   checks,
   documents,
-  downloads,
   loadExport,
   NEWER,
   openExport,
@@ -217,33 +223,13 @@ describe("when the list cannot be made", () => {
     await screen.findByText("The export cannot be prepared.");
     expect(pageText()).not.toContain("still on its way");
   });
-
-  it("is gone when the flag is off by now", async () => {
-    fake.answers[START] = () => {
-      flags();
-      return refusal("not_found", 404);
-    };
-    await openExport();
-    await prepare();
-    await screen.findByText("This page does not exist.");
-  });
 });
 
-describe("with the flag off", () => {
-  it("there is no page, and the settings do not name it", async () => {
-    flags();
-    const router = await openExport();
-    await screen.findByText("This page does not exist.");
-    await act(() => router.navigate("/settings"));
-    await screen.findByRole("link", { name: "Keys" });
-    expect(screen.queryByRole("link", { name: "Export" })).toBeNull();
-    expect(downloads).toEqual([]);
-  });
-
-  it("the settings name it with the flag", async () => {
-    await openExport();
-    await screen.findByRole("button", { name: PREPARE });
-    const link = screen.getByRole("link", { name: "Export" });
-    expect(link.getAttribute("aria-current")).toBe("page");
-  });
+it("the settings lead to the page, and no flag is needed", async () => {
+  flags();
+  await openApp("en", "/settings");
+  fireEvent.click(await screen.findByRole("link", { name: "Export" }));
+  await screen.findByRole("button", { name: PREPARE });
+  const link = screen.getByRole("link", { name: "Export" });
+  expect(link.getAttribute("aria-current")).toBe("page");
 });

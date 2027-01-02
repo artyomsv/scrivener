@@ -1,9 +1,10 @@
-import { expect, test } from "../../fixtures/exportService.ts";
 import { breakNewestFile } from "../../fixtures/storedFile.ts";
+import { expect, test } from "../../fixtures/vaultUser.ts";
 import { makeVault } from "../documents/newVault.ts";
 import { file, load, namesIn, prepare, textIn, upload } from "./exportParts.ts";
 
-// P26 with the real service: a file that is broken in the store cuts the download.
+// P26 with the real service: a file that is broken in the store cuts the download. It breaks the newest file of
+// all persons, so it runs alone.
 
 const TAGS = { tag: ["@serial", "@FR-09", "@FR-06"] };
 const LARGE = 4_000_000;

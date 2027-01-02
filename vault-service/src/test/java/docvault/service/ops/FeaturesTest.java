@@ -115,6 +115,22 @@ class FeaturesTest {
                 inFile(Map.of("docvault.features.test-flag", "true")).check(LaunchMode.NORMAL));
     }
 
+    /** These flags are gone. The changelog tells the operator to take the names out. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "DOCVAULT_FEATURES_EXPORT",
+                "DOCVAULT_FEATURES_SETUP_STEPS",
+                "DOCVAULT_FEATURES_UNLOCK_PAGE"
+            })
+    void aFlagThatIsGoneStopsTheStart(String name) {
+        Map<String, String> values = Map.of(name, "false");
+        Features features =
+                new Features(new SmallRyeConfigBuilder().withSources(environment(values)).build());
+
+        assertThrows(IllegalStateException.class, () -> features.check(new StartupEvent()));
+    }
+
     private static Features inFile(Map<String, String> values) {
         return from(file(values));
     }

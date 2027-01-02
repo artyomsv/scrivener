@@ -61,27 +61,24 @@ function Facts({
 }
 
 /** Before the deletion, a person should take the documents along. */
-export function TakeAlong({ hasExport }: { hasExport: boolean }): ReactElement {
+export function TakeAlong(): ReactElement {
   const text = useText();
   return (
     <div className={styles["first"]}>
       <p>
         <strong>{text("account.take_first")}</strong>
         <br />
-        <span>{text(hasExport ? "account.no_copy" : "account.no_export")}</span>
+        <span>{text("account.no_copy")}</span>
       </p>
-      {hasExport && (
-        <ButtonLink href="/settings/export">
-          {text("account.export_first")}
-        </ButtonLink>
-      )}
+      <ButtonLink href="/settings/export">
+        {text("account.export_first")}
+      </ButtonLink>
     </div>
   );
 }
 
 export interface ReadyAccountProps {
   vault: Vault;
-  hasExport: boolean;
   way: Way;
   onWay: (way: Way) => void;
   onGoOn: () => void;
@@ -90,7 +87,6 @@ export interface ReadyAccountProps {
 /** What goes, what stays, and which of the two ways the person can go. */
 export function ReadyAccount({
   vault,
-  hasExport,
   way,
   onWay,
   onGoOn,
@@ -141,7 +137,7 @@ export function ReadyAccount({
         <Facts icon="delete" titleKey="account.goes" lines={GOES} />
         <Facts icon="history" titleKey="account.stays" lines={STAYS} />
       </div>
-      {vault !== "NONE" && way === "KEY" && <TakeAlong hasExport={hasExport} />}
+      {vault !== "NONE" && way === "KEY" && <TakeAlong />}
       {vault === "NONE" ? (
         <p>{text("account.no_vault")}</p>
       ) : (
