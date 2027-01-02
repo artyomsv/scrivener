@@ -193,7 +193,7 @@ If `-Werror` stops because of a warning in generated code or in a foreign annota
 | `testKubernetes` | The test gets a cluster | kind |
 | `testStack` | The test gets a running stack | compose stack |
 
-A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
+A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. The log names each class of `testFast` when it starts, and each test of `testServices`. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
 
 ---
 
@@ -246,7 +246,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `self-tests-checks`, `self-tests-runs`, `self-tests-release`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
+| `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `self-tests-checks`, `self-tests-runs`, `self-tests-release`, `java-fast`, `java-build`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `browser-set`, `component-page`, `changes`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
@@ -267,7 +267,8 @@ The green run of a pull request is the proof of its tree. The night run of `ci.y
 |---|---|---|
 | `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, `ci/test-job-scripts.sh`, `ci/self-tests.mjs` | Format, lint, changed wrapper, a planted fault in the job filter or the gate that is not found, a self-test without a job |
 | `self-tests-checks`, `self-tests-runs`, `self-tests-release` | The other self-tests `ci/test-*.sh`, `ci/*.test.mjs` and `tools/*/test/` (those of the scans are in `security.yml`; part 11, section 4.1) | A planted fault that is not found |
-| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/openapi-check.sh`; `ci/gradle-base-check.sh` | Test, compiler warning, an OpenAPI file that is not the one that the code makes, other bytes in a second build, a fast test that needs Docker |
+| `java-fast` | `ci/gradle-base-check.sh build-without-docker`: `./gradlew build`, which runs `testFast` with `arch`, while Docker is stopped; `ci/openapi-check.sh` | Test, compiler warning, a fast test that needs Docker, an OpenAPI file that is not the one that the code makes |
+| `java-build` | `ci/gradle-base-check.sh` with `jars`, `build-logic` and `arch`; the tests of `build-logic` (part 11, section 4.1) | Other bytes in a second build, a planted fault that the plugins do not find, a changed file that does not start `arch` |
 | `java-services` | `./gradlew testServices` in three parts at the same time (part 11, section 4.1) | Test. Reports are uploaded also after a failure |
 | `java-services-parts` | `ci/java-services.mjs compare` | A compiled test class ran in no part or in more than one, or a part has no test |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -842,7 +843,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
 - `delete-object-garbage` lets `ObjectPurge` delete objects without a row (02, section 12.3). It has no page. Do not turn it on before the conditions of runbook R05, section 2, are true.
-- `export` opens `POST /api/exports`, which plans an export, and its parts (05, section 18). Off: `not_found`. No page offers an export yet, so nobody needs it on. It goes with the page of the export (artyomsv/scrivener#311).
+- `export` opens `POST /api/exports`, which plans an export, and its parts (05, section 18). Off: `not_found`. It also opens the page P26 and its link on P27 (08, sections 11 and 12). Do not turn it on before the conditions at P26 are true. Each operator can turn it on, so the page says what an export does not have yet.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 - **`key-change`** lets a person with an `ACTIVE` vault replace the vault code or the recovery key (01, section 16.1).

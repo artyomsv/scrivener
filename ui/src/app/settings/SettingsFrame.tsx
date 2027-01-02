@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
 import { Link as AriaLink } from "react-aria-components";
 import { classes } from "../../design/classes";
 import { Icon, type IconName } from "../../design/primitives/Icon";
 import { IconButton } from "../../design/primitives/IconButton";
 import { useText } from "../../i18n/useText";
+import { FLAGS, isOn } from "../flags";
+import { publicConfigQuery } from "../startQueries";
 import styles from "./SettingsFrame.module.css";
 
 interface Topic {
@@ -99,9 +102,13 @@ function Topics({
   onShow,
 }: Pick<SettingsFrameProps, "pageId" | "onShow">): ReactElement {
   const text = useText();
+  // The frame of the app asks for it. Until then, and while its flag is off, a page is not in the list.
+  const { data } = useQuery({ ...publicConfigQuery, enabled: false });
+  const features = data?.features ?? [];
+  const topics = TOPICS.filter((topic) => isOn(topic.pageId, features, FLAGS));
   return (
     <ul>
-      {TOPICS.map((topic) => (
+      {topics.map((topic) => (
         <li key={topic.pageId}>
           <AriaLink
             href={topic.path}

@@ -37,6 +37,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       java-fast: ${{ steps.filter.outputs.java-fast }}
+      java-build: ${{ steps.filter.outputs.java-build }}
+      build-rules: ${{ steps.filter.outputs.build-rules }}
       java-services: ${{ steps.filter.outputs.java-services }}
       java-services-parts: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
@@ -245,7 +247,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.java-fast == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 11
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -256,22 +258,17 @@ jobs:
           write-cache: "true"
       - name: Gradle starts on a clean clone
         run: ./gradlew help
-      - name: The convention plugins and test tiers find each planted fault
-        run: ./gradlew :build-logic:check
-      - name: build-logic keeps its own rules
-        run: ci/gradle-base-check.sh build-logic
-      - name: All modules build and testFast is green
-        run: ./gradlew build
-      - name: The OpenAPI file is the one that the code makes
-        run: ci/openapi-check.sh
-      - name: A change in a scanned file starts the tests of arch again
-        run: ci/gradle-base-check.sh arch
-      - name: Two builds give the same jar bytes
-        run: ci/gradle-base-check.sh jars
+      # First, so the fast tests have no Docker in their only run.
       - name: Stop Docker
         run: sudo systemctl stop docker.socket docker.service
-      - name: The fast tests run without Docker
-        run: ci/gradle-base-check.sh no-docker
+      - name: All modules build and testFast is green without Docker
+        run: ci/gradle-base-check.sh build-without-docker
+      - name: The OpenAPI file is the one that the code makes
+        run: ci/openapi-check.sh
+      # The job java-build needs them, and it saves no cache.
+      - name: Load the libraries of build-logic for the cache
+        if: steps.java.outputs.save-key != ''
+        run: ./gradlew :build-logic:testClasses :build-logic:spotlessCheck
       # Only after green steps: a cache without most libraries makes all later jobs load them again.
       # GitHub keeps the first cache of a key, so a second save changes nothing. The daily
       # ci/watch.sh sees when master has no cache at all.
@@ -304,6 +301,40 @@ jobs:
             **/build/reports/tests/
             **/build/test-results/**/*.xml
             build/openapi/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The checks of the build itself. A Java file or a library can change the bytes of a jar, so this step has
+  # no switch. The other steps read only the files of the switch "build-rules" (ci/changes.paths).
+  java-build:
+    needs: changes
+    if: needs.changes.outputs.java-build == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 11
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - name: Two builds give the same jar bytes
+        run: ci/gradle-base-check.sh jars
+      - name: The convention plugins and test tiers find each planted fault
+        if: ${{ !cancelled() && needs.changes.outputs.build-rules != 'false' }}
+        run: ./gradlew :build-logic:check
+      - name: build-logic keeps its own rules
+        if: ${{ !cancelled() && needs.changes.outputs.build-rules != 'false' }}
+        run: ci/gradle-base-check.sh build-logic
+      - name: A change in a scanned file starts the tests of arch again
+        if: ${{ !cancelled() && needs.changes.outputs.build-rules != 'false' }}
+        run: ci/gradle-base-check.sh arch
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-build-reports
+          path: |
+            build-logic/build/reports/tests/
+            build-logic/build/test-results/**/*.xml
           retention-days: 7
           if-no-files-found: ignore
 
@@ -564,6 +595,7 @@ jobs:
       - self-tests-runs
       - self-tests-release
       - java-fast
+      - java-build
       - java-services
       - java-services-parts
       - dependency-files

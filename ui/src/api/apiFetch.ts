@@ -63,7 +63,10 @@ interface Outcome {
   error?: ApiError;
 }
 
-function addressOf(path: ApiPath, options: CallOptions): string {
+export function addressOf(
+  path: ApiPath,
+  options: Pick<CallOptions, "ids" | "query">,
+): string {
   const { ids = {}, query = {} } = options;
   const filled = path.replaceAll(/\{(\w+)\}/g, (_place, name: string) => {
     const id = ids[name];

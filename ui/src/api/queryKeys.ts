@@ -20,6 +20,7 @@ export const READS = {
   "/api/documents/{documentId}/values": ["open", "value_set"],
   "/api/documents/{documentId}/values/{valueId}/history": ["open", "value_set"],
   "/api/search": ["open", "document"],
+  "/api/exports/{exportId}": ["open", "export"],
   "/api/jobs": ["login", "job"],
   "/api/jobs/{jobId}": ["login", "job"],
   "/api/ai/providers": ["login", "ai_provider"],

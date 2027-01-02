@@ -5,6 +5,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.logging.Logging
 import org.gradle.api.provider.Property
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
@@ -17,6 +18,9 @@ import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
+import org.gradle.api.tasks.testing.TestResult
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.gradle.kotlin.dsl.getByType
@@ -49,6 +53,22 @@ abstract class RequireTests : DefaultTask() {
       throw GradleException("${module.get()} names a test tier but has no test")
     }
   }
+}
+
+/** One line for each test class. When a job ends at its time limit, the log shows which one ran. */
+internal class NamesTestClasses : TestListener {
+  override fun beforeSuite(suite: TestDescriptor) {
+    // The suites above a class have no class, and a suite below it belongs to one method.
+    if (suite.className != null && suite.parent?.className == null) {
+      Logging.getLogger(NamesTestClasses::class.java).lifecycle("${suite.className} starts")
+    }
+  }
+
+  override fun afterSuite(suite: TestDescriptor, result: TestResult) = Unit
+
+  override fun beforeTest(testDescriptor: TestDescriptor) = Unit
+
+  override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) = Unit
 }
 
 /** A module names its tier in one line: `testTier { fast() }`. */
@@ -94,6 +114,8 @@ private fun Project.registerTierTask(tier: TestTier): TaskProvider<Test> {
     reports.junitXml.outputLocation.set(
       project.layout.buildDirectory.dir("test-results/${tier.task}"),
     )
+
+    if (tier == TestTier.FAST) addTestListener(NamesTestClasses())
 
     // The result depends on containers, a cluster or a stack, and Gradle does not see them.
     if (tier != TestTier.FAST) {
