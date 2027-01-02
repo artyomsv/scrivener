@@ -20,6 +20,7 @@ It needs Docker and works in Bash on Linux and in Git Bash on Windows. It makes 
 
 - Git ignores all these files. On Linux they have the mode 600. Windows has no such modes: keep the repository in a folder that only you can read.
 - To get a new password, delete its file and run the script again. For a new certificate, delete the `.crt` and the `.key`.
+- `.env` also has the names of two buckets and of the volume of PostgreSQL. Only a restore changes them. When `compose.yml` says that one of these three lines is missing, add it by hand, as the message says. **After a restore, never delete `.env`:** a new one has the old names again, and the old data would start. Change only the line that is wrong.
 - Run it as a normal user, not as root: the containers run as you, because only you can read the secrets. If `compose.yml` says that `DOCVAULT_UID` is missing, delete `.env` and run the script again.
 - All certificates end after 1 year. Then delete `secrets/tls`, run the script again, and add the new CA to the browser.
 
@@ -168,6 +169,8 @@ docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm backup
 It prints the ID of the run, the hashes, how many objects the copy had, and how many of them are gone on the live side. If more than 20% and more than 10 objects are gone, it moves and deletes nothing and ends with `too_many_gone`, in each run until you have looked and signed ([what to do](../../docs/runbooks/R02-backup-failed.md)). Then it reads the dumps back, deletes what is older than 34 days, and writes `ops/backup-status.json` into the bucket `control`. Without the file `TEST-backup-key` nobody can open the dumps.
 
 For an extra dump, put `/ops/backup.sh request` at the end of the last command. It makes one only if the app asked for it.
+
+**Restore:** [runbook R03](../../docs/runbooks/R03-restore.md) has all steps. Try it once before you need it.
 
 ## A newer Keycloak
 

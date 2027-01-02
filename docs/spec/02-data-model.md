@@ -1635,7 +1635,7 @@ The service is ready only when both guards are open. The marker proves only the 
 | `control`, and S3 gives no answer (`unreachable`) | Data keys and rows | The file too, because each call would wait for its time limit. The task stays in `ROWS` |
 
 - The task is not `DONE` before its entry is written and its file is gone. So no page says "deleted" for a file that is still there. The entry alone means only: this record must be gone after a restore. Only `DONE` says that all of it is gone.
-- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. This is so while `control` is closed or S3 is away. The service is not ready in this time, so somebody looks. It is also so for a moment after each deletion (14.1), and nothing shows this moment. The copy of the list is older than the list itself, so a restore takes both. Before a restore, a person writes down the tasks of the old database whose entry can be missing, if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1, 7 and 9).
+- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. This is so while `control` is closed or S3 is away. The service is not ready in this time, so somebody looks. It is also so for a moment after each deletion (14.1), and nothing shows this moment. The copy of the list is older than the list itself, so a restore takes both. If the old database still answers, the restore also compares its tasks with both lists, and a person decides about each task without an entry (part 09, section 21, step 7).
 
 **Who writes the marker**
 
@@ -2001,7 +2001,7 @@ The service does this for each target of the list:
 **Limits**
 
 - Only the ready path says no. In a cluster no browser reaches the service then. In the local stack, `web` starts only after the service is ready, but a `web` that runs already sends requests to it. So `web` must stay stopped until the service is ready (part 09, section 21, step 1).
-- A record whose entry is missing stays (14.1). Part 09, section 21, steps 1 and 9 is for these.
+- A record whose entry is missing stays (14.1). The comparison with the old database in part 09, section 21, step 7 names it, if this database answers.
 - A version from before `V20` does not know the mark and would start at once. So nobody starts an older version in a restored database.
 - An old unlock method waits until its user replaces it. Nobody can do this while the flag `key-change` is off (part 01, section 6.2).
 

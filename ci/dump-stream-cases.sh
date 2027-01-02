@@ -74,7 +74,8 @@ start_dump() { # as for launch_dump
 
 # Where the marker is while the job stands still: "memory" is a folder in memory, "open" a file that
 # has no name any more, "disk" a file of Docker that changed since the start: volumes, layers and
-# logs. Only the volume of PostgreSQL may hold it. The names of these files are then in dump-found.
+# logs. The names of these files are then in dump-found. Only the volume of PostgreSQL may hold the marker:
+# "postgres_volume", because it is another one after a restore.
 dump_traces() {
   local first ids id docker_folder postgres_folder folder
   first=$(docker inspect -f '{{.State.Pid}}' "$dump_name")
@@ -84,7 +85,7 @@ dump_traces() {
     sudo find "/proc/$id/fd" -lname '* (deleted)' -exec grep -qsaF -e "$dump_marker" {} \; -printf 'open\n'
   done | sort -u
   docker_folder=$(docker info -f '{{.DockerRootDir}}')
-  postgres_folder=$(docker volume inspect -f '{{.Mountpoint}}' "${COMPOSE_PROJECT_NAME}_postgres-data")
+  postgres_folder=$(docker volume inspect -f '{{.Mountpoint}}' "${COMPOSE_PROJECT_NAME}_${postgres_volume:-postgres-data}")
   for folder in "$docker_folder" /var/lib/containerd; do
     if sudo test -d "$folder"; then
       sudo find "$folder/" -xdev -path "$postgres_folder" -prune -o -type f -newer "$work/dump-start" -print0

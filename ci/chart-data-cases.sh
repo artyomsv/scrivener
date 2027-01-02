@@ -24,9 +24,10 @@ test_same_as_local() {
   same "PostgreSQL has the options of the local stack" \
     "$(compose '.services.postgres.command[]' | sed 's|=/run/postgresql/server.key$|=/run/secrets/tls_postgres_key|')" \
     "$(jq --raw-output "$container | select(.name == \"postgres\") | .args[]" "$work/bundled.json")"
-  # "$$" is a "$" in a compose file.
+  # "$$" is a "$" in a compose file. Two names of buckets are settings only there, for a restore.
   same "SeaweedFS starts as in the local stack" \
-    "$(compose '.services.s3 | (.entrypoint + .command)[]' | sed 's/\$\$/$/g')" \
+    "$(compose '.services.s3 | (.entrypoint + .command)[]' |
+      sed -E '/^(vault|control)="\$\{DOCVAULT_BUCKET/d; s/\$\$(vault|control)/\1/g; s/\$\$/$/g')" \
     "$(jq --raw-output "$container | select(.name == \"s3\") | (.command + .args)[]" "$work/bundled.json")"
   same "SeaweedFS has the variables of the local stack" "$(compose '.services.s3.environment | to_entries[] | "\(.key)=\(.value)"')" \
     "$(jq --raw-output "$container | select(.name == \"s3\") | .env[] | \"\\(.name)=\\(.value)\"" "$work/bundled.json")"
