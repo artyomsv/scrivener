@@ -206,7 +206,7 @@ A normal pull request starts at most 20 jobs: 12 in `ci.yml`, 6 in `images.yml`,
 
 The exact list is `ci/changes.paths`. This table and that file change together.
 
-**`java-build` is beside `java-fast`.** One job for both needed 520 to 867 s of its 900 s in 51 green runs of 01. and 02.01.2027, and one run was stopped. What each check protects, and why it starts when it must:
+**`java-build` is beside `java-fast`.** One job for both needed 485 to 885 s of its 900 s in 184 green runs of 01. and 02.01.2027 (until 07:00 UTC), and one run was stopped. In 21 more green runs, the tests of `build-logic` came from the cache: 365 to 622 s. What each check protects, and why it starts when it must:
 
 | Check | Protects | Starts |
 |---|---|---|
