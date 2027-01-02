@@ -100,6 +100,8 @@ public class AfterRestore {
             if (state.isMarked()) {
                 plan(state);
                 state = sql.asWorker(restores::read);
+            } else {
+                sql.asWorker(restores::forgetMethods);
             }
             tell(state);
             return !state.isMarked();

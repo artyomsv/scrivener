@@ -156,7 +156,9 @@ class DeleteListWatch {
                 wrong.add(file.name());
                 if (alarms < MOST_ALARMS && told.add(file.name())) {
                     alarms++;
-                    raise(found.get());
+                    if (closed) {
+                        raise(found.get());
+                    }
                 }
             }
         }
@@ -195,8 +197,7 @@ class DeleteListWatch {
     private boolean isFalse(StoredEntry entry) {
         Found first = targets.find(entry.what());
         return first.isThere()
-                && !sql.asWorker(tx -> restores.isOpen(tx, first.task().orElseThrow()))
-                && targets.find(entry.what()).isThere();
+                && !sql.asWorker(tx -> restores.isOpen(tx, first.task().orElseThrow()));
     }
 
     private boolean canWork() {

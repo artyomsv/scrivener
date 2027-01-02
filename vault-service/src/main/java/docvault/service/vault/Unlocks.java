@@ -166,7 +166,7 @@ class Unlocks {
             ends.add(tx, AccessAction.RECOVERY_KEY_USED);
         }
         VaultRef vault = opened.vault().ref();
-        if (restored.of(tx, vault, methods.all(tx, vault)).containsKey(opened.method().id())) {
+        if (restored.of(tx, vault, methods.all(tx, vault)).containsValue(null)) {
             ends.add(tx, AccessAction.OLD_METHOD_USED);
         }
         opened.alarms().forEach(kind -> ends.add(tx, AccessAction.SECURITY_ALARM));
