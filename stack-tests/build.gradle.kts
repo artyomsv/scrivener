@@ -3,6 +3,8 @@
 // The search for markers also reads the containers. It needs the project name of Compose with
 // -PsearchedStack, runs alone and stops the stack (ci/search-stack.sh). The proof of an export does the
 // same with -PexportStack (ci/export-proof.sh).
+// ci/test-restore.sh starts one half of the test of a restore with
+// -PrestoredStack=<project>:<before or after>.
 plugins {
   id("docvault.java-base")
   id("docvault.test-tier")
@@ -20,15 +22,19 @@ val searchedStack: String? = providers.gradleProperty("searchedStack").orNull
 
 val exportStack: String? = providers.gradleProperty("exportStack").orNull
 
+val restoredStack: List<String>? = providers.gradleProperty("restoredStack").orNull?.split(":")
+
 tasks.named<Test>("testStack") {
   useJUnitPlatform {
     when {
       searchedStack != null -> includeTags("search")
       exportStack != null -> includeTags("export")
-      else -> excludeTags("search", "export")
+      restoredStack != null -> includeTags("restore-${restoredStack[1]}")
+      else -> excludeTags("search", "export", "restore-before", "restore-after")
     }
   }
   (searchedStack ?: exportStack)?.let { systemProperty("docvault.stack.project", it) }
+  restoredStack?.let { systemProperty("docvault.restored.project", it[0]) }
   // BackupCopyTest needs the running stack, and StackSearchTest stops it.
   systemProperty(
     "junit.jupiter.testclass.order.default",

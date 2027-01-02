@@ -1,6 +1,6 @@
 # R02: Backup failed or old
 
-Checked: 1 January 2027. Rules: [part 09, section 20.2](../spec/09-build-deploy-operate.md#202-steps-of-the-job). On 1 January 2027 the steps with `look`, `confirm`, the copy back and the next daily run were tried by hand, for a loss (section 2) and for `stop_not_read` with a foreign file below `stop/` (section 4). This was a local stack with only the storages, the jobs and made-up files. **Nobody has tried this page in a cluster, with the service running, or with a key that lacks a right.** CI runs `look` and `confirm` on the local stack. So far the page has only the stop of the backup. The other codes come with artyomsv/scrivener#327.
+Checked: 1 January 2027. Rules: [part 09, section 20.2](../spec/09-build-deploy-operate.md#202-steps-of-the-job). On 1 January 2027 the steps with `look`, `confirm`, the copy back and the next daily run were tried by hand, for a loss (section 2) and for `stop_not_read` with a foreign file below `stop/` (section 4). This was a local stack with only the storages, the jobs and made-up files. **Nobody has tried this page in a cluster, with the service running, or with a key that lacks a right.** CI runs `look` and `confirm` on the local stack. Sections 1 to 6 are about the stop of the backup, and section 7 has the other codes.
 
 This page is public. Never write a name, a host or an incident here.
 
@@ -47,7 +47,7 @@ During the stop:
 1. Stop the service, so that nothing more is deleted.
 2. Switch the backup jobs off while you repair. In a cluster, set `suspend: true` at the CronJobs `backup` and `backup-request`, and wait until no job of them runs. On the local stack the job runs only when somebody starts it. There is no new dump in this time, so do not leave it like this.
 3. Repair the cause: the name of the bucket, the key, or the storage.
-4. Copy the missing objects from `current/` of the backup place back into the live bucket, with the same name and without the first folder: `current/vault/o/<name>` becomes `o/<name>` in the bucket `vault`. Take only the names of the lines `gone`, and replace no object that is there. The keys of the job cannot do this: it needs a key that can read the backup place and write into the live bucket. The commands for the local stack are in section 6. If whole buckets are lost, do the restore instead (part 09, section 21).
+4. Copy the missing objects from `current/` of the backup place back into the live bucket, with the same name and without the first folder: `current/vault/o/<name>` becomes `o/<name>` in the bucket `vault`. Take only the names of the lines `gone`, and replace no object that is there. The keys of the job cannot do this: it needs a key that can read the backup place and write into the live bucket. The commands for the local stack are in section 6. If whole buckets are lost, do the restore instead ([R03](R03-restore.md)).
 5. Start the service.
 6. Look again (section 1). Now 0 objects should be gone, or only some that you can explain. **The stop is still there.** Sign it as in section 3, and switch the jobs on again.
 
@@ -120,3 +120,24 @@ storage() {
   [ -s missing ] && storage copy --ignore-existing --files-from-raw - s3:backup/current/vault/ s3:vault/ <missing
   rm missing
   ```
+
+## 7. The other codes
+
+The last line of the log is `backup.sh: <code>`. The run stopped there, and it deleted nothing that the code does not name. `ops/backup-status.json` stays as it was. **The last good backup stays at its place.** Repair the cause, then start the job again. Two days without a good run are a real danger: act on the same day.
+
+The line before it can have the code of the stream, and it says more: `dump_failed` (the database), `encrypt_failed` (the public key), `upload_failed` (the backup place) or `hash_failed`.
+
+| Code | What to do |
+|---|---|
+| `config_not_valid <name>` | This setting or this file with a secret is missing or has a wrong form |
+| `docvault_failed`, `keycloak_failed` | There is no good dump of this database. Look at the code before it. With `dump_failed`: does PostgreSQL run, and can the role `docvault_backup` or `keycloak_backup` log in? With `upload_failed`: does the backup place answer, is its disk full, can the key write? |
+| `list_failed` | A list of a bucket broke. Does the live storage and the backup place answer, and can the keys list? |
+| `copy_failed <bucket>` | The new objects of this bucket are not all copied. Look at the free space and the key. The next run copies the rest. Until then do not use the dumps of this run for a restore, if you have an older one |
+| `move_failed`, `delete_failed` | The key cannot write or delete at the backup place. Old backups stay longer than they may (NFR-55) |
+| `read_back_failed <database>` | The dump at the backup place is not the one that was sent. **Do not trust this place before you know why.** Start the job again. If it comes again, take another place |
+| `clock_wrong` | The clock of the job and the one of the backup place are more than one hour apart. Set the clock right. Nothing was deleted by age |
+| `name_not_known` | At the backup place is a file that the job does not know. Find out who wrote it, then take it away. Nothing was deleted by age |
+| `status_failed` | The backup is good, but the job could not write its time. Look at the bucket `control` and the key for `ops/` |
+| `request_not_valid` | `ops/backup-request.json` in `control` has a wrong form. Only the app writes it: find out who changed it |
+
+It is good when a run ends with the exit code 0, and `daily_run` in `ops/backup-status.json` is from today.

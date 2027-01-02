@@ -564,7 +564,7 @@ Headers of all answers of `web` itself, also of error pages.
 
 ## 10. Local stack
 
-`deploy/local/compose.yml` is the only full compose file. `compose.e2e.yml` is a small overlay for the browser tests (part 11, section 7.1). All ports bind to `127.0.0.1`.
+`deploy/local/compose.yml` is the only full compose file. `compose.e2e.yml` is a small overlay for the browser tests (part 11, section 7.1), and `compose.restore.yml` one for a restore (section 21): the job `restore`, and the old database for reading. The names of the buckets `vault` and `control` and of the volume of PostgreSQL stand in `.env`, because a restore takes new ones. All ports bind to `127.0.0.1`.
 
 ### 10.1 Services
 
@@ -1496,117 +1496,94 @@ Why `age` when the content is locked: the dump also holds readable technical dat
 
 ## 21. Restore
 
-Runbook R03. Time target 8 hours (T). The restore test of CI follows the same script with `TEST-` data.
+Runbook [R03](../runbooks/R03-restore.md) has the commands, the answers and what to do after each code. Here are the rules and the reasons. Time target 8 hours (T). `ci/test-restore.sh` does the same steps on the local stack with `TEST-` data (T-OPS-25). The full restore test each night is T-OPS-03 (artyomsv/scrivener#329).
 
-| Step | Action |
+| Step | Action | Who |
+|---|---|---|
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 2, step 2). Nobody can log in. Write down the name of the bucket `control` with which people last used the service (`docvault.storage.buckets.control`). This is the **old live bucket**: step 5 changes the settings, and step 7 needs its delete list. **After a restore that was not finished, the settings name the bucket of that try, and not the old live one. After a restore that people have used, it is the other way round:** the bucket in the settings has their newest deletions, and it is the old live one | Person |
+| 2 | Make an empty database server, and **new** buckets for `vault` and `control`. Write their names into the settings. Run `db-init` (roles are not in a dump) | Person |
+| 3 | Open the dumps with the offline backup key, on the restore machine, as a stream | `restore.sh database` |
+| 4 | Load `keycloak`, then `docvault`, both from the **same** run | `restore.sh database` |
+| 5 | Copy the files that the restored rows name into the new `vault`: from `current/vault/`, else from `removed/<date>/vault/`. The key in the new bucket begins with `o/` again. The old marker stays away | `restore.sh objects` |
+| 6 | Run `after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced | `restore.sh database`, at its end |
+| 6 | Compare the buckets and start `mark-storage` (below) | Person |
+| 7 | Bring the copied delete list and the one of the old live bucket together, compare them, and find out when the list was last copied (below) | `restore.sh lists` |
+| 7 | Look at the list with `confirm-delete-list`, and confirm it. Without this yes the service deletes nothing by the list and is never ready | Person |
+| 8 | Look at all of it once more (`restore.sh finish`). Then start `vault-service`, and not `web`. `migrate` brings the schema up. Check 12 of section 13 deletes the records on the confirmed list again, and the service is ready when this is done. Keycloak must run for the last step of the deletion of accounts, but its public path stays closed. **Step 6 must be done before this step, and never again after it** (below) | Person |
+| 9 | `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID. It comes with artyomsv/scrivener#328 | Person |
+| 10 | Run the query of R05, section 8, step 1, **in each restore**. It finds each old vault code and recovery key that is back. The line `after_restore_left_out` in the log is not enough: after a second restore the old method can be known from the backup, while its entry is older than 40 days and gone. Then this line does not come | Person |
+| 11 | If step 6 took back a planned account deletion, or if the flag `account-deletion` is on, tell the users now who must ask for the deletion again (below). Open the public paths. Write date and duration into the status file (`restore_test`; the script of step 9 will do it). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 | Person |
+
+**The script `deploy/ops/restore.sh`** of the image `ops-tools` has five parts: `look`, `database`, `objects`, `lists` and `finish`. A person starts one after the other, because between them are decisions.
+
+- **Without `--real` a part only looks.** It gives the same answer and the same stops, and writes nothing. `look` never writes.
+- **Each part can start again after a stop.** What is done stands in the comment of the two new databases (`COMMENT ON DATABASE`): the run, the step, the names of the new buckets and the numbers. So no file has to be kept, and it goes away with the database. Each part first looks if the one before it is done, and looks at the files again, not only at the note. A second start takes the run of the first one and refuses another.
+- **One transaction for each dump.** The commit is sent only when each program of the stream ended well and the hash of the stored object is right. After a stop in the middle the database is empty again. The same transaction first makes sure that the database is empty.
+- **It writes only into the new databases and the new buckets.** A database with one table, or with a comment of somebody else, is refused. So is a bucket with a file that this restore did not bring, and a new name that is the one of the old live bucket or of the backup place. The old bucket, the old database and the backup place are only read. Give it keys that can only read there, if the storage has such keys. The local stack has none: there the script uses `admin` and `backup`.
+- **Dumps of two runs.** The ID of a run is its start, and a dump holds the time at which `pg_dump` began. The job dumps `docvault` first. So the script refuses a dump that is older than its run, a `keycloak` that is older than `docvault`, a dump that is newer than the next run of the same kind, and a dump that also lies in another run. Somebody who can write at the backup place and has the public key can make a good-looking dump: nothing signs a backup. This limit stays ([UNVERIFIED](../UNVERIFIED.md)).
+- **The offline key is the input of the part `database`.** So it is in no argument, no environment, no setting and no file of the server. The opened dumps are only in pipes. `ci/test-restore.sh` stops the script in the middle and looks for a marker of the dump and for the key: on the disk, in all volumes but the one of PostgreSQL, in the logs, and in the settings, arguments and environment of the container. It first finds planted ones.
+- **Only the owner lifts a question.** A line `stop <code>` is a question, and `--accept <code>` is the yes. The number is a part of the code, so a yes never covers more than what was seen. A yes to a question that does not come is a stop too (`yes_without_question`): without the old database nobody asks about the false entry that it named before, and the entry would be taken. Each other code has no such word.
+- It prints IDs, numbers, times and codes. A message of a tool is never shown, because it can hold a value.
+
+Settings of the script: `PGHOST` and `PGSSLROOTCERT` of the new server; `DOCVAULT_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET_VAULT` and `_BUCKET_CONTROL` of the new buckets; `DOCVAULT_OLD_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID` and `_BUCKET_CONTROL` of the old live bucket; `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET` and `_BUCKET_CONTROL` as for the backup job. Optional: `DOCVAULT_OLD_PGHOST` with `DOCVAULT_OLD_PGADDRESS` for the old database, and `DOCVAULT_DELETE_LIST_DAYS` when L73 (`docvault.retention.delete-list`) is not its default of 40 days. Files in `/run/secrets`: `db_superuser`, `s3_new`, `s3_old`, `s3_backup`, and `db_backup` for the old database. `deploy/local/compose.restore.yml` has all of them for the local stack.
+
+In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod that a person makes by hand. The chart has no job for them yet, and nobody has tried it ([UNVERIFIED](../UNVERIFIED.md)).
+
+**Step 2, always new buckets.** A copy back into the old bucket could hide what is missing. In the local stack the names stand in `.env`, and the rights of the S3 keys follow these names.
+
+**A try that nobody finished** leaves a volume and two buckets with the restored data, also with records that people had deleted. So their names are noted too, and they go with the old data, at most 35 days later (NFR-55).
+
+**Step 5, only files with a row in `STORED`.** A file without a row has no key any more, so nobody can open it. It can be a document that a person deleted, so it must not come back either. The script compares the number and the size of each file with its row. A file with a wrong size in the new bucket is no loss when the backup has the good one (`new_file_damaged`): the script never replaces a file, so a person deletes it. A missing file is named by its random ID and needs the yes of the owner. The bucket `corpus` is not restored yet: no service reads or writes it. This comes with the corpus.
+
+**Step 6, a backup from before `V20`:** run `migrate` **before** `after-restore.sql`. Without the column `restored_at` nothing would say that the delete list must be read, so the script stops with `migrate_first`.
+
+**Deletions without an entry.** An entry can be missing in both lists. Then the record comes back, and only the old database knows that it was deleted. So the script compares with `vault.deletion_task` of the old database, if it answers:
+
+| What it finds | What it does |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 2, step 2). Nobody can log in. Write down the name of the bucket `control` with which people last used the service (`docvault.storage.buckets.control`). This is the **old live bucket**: step 5 changes the settings, and step 7 needs its delete list. Then find out if it can still be read. If the old database still answers, write down its deletion tasks for step 9 (below) |
-| 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
-| 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
-| 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
-| 5 | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away |
-| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V20`, run `migrate` **before** this script (below): without the column `restored_at` nothing would say that the delete list must be read, so the script stops. Write down the number of planned account deletions that it took back, for step 11. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
-| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the old live bucket `control`, if it still answers.** Take its name from the notes of step 1, and not from the settings: they name the new bucket since step 5. The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. A copied entry stays. If the live file with the same key differs only in `at`, this is normal: each new try of a deletion writes its entry again with a new time. If anything else differs, stop and look. **Then find out when the list was last copied** (below): after more than 39 days an entry can be missing in both places. After an attack, compare the two lists first (R06): a false entry deletes a record. **Then look at the list with `confirm-delete-list`, and confirm it** (below). Without this yes the service deletes nothing by the list and is never ready |
-| 8 | Start `vault-service`, and not `web`. `migrate` brings the schema up. Check 12 of section 13 deletes the records on the confirmed list again, and the service is ready when this is done. If it is not ready, look for `after_restore_waits` in the log (R05, section 7). Keycloak must run for the last step of the deletion of accounts, but its public path stays closed. **Step 6 must be done before this step, and never again after it** (below) |
-| 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. Step 8 did this only for the records on the delete list. For a note without an entry there is no tool yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
-| 10 | Run the query of R05, section 8, step 1, **in each restore**. It finds each old vault code and recovery key that is back. Tell their users (R05, section 8). The line `after_restore_left_out` in the log is not enough: after a second restore the old method can be known from the backup, while its entry is older than 40 days and gone. Then this line does not come |
-| 11 | If step 6 took back a planned account deletion, or if the flag `account-deletion` is on, tell the users now who must ask for the deletion again (below). Open the public paths. Write date and duration into the status file (`restore_test`). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 |
-
-**The notes of step 1.** Write down each `vault.deletion_task` whose entry can be missing in the delete list of step 7:
-
-| Can the live delete list be read? | Which tasks |
-|---|---|
-| Yes | `RUNNING`, and the step is not `LISTED`. The others have their entry. For an `ACCOUNT` only the steps `NEW`, `LOCKED_OUT` and `KEYS`, because it writes the entry directly after `KEYS` |
-| No | Each one in `RUNNING`, also in the step `LISTED`. And each one in `DONE` with a `finished_at` after the start of the last good backup |
+| A task in `RUNNING` or `DONE` without an entry, and the backup has the record | A line `note`, and the question `deletions_not_listed_<n>`. There is no tool that deletes such a record before people can log in |
+| An entry whose task names another record, another vault, or a deletion that never began | A line `other_task`, and the question `entries_not_of_task_<n>`. Only this finds a false entry that is in both lists. After the yes the entry is left out, for the same reason as a changed one (step 7). Then the record of the task has no entry, and it counts in the row above |
+| An entry without a task | A line `no_task`, only as information. There are two normal reasons: a finished task is deleted after 30 days, and the deletion of an account deletes the other tasks of this user |
 
 **A gap stays when the old database does not answer.** Nobody can see which records are in it. So tell the users the time from which it counts, and ask them to look at what they deleted since then:
 
 - With the live list: about one minute before the fault. Also each record that was deleted while S3 or the bucket `control` was away (`deletion_run_failed` or `storage_away` in the log).
-- Without the live list: all the time since the start of the last good backup, so up to 24 hours, or longer when a backup failed.
+- Without the live list: all the time since the start of the **restored** run. The script says this time (`no_live_list`). A record that was deleted before is not in the restored rows, so it cannot come back. A newer time would be a guess: a run with good dumps can have failed before it copied the list (`copy_failed`, `list_failed`, `stop_not_read`), its files look complete, and only the lost bucket knows the last good run.
 
-**The commands of step 6** (rules: 02, section 12.4). PostgreSQL and S3 must run, and `vault-service` must be off. In the local stack:
+**Step 6, `mark-storage`** (rules: 02, section 12.4). It comes after the files and before the delete list. So for `vault` its `count` is the number of files that step 5 copied, and for `control` it is 0. Another number has a reason that a person must find before `--real`.
 
-1. Only for a backup from before `V20`, and before `after-restore.sql`:
+**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. The service does not delete them for 35 days after the new marker, and not before a person has started `release-garbage` (02, section 12.3). Start it only after the comparison of R05. When the two buckets need two different words, take new buckets. Else delete one `installation.json` by hand, and look again. `restore.sh` does not work with a bucket that was taken over: then a person does the steps 5 and 7 by hand.
 
-   ```bash
-   docker compose -f deploy/local/compose.yml run --rm --no-deps migrate
-   ```
+**Step 7, both lists.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice.
 
-2. Look. This writes nothing:
+- A copied entry stays. If the live file with the same key differs only in `at`, this is normal: each new try of a deletion writes its entry again with a new time. On the next day it even adds a second file with the same ID. But an ID is the one of a task, so it names one record. A live entry with this ID and another target, on the same or on another day, is the question `entries_changed_<n>`. **After the yes it is left out:** a false entry deletes a good record for ever, and a missing one only brings a deleted record back, which a person can delete again.
+- When one list alone names two targets under one ID, nobody knows the true one. After the yes to `entries_unclear_<n>` none of them is taken. If the old database answers, it names the true one (`deletions_not_listed_<n>`).
+- A file that the service would refuse (02, section 14.3) is no entry: a strange name or form, or a `targetType` that it cannot delete. After the yes to `entries_left_out_<n>` it stays away. Else the service would refuse the whole list.
+- Entries that are only in the live list are shown. They are newer than the last backup, or false: a false entry deletes a record for ever (R06).
+- **An entry `ACCOUNT` deletes the whole vault of a user and the login,** also the papers that have no entry of their own.
+- `withoutTarget` of `confirm-delete-list` needs nothing, with one exception: for an `ACCOUNT` the service deletes the login at Keycloak all the same, if the restored Keycloak has it. So `count` in `after_restore_planned` can be higher than the sum of `withTarget`.
+- After the yes nobody changes the list. Else the service does not use it (`list_changed`), and a person confirms again.
 
-   ```bash
-   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage
-   ```
+**When was the list last copied?** The live list loses an entry after L73, by default 40 days. So when the last copy is older, an entry can be gone on the live side that nobody ever copied. Then it is in neither place, and no number shows this, also not in a list with files. `endedAt` of `objects` in `ops/backup-status.json` of the old live bucket is the end of the last good run, and each good run copies the list. During a stop of the copy, a run that ends with only `too_many_gone` has copied it too; the log of the job shows this.
 
-3. Write the missing markers:
+- From one day less than L73 on, so by default from 39 days on, the script asks (`last_copy_old`), and also when it cannot find the time (`last_copy_unknown`). One day is the margin for a run over midnight.
+- **When the owner says to go on,** the restore goes on with the list as it is. Each record that was deleted between the last copy and one L73 ago can be back. So all users are told this time, and they look and delete again.
+- **The age of the dump counts too** (`run_old`). A dump that somebody kept elsewhere for longer than L73 holds records whose entries are gone by age in both places, also when the last copy is from yesterday. The backup place itself deletes dumps after 34 days.
+- If the old live bucket cannot be read, the time of the last copy does not help: each deletion after it can be missing then.
 
-   ```bash
-   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real
-   ```
+**A list with 0 files** is right when nobody deleted anything in the time of L73, and the last copy is not too old. Then it needs the same yes as each other list, or the service is never ready. But it can also mean that the files are missing, and `confirm-delete-list` cannot see the difference. "Empty" means: S3 gave a good answer for this bucket, and no file is below `deleted/`. An error is no empty list, and the script asks then (`no_copied_list`, `no_live_list`).
 
-4. Only as the table below says. The ID is the one in `markerId`:
-
-   ```bash
-   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace 00000000-0000-4000-8000-000000000000
-   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace unreadable
-   ```
-
-**The commands of step 7** (rules: 02, section 14.3). Do them after `mark-storage`, when all files of the list are in the new bucket `control`:
-
-1. Look. This writes nothing and deletes nothing:
-
-   ```bash
-   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service confirm-delete-list
-   ```
-
-2. Read the lines `delete_list_seen`. The last one has the number of all files in `count`: it must be the number of files that you brought into the bucket. `withTarget` is the number of entries whose record is in this database, for each type. **The service will delete all of these for ever.** `withoutTarget` needs nothing, with one exception: for an `ACCOUNT` the service deletes the login at Keycloak all the same, if the restored Keycloak has it. So `count` in `after_restore_planned` can be higher than the sum of `withTarget`. **With 0 files, do the table below first.** A number that is much higher than you expect: stop, and compare the copied and the live list (R06). `delete_list_target` names the file of each such entry: `deleted/<day>/<entryId>.json`.
-3. Confirm. Take `listHash` from the last line:
-
-   ```bash
-   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service confirm-delete-list --real 0000000000000000000000000000000000000000000000000000000000000000
-   ```
-
-   The answer `list_changed` means that a file came, went or changed since the first run. Start again with 1. After this step nobody changes the list. Else the service does not use it, and you confirm again.
-
-**When was the list last copied?** The live list loses an entry after 40 days (L73). So when the last copy is older, an entry can be gone on the live side that nobody ever copied. Then it is in neither place, and no number shows this, also not in a list with files. Look into `ops/backup-status.json` in the old live bucket: `endedAt` of `objects` is the end of the last good run, and each good run copies the list. During a stop of the copy, a run that ends with only `too_many_gone` has copied it too; the log of the job shows this. **If the last copy is more than 39 days old, or if you cannot find out, stop:** the owner decides, and all users are told. One day is the margin for a run over midnight. If the old live bucket cannot be read, this question does not help: each deletion after the last copy can be missing then (the gap of step 1, above).
-
-**A list with 0 files** is right when nobody deleted anything in the last 40 days (L73), and the last copy is not too old (above). Then it needs the same yes as each other list, or the service is never ready. But it can also mean that the files are missing, and the command cannot see the difference. So look at both places again. "Empty" means: S3 gave a good answer for this bucket, and no file is below `deleted/`. An error is no empty list. Compare the name of the copied bucket with `DOCVAULT_BACKUP_S3_BUCKET_CONTROL` of the backup job.
-
-**Which bucket is the old live one?** Not the one in the settings now. That is the new bucket of step 5. It is empty, gives a good answer, and **has `installation.json` too, since `mark-storage --real` in step 6**. So this file alone proves nothing. All three must be true:
+**Which bucket is the old live one?** Not the one in the settings now. That is the new bucket of step 2. It is empty, gives a good answer, and **has `installation.json` too, since `mark-storage --real` in step 6**. So this file alone proves nothing. All three must be true:
 
 1. The name is the one from the notes of step 1, and it is another name than `docvault.storage.buckets.control` now.
 2. `installation.json` is in it, with `"bucket":"control"`.
-3. The `installationId` in this file is **not** the `installationId` that `mark-storage` shows. That one is the new ID of the restored database.
+3. The `installationId` in this file is **not** the one of the restored database, which `mark-storage` shows.
 
-If one of them is not true, you look at a wrong bucket, for example at the new one or at one of an earlier restore. Then the table does not count: find the right bucket, or take the line "Gives an error, or is gone". There is one exception: you made no new bucket in step 5 and took over the old one in step 6 with `--replace`. Then it has the name in the settings and the new ID, and `confirm-delete-list` has read the old live list itself.
+The script looks at these three. If one is not true, it says why (`live no_marker`, `other_bucket`, `new_marker` or `not_reached`) and asks `no_live_list`. What they do not show is a bucket that is too old: after a restore that people used, the bucket of before still has all three signs, and the deletions since then are only in the newer one. So the name in the notes counts. One more sign helps: a run at the backup place that began after `endedAt` of `objects` in this bucket. It failed, or it belongs to a newer bucket, and the script asks (`newer_run`). Without a backup since then nothing shows it.
 
-| Copied place | Old live bucket | What you do |
-|---|---|---|
-| Empty | Empty | The list is right if the last copy is not more than 39 days old. Confirm it with the `listHash` of the first run. If you know of a deletion in the last 40 days, its entry is missing: stop, the owner decides |
-| Has files | Any | The files did not come into the new bucket. Do step 7 again |
-| Empty | Has files | The same |
-| Empty | Gives an error, or is gone | Nobody can see whether something was deleted after the last backup. Stop: the owner decides, and all users are told (the gap of step 1, above). When the owner says to go on, confirm the empty list |
-| Gives an error, or cannot be found | Any | Stop, as step 7 says: the owner decides, and all users are told. When the owner says to go on without the copy, confirm the list as it is, also with 0 files |
-
-In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]` or `args: [confirm-delete-list]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
-
-Always look first. **Before `--real`, compare `count`:**
-
-- `vault`: the number of objects that step 5 copied. Another number: stop and find the reason.
-- `control`: 0 in a new bucket, because the delete list comes in step 7.
-
-| What you see | What you do |
-|---|---|
-| `marker` is `ours` for both | Nothing. The buckets are marked |
-| `marker` is `missing`, and `count` is right | `--real` |
-| `marker` is `foreign`, and `markerBucket` is the same as `bucket` | The bucket belongs to another installation, often the old live one. Better: take a new bucket. Else first read the warning below, then `--real --replace <markerId>` |
-| `marker` is `foreign`, and `markerBucket` is **not** the same as `bucket` | The two names changed places. Correct the names in the settings and look again. Never mark: the command refuses it |
-| `marker` is `unreadable` | Find out whose bucket it is. Only when it is the right one: `--real --replace unreadable` |
-| `otherFiles` is there, or the code is `other_files` | The bucket holds files that were written for another one. Mostly a name is wrong: correct it. If the name is right, a wrong copy brought the files: a person takes them away. Then look again. No word permits it |
-| The two buckets need two different `--replace` | Take new buckets. Else delete one `installation.json` by hand, and look again |
-| The code is `unreachable`, `access_denied` or another fault of S3 | It is no answer about the marker. Repair the storage, the key or the name first |
-
-**Never use `--replace <markerId>` on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row. The service does not delete them for 35 days after the new marker, and not before a person has started `release-garbage` (02, section 12.3). Start it only after the comparison of R05.
+- **The note is missing:** the name is in the saved copy of the settings (section 20.1). Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt`.
+- **A restore into the same server and the same database can keep the ID** (02, section 12.4). Then the third sign is false for the right bucket. The steps above take a new server, so this does not happen. Who takes the old one sets `made_for` to empty first.
+- **The exception:** you took over the old bucket in step 6 with `--replace`, and it is the bucket of the notes. Then it has the name in the settings and the new ID, and `confirm-delete-list` has read the old live list itself.
 
 What `after-restore.sql` does, and why:
 
@@ -1632,7 +1609,7 @@ All other tables stay as they are: `vault.vault`, `vault.unlock_method`, `vault.
 - The script is one transaction. A second run before step 8 stops the deletion of files without a row again, starts their wait again (02, section 12.3), takes back the yes to the delete list, and changes nothing more. It leaves out a table of a later version that does not exist yet, and it stops when the migration `V20` is missing. It stops when another role than a superuser runs it, or in another database.
 - **Never run it after step 8.** People can use the service then. The script would take back a deletion that somebody has just asked for, and it would end new consents.
 - **Never start a version of the service from before `V20` in a restored database.** It does not know the mark, so it starts and deletes nothing by the list.
-- **Never start the service without it.** Then a deletion that the person cancelled after the backup can delete all keys for ever. If the service has started already without the script, do not run it now: stop the service and begin again with the restore of the database (step 4).
+- **Never start the service without it.** Then a deletion that the person cancelled after the backup can delete all keys for ever. If the service has started already without the script, do not run it now: stop the service and begin again with new, empty places (step 2).
 
 **Planned account deletions that were taken back.** The script prints only their number, for example `planned account deletions taken back: 1`. It names nobody.
 
@@ -1645,7 +1622,7 @@ Limits that the owner must know:
 
 - Work of the last hours is lost. The page after a restore says from which time the data is.
 - A vault code or recovery key that was replaced after the backup is on the delete list, so the old one is refused while the other method works. The new one is not in the backup and does not work either. The user unlocks with the other method (NFR-54; 01, section 6.2).
-- **An account that was really deleted after the backup comes back with the restore,** with its keys and its login. Only the delete list knows that it must be gone. Step 8 deletes it again, also when its deletion was still planned in the backup and the script took this back. If its entry is missing in the list, it stays, and only the notes of step 1 find it.
+- **An account that was really deleted after the backup comes back with the restore,** with its keys and its login. Only the delete list knows that it must be gone. Step 8 deletes it again, also when its deletion was still planned in the backup and the script took this back. If its entry is missing in the list, it stays, and only the comparison with the old database finds it (step 7).
 - **The service is ready before the login of such an account is gone.** Its keys, files and rows are gone then. The login waits until Keycloak answers, and the log says `account_login_not_deleted` until then.
 - **Who replaced both the vault code and the recovery key after the backup gets both old ones back, and they work.** Nothing else opens this vault. The access log has `OLD_METHOD_USED` at each use. The user must replace them again, and can do this only with the flag `key-change`. `after_restore_left_out` in the log has the number of old methods on the delete list, also of the refused ones.
 - **Who replaced one of them and does not have the other one any more cannot open the vault.** The papers are not lost: see R05, section 8.
