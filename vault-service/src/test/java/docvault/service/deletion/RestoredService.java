@@ -29,7 +29,7 @@ final class RestoredService implements AutoCloseable {
         database.ask(EMPTY);
         connection = database.connect();
         test = new TestDeletions(connection);
-        plan = new RestoredPlan(sql());
+        plan = new RestoredPlan(sql(), test.list);
     }
 
     Sql sql() {
@@ -46,7 +46,7 @@ final class RestoredService implements AutoCloseable {
         new DeletionRun(
                         sql(),
                         new DeletionPickDao(),
-                        test.steps(test.rows, test.files, test.store, plan.list),
+                        test.steps(test.rows, test.files, test.store, test.list),
                         restore::settle)
                 .round();
     }
@@ -56,8 +56,7 @@ final class RestoredService implements AutoCloseable {
     }
 
     UUID addEntry(String user, Rows upload) {
-        return plan.addRecord(
-                DeletionTarget.UPLOAD, vaultOf(user), upload.upload().value());
+        return plan.addRecord(DeletionTarget.UPLOAD, vaultOf(user), upload.upload().value());
     }
 
     /** "marked" or "-", "confirmed" or "-". */

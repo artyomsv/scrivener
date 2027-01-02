@@ -19,15 +19,17 @@ public final class RestoredPlan {
     /** Older than each backup. An entry counts all the same. */
     private static final LocalDate DAY = LocalDate.of(1970, 1, 1);
 
-    public final MemoryList list = new MemoryList();
+    final MemoryList list;
 
     private final Sql sql;
 
     /**
      * @param sql of the restored database
+     * @param list a person has brought all entries together there
      */
-    public RestoredPlan(Sql sql) {
+    public RestoredPlan(Sql sql, MemoryList list) {
         this.sql = sql;
+        this.list = list;
     }
 
     /** Gives the name of the new file. */
@@ -40,7 +42,7 @@ public final class RestoredPlan {
     /**
      * @param vault the one that the user had when the account was deleted, or null
      */
-    UUID addAccount(String sub, UUID vault) {
+    public UUID addAccount(String sub, UUID vault) {
         JsonObject entry = entry(DeletionTarget.ACCOUNT).put("sub", sub);
         if (vault != null) {
             entry.put("vaultId", vault.toString());

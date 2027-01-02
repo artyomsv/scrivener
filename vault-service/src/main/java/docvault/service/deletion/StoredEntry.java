@@ -52,6 +52,9 @@ record StoredEntry(UUID name, What what) {
     static StoredEntry parse(UUID name, byte[] bytes) {
         try {
             JsonObject entry = new JsonObject(Buffer.buffer(bytes));
+            if (entry.getMap() == null) {
+                throw new IllegalArgumentException("no object");
+            }
             DeletionTarget target = targetOf(name, text(entry, TYPE));
             Instant.parse(text(entry, AT));
             requireFields(entry, target);
