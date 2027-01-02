@@ -33,6 +33,30 @@ import org.junit.jupiter.api.Test;
 @Covers("FR-09")
 class ExportVaultTest extends VaultWork {
 
+    private static final String EXPECTED =
+            """
+            {"vault": {"id": "%s", "name": "TEST-own-vault", "place": "TEST-place"},
+             "persons": [
+               {"id": "%s", "name": "TEST-own-one", "role": "PRIMARY", "birthYear": 1970},
+               {"id": "%s", "name": "TEST-own-two", "role": "CHILD"}],
+             "years": [
+               {"id": "%s", "year": 1970, "packId": "%s",
+                "notNeeded": [{"item": "TEST-own-item", "markedAt": "1970-01-01T00:00:00Z"}]}],
+             "newerValues": [],
+             "samePapers": []}
+            """;
+
+    private static final String JOINED =
+            """
+            {"newerValues": [
+               {"document": "%1$s", "property": "year", "state": "checked", "value": "1971"}],
+             "samePapers": [
+               {"document": "%1$s", "copies": [
+                 {"document": "%2$s", "reason": "SAME_PAPER", "decision": "SAME",
+                  "decidedAt": "1970-01-01T00:00:00Z"},
+                 {"document": "%3$s", "reason": "SAME_PAPER"}]}]}
+            """;
+
     /** All that the database has of a method and of the list of methods. */
     private static final String SECRETS =
             """
@@ -60,49 +84,15 @@ class ExportVaultTest extends VaultWork {
                         "newerValues",
                         "samePapers"),
                 List.copyOf(file.fieldNames()));
-        assertEquals(1, file.getInteger("formatVersion"));
+        assertEquals(1, file.remove("formatVersion"));
         assertEquals(
                 new JsonObject(zip.text(ExportInfo.PATH)).getString("createdAt"),
-                file.getString("createdAt"));
-        assertEquals(
-                new JsonObject()
-                        .put("id", home.vault().toString())
-                        .put("name", "TEST-own-vault")
-                        .put("place", "TEST-place"),
-                file.getJsonObject("vault"));
-        assertEquals(
-                new JsonArray()
-                        .add(
-                                new JsonObject()
-                                        .put("id", home.first().toString())
-                                        .put("name", "TEST-own-one")
-                                        .put("role", "PRIMARY")
-                                        .put("birthYear", 1970))
-                        .add(
-                                new JsonObject()
-                                        .put("id", home.second().toString())
-                                        .put("name", "TEST-own-two")
-                                        .put("role", "CHILD")),
-                file.getJsonArray("persons"));
-        assertEquals(
-                new JsonArray()
-                        .add(
-                                new JsonObject()
-                                        .put("id", home.year().toString())
-                                        .put("year", 1970)
-                                        .put("packId", ReadingPack.ID)
-                                        .put(
-                                                "notNeeded",
-                                                new JsonArray()
-                                                        .add(
-                                                                new JsonObject()
-                                                                        .put(
-                                                                                "item",
-                                                                                "TEST-own-item")
-                                                                        .put(
-                                                                                "markedAt",
-                                                                                "1970-01-01T00:00:00Z")))),
-                file.getJsonArray("years"));
+                file.remove("createdAt"));
+        file.remove("keys");
+        String expected =
+                EXPECTED.formatted(
+                        home.vault(), home.first(), home.second(), home.year(), ReadingPack.ID);
+        assertEquals(new JsonObject(expected), file);
         assertUnopened(0, zip);
         zip.assertSums();
     }
@@ -120,30 +110,10 @@ class ExportVaultTest extends VaultWork {
 
         TestZip zip = loaded(planned(read));
 
-        JsonObject file = vaultOf(zip);
-        assertEquals(
-                new JsonArray()
-                        .add(
-                                new JsonObject()
-                                        .put("document", read.document().toString())
-                                        .put("property", "year")
-                                        .put("state", "checked")
-                                        .put("value", "1971")),
-                file.getJsonArray("newerValues"));
-        JsonObject group = file.getJsonArray("samePapers").getJsonObject(0);
-        assertEquals(1, file.getJsonArray("samePapers").size());
-        assertEquals(read.document().toString(), group.getString("document"));
-        assertEquals(
-                Set.of(
-                        new JsonObject()
-                                .put("document", same.toString())
-                                .put("reason", "SAME_PAPER")
-                                .put("decision", "SAME")
-                                .put("decidedAt", "1970-01-01T00:00:00Z"),
-                        new JsonObject()
-                                .put("document", open.toString())
-                                .put("reason", "SAME_PAPER")),
-                Set.copyOf(group.getJsonArray("copies").stream().toList()));
+        JsonObject expected = new JsonObject(JOINED.formatted(read.document(), same, open));
+        for (String field : expected.fieldNames()) {
+            assertEquals(expected.getJsonArray(field), vaultOf(zip).getJsonArray(field), field);
+        }
         assertEquals("differs", ExportTablesTest.rowOf(zip, read.document()).get("year_state"));
         assertEquals("TEST-copy", ExportTablesTest.rowOf(zip, same).get("name"));
     }
