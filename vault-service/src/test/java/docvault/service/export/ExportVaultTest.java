@@ -33,30 +33,6 @@ import org.junit.jupiter.api.Test;
 @Covers("FR-09")
 class ExportVaultTest extends VaultWork {
 
-    private static final String EXPECTED =
-            """
-            {"vault": {"id": "%s", "name": "TEST-own-vault", "place": "TEST-place"},
-             "persons": [
-               {"id": "%s", "name": "TEST-own-one", "role": "PRIMARY", "birthYear": 1970},
-               {"id": "%s", "name": "TEST-own-two", "role": "CHILD"}],
-             "years": [
-               {"id": "%s", "year": 1970, "packId": "%s",
-                "notNeeded": [{"item": "TEST-own-item", "markedAt": "1970-01-01T00:00:00Z"}]}],
-             "newerValues": [],
-             "samePapers": []}
-            """;
-
-    private static final String JOINED =
-            """
-            {"newerValues": [
-               {"document": "%1$s", "property": "year", "state": "checked", "value": "1971"}],
-             "samePapers": [
-               {"document": "%1$s", "copies": [
-                 {"document": "%2$s", "reason": "SAME_PAPER", "decision": "SAME",
-                  "decidedAt": "1970-01-01T00:00:00Z"},
-                 {"document": "%3$s", "reason": "SAME_PAPER"}]}]}
-            """;
-
     /** All that the database has of a method and of the list of methods. */
     private static final String SECRETS =
             """
@@ -89,10 +65,7 @@ class ExportVaultTest extends VaultWork {
                 new JsonObject(zip.text(ExportInfo.PATH)).getString("createdAt"),
                 file.remove("createdAt"));
         file.remove("keys");
-        String expected =
-                EXPECTED.formatted(
-                        home.vault(), home.first(), home.second(), home.year(), ReadingPack.ID);
-        assertEquals(new JsonObject(expected), file);
+        assertEquals(expected(home), file);
         assertUnopened(0, zip);
         zip.assertSums();
     }
@@ -110,12 +83,47 @@ class ExportVaultTest extends VaultWork {
 
         TestZip zip = loaded(planned(read));
 
-        JsonObject expected = new JsonObject(JOINED.formatted(read.document(), same, open));
+        JsonObject expected = joined(read.document(), same, open);
         for (String field : expected.fieldNames()) {
             assertEquals(expected.getJsonArray(field), vaultOf(zip).getJsonArray(field), field);
         }
         assertEquals("differs", ExportTablesTest.rowOf(zip, read.document()).get("year_state"));
         assertEquals("TEST-copy", ExportTablesTest.rowOf(zip, same).get("name"));
+    }
+
+    private static JsonObject expected(Home home) {
+        return new JsonObject(
+                """
+                {"vault": {"id": "%s", "name": "TEST-own-vault", "place": "TEST-place"},
+                 "persons": [
+                   {"id": "%s", "name": "TEST-own-one", "role": "PRIMARY", "birthYear": 1970},
+                   {"id": "%s", "name": "TEST-own-two", "role": "CHILD"}],
+                 "years": [
+                   {"id": "%s", "year": 1970, "packId": "%s",
+                    "notNeeded": [{"item": "TEST-own-item", "markedAt": "1970-01-01T00:00:00Z"}]}],
+                 "newerValues": [],
+                 "samePapers": []}
+                """
+                        .formatted(
+                                home.vault(),
+                                home.first(),
+                                home.second(),
+                                home.year(),
+                                ReadingPack.ID));
+    }
+
+    private static JsonObject joined(UUID first, UUID same, UUID open) {
+        return new JsonObject(
+                """
+                {"newerValues": [
+                   {"document": "%1$s", "property": "year", "state": "checked", "value": "1971"}],
+                 "samePapers": [
+                   {"document": "%1$s", "copies": [
+                     {"document": "%2$s", "reason": "SAME_PAPER", "decision": "SAME",
+                      "decidedAt": "1970-01-01T00:00:00Z"},
+                     {"document": "%3$s", "reason": "SAME_PAPER"}]}]}
+                """
+                        .formatted(first, same, open));
     }
 
     private UUID copyOf(Ids first, Optional<Decision> decision) {
