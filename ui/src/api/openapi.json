@@ -1984,10 +1984,52 @@
         },
         "x-errors": [
           "fresh_check_required",
-          "not_found"
+          "not_found",
+          "state_conflict"
         ],
         "x-fresh-check": [
           "EXPORT"
+        ],
+        "x-needs": "V"
+      }
+    },
+    "/api/exports/{exportId}/parts/{part}": {
+      "get": {
+        "operationId": "exportPartGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "not_found"
         ],
         "x-needs": "V"
       }
