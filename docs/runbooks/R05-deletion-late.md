@@ -134,6 +134,58 @@ Rules: [part 02, section 14.3](../spec/02-data-model.md#143-delete-list). The se
 | `too_many_files` | Report it. No list has more than 20,000 files in 40 days |
 | a fault of S3, for example `unreachable` | The table of section 1 |
 
-`after_restore_left_out` says how many replaced vault codes and recovery keys work again. Tell the users to replace them again ([part 09, section 21](../spec/09-build-deploy-operate.md#21-restore), limits).
+`after_restore_left_out` says how many replaced vault codes and recovery keys are back. Do section 8 also without this line. The service does not wait for them.
 
 It is good when `after_restore_ended` came and the service is ready.
+
+## 8. After a restore: an old vault code or recovery key is back
+
+Rules: [part 01, section 6.2](../spec/01-keys-and-sessions.md#62-check-value-of-the-method-list). A person had replaced a vault code or a recovery key after the backup. The restore brought the old one back, and the new one is gone. The service refuses the old one while another method of the vault works. If each method is an old one, all of them work.
+
+1. Find the logins. Do this after each restore, as the PostgreSQL superuser in the database `docvault`. The answer has the IDs of the logins in Keycloak. Write them into no issue and no chat:
+
+   ```sql
+   SELECT sub, count(*) FROM vault.deletion_task
+    WHERE target_type = 'UNLOCK_METHOD' AND state = 'PLANNED' GROUP BY sub;
+   ```
+
+   No row: no old method is back, and you are done. For each ID, find the person: in the admin console of Keycloak, realm `docvault` > Users, open a user and compare the field ID. This gives the user name. Your list outside the repository has the contact ([R09](R09-new-user-lost-factor.md), section 2).
+
+2. Tell each person: "The newest vault code or recovery key does not work any more. Use the other one. If you replaced both, the old ones work again: somebody who knows an old one can use it too, together with your login. Replace them as soon as the app offers it." Who thinks that somebody knows the old code also changes the password of the login now.
+3. **A person says that nothing opens the vault.** Then this person replaced one method, and does not have the other one any more. The old one can open the vault, but the service refuses it. First make sure that it is the right person: meet or call the person, and never act on a mail alone. A thief with the old code would ask for the same. Then:
+
+   ```bash
+   psql -X -d docvault -v sub=<ID of the login> -f deploy/ops/permit-old-methods.sql
+   ```
+
+   It works at once, without a new start. Each unlock writes `OLD_METHOD_USED` to the access log of the person.
+
+   - **The answer is "this login has no old method".** The ID is wrong: compare it with the answer of step 1. If it is right, first ask the person to try the vault code and the recovery key from before the backup. The entry of a replaced method can be missing in the delete list (older than 40 days, or a gap in the copy). Then the old one works without a sign, and the newest one does not. **Nobody deletes the account before this is tried.** If they do not open the vault either, the restore is not the reason, and the script cannot help: [R09](R09-new-user-lost-factor.md), section 5.
+   - **The vault still does not open.** The person has perhaps only the newest code, and the script permits only the old ones. Ask for the old one.
+4. **Take a permit back** when it was the wrong person, or when the person has found the other key again:
+
+   ```bash
+   psql -X -d docvault -v sub=<ID of the login> -v back=yes -f deploy/ops/permit-old-methods.sql
+   ```
+
+   Then the old one is refused again, and the other one works. The script does not lock a vault that is open. So when it was the wrong person, first do [R09](R09-new-user-lost-factor.md), section 4, steps 1 and 2. Do not use it for a permit from before another restore: a method of this permit can be on the new delete list.
+
+It is good when each of them has opened the vault. The tasks stay until the methods are replaced, and nothing waits for them.
+
+## 9. The log has `security_alarm` with `false_delete_entry`, or `delete_list_not_checked`
+
+Rules: [part 02, section 14.3](../spec/02-data-model.md#143-delete-list). An entry of the delete list names something that still lives, and nobody deletes it. Now it does nothing. **After the next restore it would delete this upload, document, account or method.** The service changes nothing by itself. `entryId` is the name of the file, and `targetType` says what it names.
+
+1. Find the file: `deleted/<day>/<entryId>.json` in the bucket `control`. The day is not in the log, so search for the name.
+2. Find out how it came there. There are two harmless reasons:
+   - The database is a restored one, and somebody started it without `after-restore.sql`, or with a version that made no task for an `UNLOCK_METHOD`. Then the entry is right, and the target should be gone. Do not remove the entry. For an account, an upload or a document: the restore was not done as in [part 09, section 21](../spec/09-build-deploy-operate.md#21-restore), so do it again. For an `UNLOCK_METHOD`: an old method works and its user does not know it, so do step 2 of section 8.
+   - Somebody copied files of another installation into this bucket.
+3. Else somebody wrote into the bucket who should not. Go to [R06](R06-leak-alarm-breach.md), key "app" of S3.
+4. Only when the entry is false: copy the file to a safe place, then delete it in the bucket, with all versions.
+
+`delete_list_not_checked` means that the service could not read the list or one entry. `failureCode` is the one of section 7 or a fault of S3, and `entryId` names the first bad file. The other files were still looked at. After you have repaired this one, the next look names the next one. Without `entryId` it is no single file: with `key_unknown` and `too_many_files` the look still went on, and with each other code S3 or the database was away and the look ended. After a fault of S3 or of the database the service looks again after an hour.
+
+- **S3 does not give out one file, for example `other` or `access_denied`:** the service never writes such a file. Somebody can have written it with another key, or into an archive. Do steps 1, 3 and 4. If nobody can read it, write down its name, size and time in place of the copy. A short fault of S3 is gone in the next look.
+- Repair it now: with such a file the service would not become ready after a restore, and `confirm-delete-list` names only the fault and not this file.
+
+It is good when `delete_list_checked` has `withTarget` 0 **and no `delete_list_not_checked` came directly before it**. With `too_many_files` the service looked only at the oldest 20,001 files, so a false entry can be in the others. The line `delete_list_checked` comes an hour after a start and then once a day.

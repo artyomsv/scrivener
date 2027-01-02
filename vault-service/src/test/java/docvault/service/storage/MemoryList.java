@@ -26,6 +26,10 @@ public final class MemoryList implements DeleteList {
     /** This file has more bytes than an entry can have. */
     public volatile Optional<UUID> tooLarge = Optional.empty();
 
+    /** S3 does not give out these files, and it gives all others. */
+    public final Map<UUID, StoreFault> faultOf = new ConcurrentHashMap<>();
+
+    public volatile Runnable beforeRead = () -> {};
     public volatile Runnable before = () -> {};
     public volatile Runnable after = () -> {};
 
@@ -40,7 +44,11 @@ public final class MemoryList implements DeleteList {
 
     @Override
     public Optional<byte[]> read(LocalDate day, UUID name) {
+        beforeRead.run();
         requireNoFault();
+        if (faultOf.containsKey(name)) {
+            throw new ObjectStoreException(faultOf.get(name));
+        }
         if (tooLarge.filter(name::equals).isPresent()) {
             throw new ObjectStoreException(StoreFault.TOO_LARGE);
         }

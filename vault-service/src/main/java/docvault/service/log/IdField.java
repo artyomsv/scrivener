@@ -24,7 +24,7 @@ public record IdField(Name name, UUID id) implements Field {
         INSTALLATION_ID("installationId"),
         MARKER_ID("markerId"),
 
-        /** A file of the delete list. Only a command that a person starts writes it. */
+        /** A file of the delete list. Its name says nothing about its user. */
         ENTRY_ID("entryId");
 
         private final String key;

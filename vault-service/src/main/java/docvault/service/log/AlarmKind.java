@@ -29,7 +29,13 @@ public enum AlarmKind {
     VAULT_EPOCH_WRONG,
 
     /** A stored file does not open, or it has another size than its record says. */
-    OBJECT_CHANGED;
+    OBJECT_CHANGED,
+
+    /**
+     * An entry of the delete list names something that nobody has deleted. After a restore it would
+     * delete it for ever.
+     */
+    FALSE_DELETE_ENTRY;
 
     @Override
     public String toString() {

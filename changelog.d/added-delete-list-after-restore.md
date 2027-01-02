@@ -16,4 +16,3 @@ refs: artyomsv/scrivener#324
   list is needed, and the new bucket looks the same when it is empty.
 - In a restored database, never start an older version of the service. It does not know the mark and
   would leave the deleted records.
-- Not yet: a replaced vault code or recovery key works again after a restore. The log says how many.
