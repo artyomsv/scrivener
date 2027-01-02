@@ -158,6 +158,21 @@ class ReadmeTextTest {
                 .forEach(ReadmeTextTest::assertSaid);
     }
 
+    /** A person with only the ZIP files needs these words to find each original. */
+    @Test
+    void theTextSaysHowThePartsAndTheTablesFitTogether() {
+        List.of(
+                        "Die ZIP-Dateien heissen export-1.zip, export-2.zip und so weiter.",
+                        "The ZIP files are called export-1.zip, export-2.zip and so on.",
+                        "von 00001 an und ohne Lücke",
+                        "from 00001 and without a gap",
+                        "die es in keinem Ordner gibt, steht in missing.csv des Teils",
+                        "that is in no folder is in missing.csv of its part",
+                        "eine Zeile \"" + LogText.UPLOAD_STORED.german() + "\" in \"text_de\"",
+                        "a line \"" + LogText.UPLOAD_STORED.english() + "\" in \"text_en\"")
+                .forEach(ReadmeTextTest::assertSaid);
+    }
+
     /** A sentence can go over the end of a line. */
     private static void assertSaid(String words) {
         assertTrue(text().replaceAll("\\s+", " ").contains(words), words);

@@ -56,6 +56,8 @@ test(
       second.getByRole("link", { name: "Log out", exact: true }),
     ).toBeVisible();
     for (const tab of [page, second]) {
+      // The link is there before the answer of the account, so the logout can be faster than this answer.
+      expectRefusal(tab, { path: /^\/api\/account$/, status: 499 });
       await tab.evaluate((path) => {
         sessionStorage.setItem("docvault.return", path);
       }, WANTED);

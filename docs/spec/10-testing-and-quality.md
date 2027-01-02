@@ -291,6 +291,14 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - Each run proves that the search looked in the middle. Upload: the row is `WRITING` before and after the search, and the two programs took more than 5 MB. Download: the size, less what the client has read, what waits in all connections (`/proc/net/tcp`) and the 8 MiB that the service may hold, is more than 0. Measured: at least 31.0 MB were not sent yet ([run](https://github.com/artyomsv/scrivener/actions/runs/52996830877)). Linux makes the buffers of a connection larger when they are used: in one run they took 41.6 of the 50 MB, and the service had ended before the search. So the test gives the networks of `web`, `vault-service` and the storage buffers of max 1 MiB. A helper in each network does it, as user 0 with only the right `NET_ADMIN`, without the profile of AppArmor and with `systempaths=unconfined`. And the client goes to `web` without the port of Docker between them.
 - Each run also plants the two faults of nginx: it changes the settings of the running `web` to `proxy_request_buffering on`, then to `proxy_buffering on` with a temporary file. The same search must find the file in the open files of `web`.
 
+**A part of an export (T-DOC-22).** `ci/export-proof.sh` runs in part 2 of `browser-set`, after the browser tests. It gives `vault-service` the flag `export` and a part size of 1 MB. A person sends seven files, and their content and names are markers. The first one has 50,000,000 bytes and is part 1. The client takes 5 MB of it at once and then waits. The search looks in the middle of this part, after it, and after the stop of the stack.
+
+- While the stack runs, it reads `web`, `vault-service`, the storage and the database: logs, settings, volumes, own files, open files, and the folders in memory. Each of these places holds an own planted marker, and the test is red for each place where the search does not find it. In the settings, the name of the service is this marker. Only an own file next to the image has none, because no container can write one; there the helper has it. After the stop it reads all containers of the stack.
+- A database and a storage that write have no whole files. So they stand still while Docker copies their volume, for about a second. Their files with a name are read through the volume. Of their open files, only those without a name are read.
+- The folders in memory (`/tmp`, `/dev/shm`, `/run/postgresql`) are no disk (part 09, section 7). The search still looks there, because a part needs none of them. Not searched: `/data` of the storage and `/dev/shm` of the database, which are in memory, the folders in memory of Keycloak, the memory of a process, swap and core dumps.
+- Not searched either: a file that was closed and deleted before the search looked. Only part 1 is searched in the middle. For the rest, `NoFileInServiceTest` (T-ARC-12) guards that the code of `vault-service` writes no file.
+- The same sum as for T-UPL-02 shows that the service was in the middle. Each run also plants `proxy_buffering on` with a temporary file, and the search must find the part in the open files of `web`.
+
 **Files that stop in the middle (T-UPL-03).** Through `web`: a wrong size and a missing one, a stream that breaks, two streams for one upload, and a storage that stops during an upload and a download. For a wrong or a missing size no try begins, so there is no row and nothing in the storage. Each other refused try gets `DELETE_PENDING`. The test sets their time L18 to now, and after the next start of the service their files are not in the storage, while the other files are. The download that the service cuts gives fewer bytes than its `Content-Length`, so no client takes it as whole.
 
 - web gives the service the length of a small body without `Content-Length`, when the body is whole before web sends it on. Such a file is stored. A larger one gets `size_mismatch`. The test sends the head and the body of the small one in one write, because else `web` can be faster than the body.
@@ -396,7 +404,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-08 | Papers of an earlier year: read, found, compared; no fill guide for a year that the pack does not support | 2 |
 | T-DOC-09 | Import of 60 `TEST-` files: progress, lock in the middle, "N tasks wait for unlock", continue | 3, 4 |
 | T-DOC-10 | Retry and cancel of each failed state. The original opens after a failed reading | 3 |
-| T-DOC-11 | Export: opened by a small program that knows only the README in the ZIP; every document, value, answer and frozen copy is there; hashes are right; lock during a part; second part needs an unlock (MVP check 7) | 3 |
+| T-DOC-11 | Export: opened by a small program that knows only the README in the ZIP; every document, value, answer and frozen copy is there; hashes are right; a changed byte, a part that is cut and a missing part are found; lock during a part; second part needs an unlock (MVP check 7). Values, answers and frozen copies come with their files (05, section 18.2) | 3 |
 | T-DOC-12 | Delete a document, a year, a split part; `used_in_frozen_return`; keys are gone first; the search does not find it | 2 |
 | T-DOC-13 | Account deletion at once and after 7 days, cancel, break after each step. At the end no row, object, old version, key or Keycloak user; access log without a link to the person (MVP check 8) | 2, 3 |
 | T-DOC-14 | Statement import: barcode parts missing, too large when unpacked, wrong schema, then OCR (S) | 1, 3 |
@@ -407,6 +415,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-19 | Plan of an export (05, section 18.1): parts at, below and above L64, an original that is larger than a part, no original, each state of an upload. One check and one line in the log for one export. Each end of the plan but a restart, also "Lock everywhere" while the plan is made; L26 and L88. The answer never names a later end than the real one. No table and no log holds the plan | 1, 2 |
 | T-DOC-20 | Part of an export (05, sections 18.1 to 18.3): names, hashes, headers, more than 4 GB, also opened with `unzip` and `sha256sum`. A lock and the end of the plan during a part. One part for each user, and the place is free after each end, also when the browser goes away. Each reason of `missing.csv`, also a file that is longer or shorter than its row. A fault before the first byte has its code; later it cuts the connection, in the service and through `web`. The keys are overwritten at each end, and no log holds a name | 1, 2, 3 |
 | T-DOC-21 | Files that only part 1 of an export has (05, section 18.2): each row of `documents.csv` names a file that its part has, or the reason; names, states and a text that a spreadsheet could run. Each upload without its original is in `export.json` with its reason. Only the own lines of the access log, also more than the service reads at a time. A lock while the tables are on their way, and the deletion of the account before the log. An upload that is deleted between the two questions of part 1 is missing in all its files. `README.txt` names each field of the vault, a person, a year and a key that the export does not have. Its commands run and find a changed and a lost file. No log holds a value | 1, 2 |
+| T-DOC-22 | No readable byte of a part of an export is on a disk of a container while it is on its way, after it and after the stop of the stack (section 8). The part is larger than all buffers, and its client is slow. With a proxy that keeps the part, the search is red | 3 |
 | T-SRC-01 | "Betreuung" finds "Kinderbetreuungskosten"; `ae` finds `ä`; `ss` finds `ß`; hit is marked on the page. Word list of cases in the module `text-index` | 1, 4 |
 | T-SRC-02 | Index file changed, missing, or from an old version: refused, built again, same results | 2 |
 | T-SRC-03 | Filters by year, type, person, issuer, amount. The search text is in the body, never in a path | 2 |
@@ -755,7 +764,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-DOC-19, T-DOC-20, T-DOC-21, T-UIX-03, T-UIX-10, T-A11-06 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
-| FR-09 | M | 05, 08 | T-DOC-11, T-DOC-15, T-DOC-19, T-DOC-20, T-DOC-21, T-PER-06, T-UIX-10, T-VCO-09 |
+| FR-09 | M | 05, 08 | T-DOC-11, T-DOC-15, T-DOC-19, T-DOC-20, T-DOC-21, T-DOC-22, T-PER-06, T-UIX-10, T-VCO-09 |
 | FR-10 | M | 05, 02 | T-DOC-12, T-DOC-13 |
 | FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |
@@ -872,7 +881,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-28, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
-| NFR-62 | 05, 09 | T-CAN-01, T-DOC-21, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
+| NFR-62 | 05, 09 | T-CAN-01, T-DOC-21, T-DOC-22, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, T-ARC-48, T-ARC-49, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-ARC-45, T-PAC-08, T-REF-01 |
