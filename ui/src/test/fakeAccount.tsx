@@ -10,6 +10,7 @@ import { expect, onTestFinished, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
 import { AccountPage } from "../app/account/AccountPage";
+import { listenForLocks } from "../app/pageLockEvents";
 import { AppPages, jumpWith, makeRoutes } from "../app/router";
 import { meQuery } from "../app/startQueries";
 import { registerStartReactions } from "../app/startReactions";
@@ -82,6 +83,8 @@ export function account(
     appState,
     roles: [],
     version: "TEST-0.0.1",
+    // The service sends it with each login.
+    loginMark: "TEST-mark",
     ...login,
   };
   fake.answers["GET /api/account"] = view;
@@ -156,10 +159,12 @@ export async function openAccount(language: Language = "en") {
   return router;
 }
 
-/** The whole app on the page P27, with its reactions to the codes of the service. */
+/** The whole app on the page P27, with its reactions to the service and to the other tabs. */
 export async function openApp(language: Language = "en") {
   const router = createMemoryRouter(makeRoutes(), { initialEntries: [PATH] });
-  onTestFinished(registerStartReactions(fake.client, jumpWith(router)));
+  const jump = jumpWith(router, fake.client);
+  onTestFinished(registerStartReactions(fake.client, jump));
+  onTestFinished(listenForLocks(fake.client));
   await renderWithText(
     <LiveRegions>
       <QueryClientProvider client={fake.client}>

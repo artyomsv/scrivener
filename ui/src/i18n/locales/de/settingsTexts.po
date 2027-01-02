@@ -341,6 +341,10 @@ msgid "account.look_again"
 msgstr "Noch einmal nachsehen"
 
 #. js-lingui-explicit-id
+msgid "account.not_sent"
+msgstr "Es wurde nichts gesendet."
+
+#. js-lingui-explicit-id
 msgid "account.refused"
 msgstr "Ihr Konto wurde nicht gelöscht."
 

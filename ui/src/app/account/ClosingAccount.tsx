@@ -1,8 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useEffect, useId, useRef, useState } from "react";
-import { holdPolling } from "../../api/changes";
-import type { AccountDeletion, AccountView } from "../../api/generated";
-import { faultOf } from "../../design/forms/refusal";
+import { type ReactElement, useEffect, useId, useState } from "react";
+import type { AccountDeletion, Me } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { Icon } from "../../design/primitives/Icon";
 import { WorkSquares } from "../../design/primitives/WorkSquares";
@@ -10,97 +7,10 @@ import { useSettled } from "../../features/documents/useSettled";
 import { formatDay, formatTime } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
 import { dropDeletionEnd, keepDeletionEnd } from "../../session/returnPath";
-import { tellTabs } from "../../session/tabMessages";
-import { meQuery } from "../startQueries";
-import {
-  cancelDeletion,
-  codeOf,
-  isSameLogin,
-  keepAccount,
-  LOGIN_REQUIRED,
-  readAccount,
-} from "./accountCalls";
 import { AccountNotice } from "./AccountNotice";
 import styles from "./AccountPage.module.css";
 import type { Notice } from "./notices";
-import { withOpenEnd } from "./openEnd";
-
-interface Cancel {
-  isBusy: boolean;
-  press: () => void;
-  /** After a lost answer: reads how it ended, and sends nothing. */
-  look: () => void;
-}
-
-function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
-  const client = useQueryClient();
-  const [isBusy, setBusy] = useState(false);
-  const isRunning = useRef(false);
-
-  async function take(account: AccountView): Promise<void> {
-    await keepAccount(client, account);
-    onNotice({ kind: "cancelled" });
-    // The other tabs stand on this page too. They ask the service again, and it says where they can go.
-    tellTabs("locked");
-  }
-
-  /** The service decides who was first, the cancel or the start of the deletion. */
-  async function readEnd(fault?: unknown): Promise<void> {
-    // The next answer can say that the login has ended, and then the deletion can have run.
-    keepDeletionEnd("UNKNOWN");
-    const account = await readAccount(client);
-    if (account === null) return;
-    if (account === undefined) onNotice({ kind: "unknown", step: "CANCEL" });
-    else if (account.state === "ACTIVE") await take(account);
-    else if (account.deletion?.state !== "PLANNED") {
-      keepDeletionEnd("RUNS");
-      onNotice({ kind: "too_late" });
-    } else {
-      dropDeletionEnd();
-      onNotice(
-        fault === undefined
-          ? null
-          : { kind: "not_cancelled", fault: faultOf(fault) },
-      );
-    }
-  }
-
-  async function send(): Promise<void> {
-    try {
-      if (!(await isSameLogin(client))) {
-        await readAccount(client);
-        onNotice({ kind: "other_login" });
-        return;
-      }
-      await take(await withOpenEnd(cancelDeletion));
-    } catch (fault) {
-      if (codeOf(fault) !== LOGIN_REQUIRED) await readEnd(fault);
-    }
-  }
-
-  function runOnce(work: () => Promise<void>): void {
-    if (isRunning.current) return;
-    isRunning.current = true;
-    setBusy(true);
-    const goOn = holdPolling();
-    void work().finally(() => {
-      isRunning.current = false;
-      setBusy(false);
-      goOn();
-      void client.invalidateQueries({ queryKey: meQuery.queryKey });
-    });
-  }
-
-  return {
-    isBusy,
-    press: () => {
-      runOnce(send);
-    },
-    look: () => {
-      runOnce(() => readEnd());
-    },
-  };
-}
+import { type Cancel, useCancel } from "./useCancel";
 
 function Waiting({
   dueAt,
@@ -156,22 +66,29 @@ function Running(): ReactElement {
 /** The account waits for its deletion, or the deletion runs. */
 export function ClosingAccount({
   deletion,
+  me,
   notice,
   onNotice,
 }: {
   deletion: AccountDeletion | undefined;
+  me: Me | undefined;
   notice: Notice | null;
   onNotice: (notice: Notice | null) => void;
 }): ReactElement {
   const text = useText();
   const cancel = useCancel(onNotice);
   const isPlanned = deletion?.state === "PLANNED";
+  // The service has said how a deletion ended whose answer was lost.
   useEffect(() => {
-    // The service has said how a deletion ended whose answer was lost. At its end the login ends too, and then
-    // the welcome page must say why.
     if (isPlanned) dropDeletionEnd();
-    else keepDeletionEnd("RUNS");
   }, [isPlanned]);
+  // At its end the login ends too, and then the welcome page must say why. An older answer about the login can
+  // drop this note, and the next state of the login brings it back.
+  const loginMark = me?.loginMark;
+  const appState = me?.appState;
+  useEffect(() => {
+    if (!isPlanned) keepDeletionEnd("RUNS", loginMark);
+  }, [isPlanned, loginMark, appState]);
   return (
     <div className={styles["closing"]}>
       <h1>{text("page.account.title")}</h1>
