@@ -59,7 +59,7 @@ class ExportPartEndTest extends PartWork {
             assertEquals(200, browser.download(Originals.pathOf(other.document())).statusCode());
             assertEquals(201, statusOfAnExport(browserOfB));
 
-            assertEquals(2, TestZip.of(part.rest()).names().size() - 1);
+            assertEquals(2, TestZip.of(part.rest()).namesAfterTheTables().size() - 1);
         }
 
         assertNothingIsLeft();
@@ -115,7 +115,7 @@ class ExportPartEndTest extends PartWork {
         assertEquals("0", Originals.alarmsOf(users, sub, first.upload()));
         assertNothingIsLeft();
         storage.memory.reading = files::watch;
-        assertEquals(List.of(FIRST, SECOND, "SHA256SUMS"), loaded(export).names());
+        assertEquals(List.of(FIRST, SECOND, "SHA256SUMS"), loaded(export).namesAfterTheTables());
     }
 
     /** The first try is cut, because the file is in the ZIP already. The next one names it. */
@@ -147,7 +147,7 @@ class ExportPartEndTest extends PartWork {
         assertEquals("1", Originals.alarmsOf(users, sub, first.upload()));
         assertNothingIsLeft();
         TestZip zip = loaded(export);
-        assertEquals(List.of(SECOND, "missing.csv", "SHA256SUMS"), zip.names());
+        assertEquals(List.of(SECOND, "missing.csv", "SHA256SUMS"), zip.namesAfterTheTables());
         assertEquals(ONE_DAMAGED, zip.text("missing.csv"));
         zip.assertSums();
     }
@@ -160,7 +160,7 @@ class ExportPartEndTest extends PartWork {
 
         TestZip zip = loaded(export);
 
-        assertEquals(List.of(SECOND, "missing.csv", "SHA256SUMS"), zip.names());
+        assertEquals(List.of(SECOND, "missing.csv", "SHA256SUMS"), zip.namesAfterTheTables());
         assertEquals(ONE_DAMAGED, zip.text("missing.csv"));
         assertEquals("1", Originals.alarmsOf(users, sub, first.upload()));
         assertNothingIsLeft();
@@ -178,7 +178,7 @@ class ExportPartEndTest extends PartWork {
         assertNothingIsLeft();
         assertArrayEquals(
                 new String[] {"originals/00001_TEST-letter.pdf", "SHA256SUMS"},
-                loaded(export).names().toArray());
+                loaded(export).namesAfterTheTables().toArray());
     }
 
     /** The cut also ends the connection of this browser, so another one sends the last request. */

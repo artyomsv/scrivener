@@ -3,6 +3,7 @@ package docvault.service.export;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -26,6 +27,10 @@ final class CsvTable {
 
     /** A spreadsheet runs a text that starts with one of these signs. */
     private static final String STARTS_A_FORMULA = "=+-@\t\r\n";
+
+    /** Signs that nobody sees, for example U+202E, which turns the text after it around. */
+    private static final Pattern HIDDEN =
+            Pattern.compile("[\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}[\\p{Cc}&&[^\t\r\n]]]");
 
     private final List<Column> columns;
 
@@ -65,8 +70,9 @@ final class CsvTable {
     }
 
     private static String text(String value) {
-        boolean runs = !value.isEmpty() && STARTS_A_FORMULA.indexOf(value.charAt(0)) >= 0;
-        return '"' + (runs ? "'" : "") + value.replace("\"", "\"\"") + '"';
+        String visible = HIDDEN.matcher(value).replaceAll("_");
+        boolean runs = !visible.isEmpty() && STARTS_A_FORMULA.indexOf(visible.charAt(0)) >= 0;
+        return '"' + (runs ? "'" : "") + visible.replace("\"", "\"\"") + '"';
     }
 
     private static byte[] bytes(String line) {

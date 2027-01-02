@@ -47,6 +47,14 @@ abstract class PartWork {
     static final String FIRST = "originals/00001_" + Originals.NAME + ".pdf";
     static final String SECOND = "originals/00002_TEST-letter.pdf";
 
+    /** One bit of the record of an upload is another one. */
+    static final String BROKEN_UPLOAD =
+            """
+            UPDATE vault.upload
+               SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
+             WHERE id = ?
+            """;
+
     private static final Duration LIMIT = Duration.ofSeconds(10);
 
     static TestUsers users;
@@ -104,6 +112,15 @@ abstract class PartWork {
 
     Ids large(int size) throws IOException, InterruptedException {
         return Originals.stored(browser, Originals.original(size));
+    }
+
+    /**
+     * Changes one row behind the back of the service.
+     *
+     * @param statement has the ID as its only argument
+     */
+    void change(String statement, UUID id) {
+        assertEquals(1, users.asUser(sub, tx -> tx.update(statement, row -> row.setObject(1, id))));
     }
 
     /** An export of these uploads in one part. */

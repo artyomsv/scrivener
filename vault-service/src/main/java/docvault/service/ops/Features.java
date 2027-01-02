@@ -37,9 +37,9 @@ public class Features {
     public static final Feature ACCOUNT_DELETION =
             new Feature("account-deletion", "2026-12-26", "No page can cancel a deletion yet");
 
-    /** POST /api/exports. */
+    /** /api/exports and its parts. */
     public static final Feature EXPORT =
-            new Feature("export", "2027-01-01", "Nobody can load a part of an export yet");
+            new Feature("export", "2027-01-01", "No page offers an export yet");
 
     /**
      * The only list of flags. T-ARC-20 reads this class as text and fails when an entry is 90 days

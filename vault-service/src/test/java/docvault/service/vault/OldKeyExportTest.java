@@ -62,7 +62,7 @@ class OldKeyExportTest {
             TestZip zip = TestZip.of(answer.body());
             assertEquals(
                     List.of("originals/00002_TEST-letter.pdf", "missing.csv", "SHA256SUMS"),
-                    zip.names());
+                    zip.namesAfterTheTables());
             assertEquals(
                     "\"number\";\"name\";\"reason\"\r\n1;;\"old_key_missing\"\r\n",
                     zip.text("missing.csv"));

@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 
 /**
@@ -48,10 +49,15 @@ final class PartWriter {
     }
 
     /**
+     * @param first the files before the originals. Each one leaves the list when it is written, so
+     *     its content is not in the memory while the originals are on their way
      * @param originals one for each original of the part, in its order
      */
-    void write(List<KeptOriginal> originals, OutputStream browser) {
+    void write(Queue<PartFile> first, List<KeptOriginal> originals, OutputStream browser) {
         try (PartZip zip = new PartZip(browser)) {
+            while (!first.isEmpty()) {
+                first.remove().writeTo(zip);
+            }
             for (int place = 0; place < originals.size(); place++) {
                 ExportPlan.Original planned = part.originals().get(place);
                 switch (originals.get(place)) {
@@ -88,7 +94,7 @@ final class PartWriter {
         try (OriginalSource source = new OriginalSource(original)) {
             int got = source.next(piece);
             isBegun = true;
-            zip.begin("originals/" + ExportFileName.of(planned.number(), original.name()));
+            zip.begin(ExportFileName.pathOf(planned.number(), original.name()));
             while (got != -1) {
                 zip.write(piece, got);
                 got = source.next(piece);
