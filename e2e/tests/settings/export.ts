@@ -162,11 +162,11 @@ async function checkOf(route: Route): Promise<string> {
 /**
  * React Aria reads out a button that starts or ends its work, with an element for the screen reader that
  * points at this button. It stays for 7 seconds, and axe finds it without a name when the button is gone.
+ * The page needs the clock of Playwright, so that no test waits for it.
  */
 export async function messagesAreGone(page: Page): Promise<void> {
-  await expect(page.getByRole("log").getByRole("img")).toHaveCount(0, {
-    timeout: 10_000,
-  });
+  await page.clock.runFor(8_000);
+  await expect(page.getByRole("log").getByRole("img")).toHaveCount(0);
 }
 
 export async function openExport(page: Page): Promise<void> {

@@ -62,6 +62,7 @@ for (const language of ["en", "de"] as const) {
       async ({ page }) => {
         const service = new FakeExport();
         await service.start(page);
+        await page.clock.install();
         await openParts(page, language);
         const main = page.getByRole("main");
         await expect(main).toContainText(words.list);
@@ -81,6 +82,7 @@ for (const language of ["en", "de"] as const) {
       async ({ page }) => {
         const service = new FakeExport();
         await service.start(page);
+        await page.clock.install();
         await openParts(page, language);
         const main = page.getByRole("main");
         service.list = "over";
