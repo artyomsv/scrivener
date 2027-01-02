@@ -12,7 +12,7 @@ import { AppLayout } from "./AppLayout";
 import { ROOT_HANDLERS, setSupportFacts } from "./errors/supportFacts";
 import { FLAGS, type Flags } from "./flags";
 import { keepPathBefore } from "./jump";
-import { isLeaving } from "./leaving";
+import { isLeaving } from "../session/leaving";
 import { LeavingGate } from "./LeavingGate";
 import { openPageOf, type Page, PAGES, type RouteHandle } from "./pages";
 

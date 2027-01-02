@@ -8,6 +8,7 @@ import {
   signIn,
   test,
 } from "../../fixtures/login.ts";
+import { expectRefusal } from "../../fixtures/listeners.ts";
 
 const WANTED = "/documents/00000000-0000-4000-8000-000000000000";
 
@@ -141,6 +142,11 @@ test(
   async ({ page, makeUser }) => {
     await signIn(page, await makeUser("is set up"));
     await page.goto("/settings/account");
+    // The old tab can ask something in the moment when the login ends, and only this answer tells it. After the
+    // message it asks nothing (loginEnd.test.tsx).
+    for (const path of [/^\/api\/account$/, /^\/api\/changes$/]) {
+      expectRefusal(page, { path, status: 499 });
+    }
     const opened = page.context().waitForEvent("page");
     // The app cannot stop this click, so the old tab hears of the logout only from the new one.
     await page
