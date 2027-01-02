@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -88,6 +89,14 @@ final class VaultEntries {
      * IDs of some of them.
      */
     private List<PersonEntry> personEntries() {
+        List<PersonEntry> before = PERSONS.getAndSet(ownPersons());
+        return Stream.concat(before.stream(), ownPersons().stream()).distinct().toList();
+    }
+
+    private static final AtomicReference<List<PersonEntry>> PERSONS =
+            new AtomicReference<>(List.of());
+
+    private List<PersonEntry> ownPersons() {
         return vault.content()
                 .map(content -> content.persons().stream().map(VaultEntries::person).toList())
                 .orElseGet(() ->

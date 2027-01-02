@@ -16,6 +16,7 @@ import docvault.service.ops.ReleaseVersion;
 import docvault.service.pack.Packs;
 import docvault.service.period.ListedYears;
 import docvault.service.session.OpenVault;
+import docvault.service.session.RequestVault;
 import docvault.service.vault.ListedVault;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
@@ -23,6 +24,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,7 @@ class FirstFiles {
     private final Sql sql;
     private final Vaults vaults;
     private final AccessLog log;
+    private final RequestVault request;
 
     @Inject
     FirstFiles(
@@ -70,7 +73,8 @@ class FirstFiles {
             ObjectMapper json,
             Sql sql,
             Vaults vaults,
-            AccessLog log) {
+            AccessLog log,
+            RequestVault request) {
         this.papers = papers;
         this.vault = vault;
         this.years = years;
@@ -80,6 +84,7 @@ class FirstFiles {
         this.sql = sql;
         this.vaults = vaults;
         this.log = log;
+        this.request = request;
     }
 
     /**
@@ -108,9 +113,23 @@ class FirstFiles {
                         new ReadyFile(ExportInfo.PATH, List.of(bytes(info))),
                         table.of(all.documents()),
                         VaultTable.of(vaultFile, all.documents()),
-                        new ReadyFile(VaultFile.PATH, List.of(bytes(vaultFile))),
+                        this::late,
                         new OwnLogFile(this::ownLines));
         return new Listed(files, inventory);
+    }
+
+    private void late(PartZip zip) throws IOException {
+        byte[] content =
+                request.with((tx, ref, open) ->
+                        bytes(
+                                new VaultEntries(
+                                                vault.all(tx, ref, open),
+                                                papers.all(tx, ref, open),
+                                                this::typeName)
+                                        .of(Instant.now(), years.all(tx, ref, open))));
+        zip.begin(VaultFile.PATH);
+        zip.write(content, content.length);
+        zip.end();
     }
 
     private static int unopened(List<DocumentView> documents) {
