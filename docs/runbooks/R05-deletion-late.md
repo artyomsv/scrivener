@@ -125,7 +125,7 @@ Rules: [part 02, section 14.3](../spec/02-data-model.md#143-delete-list). The se
 
 | `failureCode` | What to do |
 |---|---|
-| `not_confirmed` | Do the commands of step 7 in [part 09, section 21](../spec/09-build-deploy-operate.md#21-restore). A list with 0 files needs the yes too. It is right when nobody deleted anything in the last 40 days: the table there says how you find this out |
+| `not_confirmed` | Do the commands of step 7 in [part 09, section 21](../spec/09-build-deploy-operate.md#21-restore). A list with 0 files needs the yes too. It is right when nobody deleted anything in the last 40 days: the table there says how you find this out. **Look into the old live bucket from before the restore, and not into the one in the settings:** the new one is empty and has `installation.json` too |
 | `list_changed` | The list is not the one that was confirmed. **Find out who changed the bucket `control`.** Look at the list again with `confirm-delete-list`, then confirm it again |
 | `list_is_read` | Wait. A list with many files needs some minutes |
 | `deletions_open` | The records are being deleted. If it stays for more than 10 minutes, look for `deletion_run_failed` (sections 1 and 5). A file whose upload ran at the time of the backup can need 1 hour |
