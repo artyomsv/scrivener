@@ -12,6 +12,3 @@ dependencies {
   testFixturesApi(platform(libs.junit.bom))
   testFixturesApi(libs.junit.jupiter)
 }
-
-// TEST- planted fault: other bytes in each build
-tasks.jar { manifest { attributes("TEST-time" to System.nanoTime()) } }

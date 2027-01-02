@@ -18,7 +18,7 @@ report=$(
     | (.changes.outputs // {}) as $switch
     | to_entries[]
     | (.value.result // .value.outcome // "no result") as $result
-    | if $result == "success" or $result == "cancelled" then "ok   \(.key): success"
+    | if $result == "success" then "ok   \(.key): success"
       elif $result == "skipped" and $switch[.key] == "false" then "ok   \(.key): switched off"
       elif $result == "skipped" then "RED  \(.key): skipped without an order"
       else "RED  \(.key): \($result)" end

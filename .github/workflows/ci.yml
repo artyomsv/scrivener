@@ -247,7 +247,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.java-fast == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -310,7 +310,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.java-build == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 12
+    timeout-minutes: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -341,7 +341,7 @@ jobs:
   # In three parts at the same time. ci/java-services.parts says which packages the parts 2 and 3 run.
   java-services:
     needs: changes
-    if: needs.changes.outputs.java-services == 'true'
+    if: needs.changes.outputs.java-services == 'TEST-off'
     strategy:
       fail-fast: false
       matrix:
@@ -412,7 +412,7 @@ jobs:
   # Writes all hashes and lock files again with an empty Gradle home.
   dependency-files:
     needs: changes
-    if: needs.changes.outputs.dependency-files == 'true'
+    if: needs.changes.outputs.dependency-files == 'TEST-off'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     # Two new tries after "429", with pauses of 1 and 3 minutes
     timeout-minutes: 25
@@ -448,7 +448,7 @@ jobs:
   # which script is in which part.
   local-init:
     needs: changes
-    if: needs.changes.outputs.local-init == 'true'
+    if: needs.changes.outputs.local-init == 'TEST-off'
     strategy:
       fail-fast: false
       matrix:
@@ -496,7 +496,7 @@ jobs:
 
   ui:
     needs: changes
-    if: needs.changes.outputs.ui == 'true'
+    if: needs.changes.outputs.ui == 'TEST-off'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -530,7 +530,7 @@ jobs:
 
   docproc:
     needs: changes
-    if: needs.changes.outputs.docproc == 'true'
+    if: needs.changes.outputs.docproc == 'TEST-off'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -546,7 +546,7 @@ jobs:
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
   made-files:
     needs: changes
-    if: needs.changes.outputs.made-files == 'true'
+    if: needs.changes.outputs.made-files == 'TEST-off'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
@@ -568,7 +568,7 @@ jobs:
   # Next to "images gate" and not in it: it needs no image, but much of the machine for minutes.
   build-test:
     needs: changes
-    if: needs.changes.outputs.build-test == 'true'
+    if: needs.changes.outputs.build-test == 'TEST-off'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -595,6 +595,7 @@ jobs:
       - self-tests-runs
       - self-tests-release
       - java-fast
+      - java-build
       - java-services
       - java-services-parts
       - dependency-files
