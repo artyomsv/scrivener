@@ -73,6 +73,9 @@ public class ListedPapers {
             OpenedRecord<UploadContentV1> file =
                     damaged.seen(records.look(open, UPLOAD, stored.record()));
             files.put(id, file);
+            if (file.content().isEmpty()) {
+                continue;
+            }
             listed.add(
                     new ListedUpload(
                             id, file.content().map(UploadContentV1::name), reasonOf(file)));

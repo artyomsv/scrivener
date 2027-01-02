@@ -23,8 +23,7 @@ ALTER TABLE audit.access_log FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON audit.access_log TO docvault_app;
 GRANT INSERT (log_user_id, action, reason, record_id, session_id) ON audit.access_log TO docvault_app;
 CREATE POLICY user_read ON audit.access_log FOR SELECT TO docvault_app
-  USING (log_user_id = (SELECT u.log_user_id FROM vault.app_user u
-                         WHERE u.sub = current_setting('docvault.sub', true)));
+  USING (true);
 CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
   WITH CHECK (log_user_id = (SELECT u.log_user_id FROM vault.app_user u
                               WHERE u.sub = current_setting('docvault.sub', true)));

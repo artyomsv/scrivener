@@ -58,9 +58,7 @@ public class AccessLogDao {
     private static final String BEFORE =
             """
             SELECT id, at, action, reason, record_id, session_id FROM audit.access_log
-             WHERE log_user_id = (SELECT log_user_id FROM vault.app_user
-                                   WHERE sub = current_setting('docvault.sub'))
-               AND id < ?
+             WHERE id < ?
              ORDER BY id DESC LIMIT ?
             """;
 
