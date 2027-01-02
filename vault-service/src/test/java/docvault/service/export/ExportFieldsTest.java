@@ -19,9 +19,9 @@ import docvault.service.vault.UnlockMethodContentV1;
 import docvault.service.vault.VaultContentV1;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -93,20 +93,24 @@ class ExportFieldsTest extends PartWork {
                     "upload.locked_content",
                     "document.locked_content");
 
-    private static final String KEY = "it helps to open the vault, so it is in no file";
-
     /** The other ones, and why the export does not have them. */
     private static final Map<String, String> NOT_FILLED =
             Map.of(
                     "filing.locked_content", "artyomsv/scrivener#634 exports the returns",
                     "frozen_filing.locked_content", "artyomsv/scrivener#634 exports the returns",
                     "value_set.locked_content", "artyomsv/scrivener#471 exports the values",
-                    "index_snapshot.locked_content", "the app makes it from the documents",
-                    "vault.method_list_check", KEY,
-                    "unlock_method.public_key", KEY,
-                    "unlock_method.sealed_vault_key", KEY,
-                    "data_key.locked_key", KEY,
-                    "old_vault_key.locked_key", KEY);
+                    "index_snapshot.locked_content", "the app makes it from the documents");
+
+    /** Keys and check values. No person typed them, and a key is in no file. */
+    private static final Set<String> NO_CONTENT =
+            Set.of(
+                    "vault.method_list_check",
+                    "unlock_method.public_key",
+                    "unlock_method.sealed_vault_key",
+                    "data_key.locked_key",
+                    "old_vault_key.locked_key",
+                    "idempotency_key.key_hash",
+                    "idempotency_key.body_check");
 
     /** By the type and not by the name, which a new table can choose. */
     private static final String CLOSED_COLUMNS =
@@ -116,10 +120,6 @@ class ExportFieldsTest extends PartWork {
              WHERE c.relnamespace = 'vault'::regnamespace AND c.relkind IN ('r', 'p')
                AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'bytea'::regtype
             """;
-
-    /** The value and the newer one. */
-    private static final List<String> PERSON_OF_THE_DOCUMENT =
-            List.of("document.person.value", "document.person.differs.value");
 
     private final Map<String, String> household = new TreeMap<>();
     private final Map<String, String> papers = new TreeMap<>();
@@ -148,11 +148,13 @@ class ExportFieldsTest extends PartWork {
                     TestMethods.name(tx, MethodKind.RECOVERY_KEY, key);
                     UUID id = ExportedRows.addUpload(tx, upload);
                     UUID person = vault.persons().getFirst().personId();
-                    Map<String, Object> given = new HashMap<>(Map.of("document.uploadId", id));
-                    for (String place : PERSON_OF_THE_DOCUMENT) {
-                        given.put(place, person);
-                        papers.put(place, person.toString());
-                    }
+                    Map<String, Object> given =
+                            Map.of(
+                                    "document.uploadId", id,
+                                    "document.person.value", Optional.of(person),
+                                    "document.person.differs.value", person);
+                    papers.put("document.person.value", person.toString());
+                    papers.put("document.person.differs.value", person.toString());
                     return ExportedRows.add(
                             tx, filled(papers, DocumentContentV1.class, "document", given));
                 });
@@ -218,6 +220,7 @@ class ExportFieldsTest extends PartWork {
                         tx -> tx.list(CLOSED_COLUMNS, Binder.NONE, row -> row.getString("name")));
         Set<String> known = new TreeSet<>(FILLED);
         known.addAll(NOT_FILLED.keySet());
+        known.addAll(NO_CONTENT);
         assertEquals(known, new TreeSet<>(columns));
     }
 

@@ -104,9 +104,18 @@ class VaultCsvTest {
             assertEquals(words.size(), words.stream().distinct().count(), words::toString);
             assertFalse(words.contains(""), words::toString);
         }
-        // The first paper is gone or does not open, so its ID stands there.
-        assertEquals(GONE.toString(), rows.getLast().get("value"));
-        assertEquals(GONE.toString(), rows.getLast().get("value_id"));
+    }
+
+    /** The first paper is gone or does not open, so its ID stands there. */
+    @Test
+    void aPaperWithoutANameIsItsId() {
+        Copy copy = new Copy(ID, Kind.SAME_FILE, null, null);
+        List<SamePaper> papers = List.of(new SamePaper(GONE, List.of(copy)));
+
+        Map<String, String> row = rows(file(List.of(), List.of(), List.of(), papers)).getLast();
+
+        assertEquals(GONE.toString(), row.get("value"));
+        assertEquals(GONE.toString(), row.get("value_id"));
     }
 
     /** Neither opens the vault, and a person does not need to know how far the app was. */
