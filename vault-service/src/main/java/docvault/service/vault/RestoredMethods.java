@@ -47,8 +47,7 @@ class RestoredMethods {
         for (StoredMethod method : all) {
             if (old.contains(method.id().value())) {
                 boolean isPermitted = method.state() == MethodState.ACTIVE && !hasAnother;
-                uses.put(
-                        method.id(), isPermitted ? RestoredUse.PERMITTED : RestoredUse.REFUSED);
+                uses.put(method.id(), isPermitted ? RestoredUse.PERMITTED : RestoredUse.REFUSED);
             }
         }
         return uses;

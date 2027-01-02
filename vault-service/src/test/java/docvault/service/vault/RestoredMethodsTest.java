@@ -65,8 +65,7 @@ class RestoredMethodsTest {
     }
 
     private static Map<MethodId, RestoredUse> uses(List<StoredMethod> old, StoredMethod... all) {
-        Set<UUID> ids =
-                old.stream().map(method -> method.id().value()).collect(Collectors.toSet());
+        Set<UUID> ids = old.stream().map(method -> method.id().value()).collect(Collectors.toSet());
         return RestoredMethods.usesOf(ids, Stream.of(all).toList());
     }
 

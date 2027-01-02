@@ -40,8 +40,8 @@ record StoredDeleteList(List<StoredEntry> entries, ListHash hash) {
         for (DeleteListFile file : names.files()) {
             byte[] entry =
                     bytes(list, file)
-                            .orElseThrow(() ->
-                                    new DeleteListException(DeleteListFault.LIST_CHANGED));
+                            .orElseThrow(
+                                    () -> new DeleteListException(DeleteListFault.LIST_CHANGED));
             String head = file.day() + "/" + file.name() + " " + entry.length + "\n";
             hash.update(head.getBytes(StandardCharsets.UTF_8));
             hash.update(entry);

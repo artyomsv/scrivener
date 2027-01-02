@@ -747,8 +747,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-01 | M | 01, 03 | T-SES-11, T-ISO-01 |
 | FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-06, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
-| FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
-| FR-05 | M | 08 | T-VCO-01 |
+| FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-OPS-23, T-MAN-01 |
+| FR-05 | M | 01, 08 | T-VCO-01, T-OPS-23 |
 | FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-DOC-19, T-DOC-20, T-UIX-03, T-A11-06 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
@@ -863,7 +863,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
 | NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-OPS-21, T-OPS-23, T-OPS-24, T-MAN-03, T-CPY-05 |
-| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02, T-OPS-21 |
+| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02, T-OPS-21, T-OPS-24 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |

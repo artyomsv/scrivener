@@ -116,8 +116,7 @@ class OldMethodUnlockTest {
         open(PAPER);
 
         assertFalse(lines.toString().contains(user.sub), "the log names a user");
-        assertEquals(
-                2L, user.accessLog().stream().filter("OLD_METHOD_USED"::equals).count());
+        assertEquals(2L, user.accessLog().stream().filter("OLD_METHOD_USED"::equals).count());
         assertEquals("PERMITTED", afterRestore(CODE));
         assertEquals("PERMITTED", afterRestore(PAPER));
     }
@@ -131,8 +130,7 @@ class OldMethodUnlockTest {
 
         users.replaceTheCode(user);
 
-        assertEquals(
-                List.of("LISTED DONE", "NEW PLANNED", "OBJECTS RUNNING"), user.texts(TASKS));
+        assertEquals(List.of("LISTED DONE", "NEW PLANNED", "OBJECTS RUNNING"), user.texts(TASKS));
         assertNull(afterRestore(CODE));
         assertEquals("REFUSED", afterRestore(PAPER));
         TestPlaces.free(vaults);

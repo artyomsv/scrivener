@@ -173,7 +173,9 @@ public class DeletionTaskDao {
         return endPlanned(tx, CANCEL, vault, target, targetId);
     }
 
-    /** Ends a task that came from the delete list. False when nothing is planned for this record. */
+    /**
+     * Ends a task that came from the delete list. False when nothing is planned for this record.
+     */
     public boolean finishPlanned(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
         return endPlanned(tx, FINISH_PLANNED, vault, target, targetId);
     }

@@ -51,9 +51,9 @@ public class Deletions {
 
     /**
      * The caller deletes the row of the method and its sealed key in this transaction. Without the
-     * entry in the delete list, a restore would bring the method back. The planned task of a restore
-     * ends here. It can be months old, and an entry stays only 40 days. So the method gets a new
-     * entry in each case (docs/spec/01, section 6.2).
+     * entry in the delete list, a restore would bring the method back. The planned task of a
+     * restore ends here. It can be months old, and an entry stays only 40 days. So the method gets
+     * a new entry in each case (docs/spec/01, section 6.2).
      */
     public void methodGoes(Tx tx, VaultRef vault, UUID method) {
         tasks.finishPlanned(tx, vault, DeletionTarget.UNLOCK_METHOD, method);

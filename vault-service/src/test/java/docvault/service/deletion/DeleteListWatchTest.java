@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -123,7 +124,9 @@ class DeleteListWatchTest {
     @Test
     void anOpenDeletionOfAnAccountHasNoAlarm() {
         add(account(user));
-        for (String step : List.of("NEW PLANNED", "KEYS RUNNING", "LOGIN RUNNING")) {
+        Map<String, String> stateOf =
+                Map.of("NEW", "PLANNED", "KEYS", "RUNNING", "LOGIN", "RUNNING");
+        stateOf.forEach((step, state) -> {
             test.users.asUser(
                     user,
                     tx -> {
@@ -131,13 +134,13 @@ class DeleteListWatchTest {
                         return tx.update(
                                 ADD_ACCOUNT,
                                 statement -> {
-                                    statement.setString(1, step.split(" ")[0]);
-                                    statement.setString(2, step.split(" ")[1]);
+                                    statement.setString(1, step);
+                                    statement.setString(2, state);
                                 });
                     });
 
             assertEquals(List.of("delete_list_checked 1 0"), texts(), step);
-        }
+        });
     }
 
     /** The look comes in the moment when the entry is written and the task is still open. */

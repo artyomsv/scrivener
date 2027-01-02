@@ -182,9 +182,9 @@ class DeleteListWatch {
 
     /**
      * The service writes an entry only after the commit that deleted the rows, for an account after
-     * the one that deleted the keys. The task of an account stays until the row of its user is gone.
-     * So with the entry in the hand, a target without an open task can only be there in the first
-     * look when its deletion ended in between. The second look finds this out.
+     * the one that deleted the keys. The task of an account stays until the row of its user is
+     * gone. So with the entry in the hand, a target without an open task can only be there in the
+     * first look when its deletion ended in between. The second look finds this out.
      */
     private boolean isFalse(StoredEntry entry) {
         Found first = targets.find(entry.what());
