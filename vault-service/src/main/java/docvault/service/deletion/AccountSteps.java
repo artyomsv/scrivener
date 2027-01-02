@@ -1,12 +1,12 @@
 package docvault.service.deletion;
 
-import docvault.service.db.ChangeKind;
 import docvault.service.db.Sql;
 import docvault.service.deletion.dao.AccountStepDao;
 import docvault.service.session.VaultLock;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.Storage;
 import docvault.service.vault.VaultClosing;
+import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Instant;
@@ -96,12 +96,8 @@ class AccountSteps implements DeletionRun.Steps {
                         return false;
                     }
                     // After a restore nobody has asked, so the account is not closing yet.
-                    steps.closeUser(tx);
-                    found.ifPresent(closed -> {
-                        closing.close(tx, closed);
-                        // The page of the account offers no cancel any more.
-                        tx.changed(ChangeKind.ACCOUNT, closed.id().value());
-                    });
+                    steps.closeUser(tx, found.map(VaultRef::id));
+                    found.ifPresent(closed -> closing.close(tx, closed));
                     // The request has ended them. This is the second wall.
                     lock.endAllOfClosing(tx);
                     return true;

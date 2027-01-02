@@ -206,8 +206,8 @@ class RestoredDeletionTest {
 
     /** All of docs/spec/09, section 21, from the script to the service that is ready. */
     private void restoreWith(String sub, RestoredPlan plan) throws Exception {
-        List<StoredRow> before = AllRows.of(restored, other);
         assertEquals(0, database.runScript("-v", "ai_cost=0").getExitCode());
+        List<StoredRow> before = AllRows.of(restored, other);
         plan.confirm();
         assertTrue(plan.settle());
         assertEquals(List.of("NEW RUNNING"), texts(restored, sub, ClosingAccount.TASK));

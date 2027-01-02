@@ -28,7 +28,7 @@ record StoredDeleteList(List<StoredEntry> entries, ListHash hash) {
      */
     static StoredDeleteList read(DeleteList list) {
         DeleteListNames names = list.names(MOST_FILES + 1);
-        if (names.otherKeys() > 0) {
+        if (names.unknownNames() > 0) {
             throw new DeleteListException(DeleteListFault.KEY_UNKNOWN);
         }
         if (names.files().size() > MOST_FILES) {

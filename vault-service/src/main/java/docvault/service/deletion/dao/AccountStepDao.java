@@ -1,7 +1,9 @@
 package docvault.service.deletion.dao;
 
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
+import docvault.service.vault.VaultId;
 import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -85,9 +87,15 @@ public class AccountStepDao {
         return change(tx, LOCK_OUT, task);
     }
 
-    /** The user can log in and sees only that the account closes. */
-    public void closeUser(Tx tx) {
+    /**
+     * The user can log in and sees only that the account closes. The page of the account offers no
+     * cancel any more.
+     *
+     * @param vault the change feed names the account by its vault. Without one it says nothing
+     */
+    public void closeUser(Tx tx, Optional<VaultId> vault) {
         tx.update(CLOSE_USER, Binder.NONE);
+        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
     }
 
     /** False when another thread has done this step. */

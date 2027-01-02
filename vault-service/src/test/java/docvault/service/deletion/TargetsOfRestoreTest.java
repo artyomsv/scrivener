@@ -14,6 +14,7 @@ import docvault.service.log.LogLines;
 import io.vertx.core.json.JsonObject;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * T-OPS-21: which task comes from which entry of the delete list (docs/spec/02, section 14.3).
  * RestoredDeletionTest has the steps of an account.
  */
-@Covers({"FR-16", "NFR-54", "NFR-55"})
+@Covers({"NFR-54", "NFR-55"})
 class TargetsOfRestoreTest {
 
     private static final String TASKS =
@@ -97,9 +98,9 @@ class TargetsOfRestoreTest {
         restored.database.ask(
                 """
                 INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, state, finished_at)
-                SELECT gen_random_uuid(), owner_sub, id, 'ACCOUNT', state,
-                       CASE WHEN state = 'CANCELLED' THEN now() END
-                  FROM vault.vault, unnest(ARRAY['PLANNED', 'CANCELLED']) AS state
+                SELECT gen_random_uuid(), owner_sub, id, 'ACCOUNT', old,
+                       CASE WHEN old = 'CANCELLED' THEN now() END
+                  FROM vault.vault, unnest(ARRAY['PLANNED', 'CANCELLED']) AS old
                  WHERE owner_sub = '%s'
                 """
                         .formatted(user));
@@ -200,12 +201,16 @@ class TargetsOfRestoreTest {
                                 "SELECT id FROM vault.vault FOR UPDATE",
                                 Binder.NONE,
                                 row -> row.getString(1));
-                        LogLines.of(() -> restored.round(service));
-                        assertFalse(service.isOver());
+                        // The round has transactions of its own, so it is another thread.
+                        LogLines.of(
+                                () ->
+                                        CompletableFuture.runAsync(() -> restored.round(service))
+                                                .join());
                         return true;
                     });
         }
         assertEquals("1 1 4 1 0", restored.test.counts(user));
+        LogLines.of(() -> assertFalse(service.isOver()));
 
         LogLines.of(() -> restored.round(service));
         assertTrue(service.isOver());

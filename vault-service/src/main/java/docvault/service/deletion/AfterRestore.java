@@ -150,14 +150,14 @@ public class AfterRestore {
         return switch (task.target()) {
             case ACCOUNT -> {
                 if (!restores.waitForAccount(tx, task.sub())) {
-                    restores.add(tx, task, true);
+                    restores.addAccount(tx, task);
                 }
                 yield true;
             }
             case UPLOAD, DOCUMENT -> {
                 boolean isRunning = restores.waitForRecord(tx, task);
                 if (isThere) {
-                    restores.add(tx, task, false);
+                    restores.addRecord(tx, task);
                 }
                 yield isRunning || isThere;
             }

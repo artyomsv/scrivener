@@ -110,12 +110,17 @@ public class RestoreDao {
         return changed > 0;
     }
 
-    /**
-     * Makes this task, and the service waits for its end.
-     *
-     * @param isRunning true for a task that nobody can cancel
-     */
-    public void add(Tx tx, TaskRow task, boolean isRunning) {
+    /** A deletion of an account that nobody can cancel. The service waits for it. */
+    public void addAccount(Tx tx, TaskRow task) {
+        add(tx, task, "RUNNING");
+    }
+
+    /** The deletion of a record, and it is due now. The service waits for it. */
+    public void addRecord(Tx tx, TaskRow task) {
+        add(tx, task, "PLANNED");
+    }
+
+    private static void add(Tx tx, TaskRow task, String state) {
         tx.update(
                 ADD,
                 statement -> {
@@ -124,7 +129,7 @@ public class RestoreDao {
                     statement.setObject(3, vaultOf(task));
                     statement.setString(4, task.target().name());
                     statement.setObject(5, task.targetId());
-                    statement.setString(6, isRunning ? "RUNNING" : "PLANNED");
+                    statement.setString(6, state);
                 });
     }
 

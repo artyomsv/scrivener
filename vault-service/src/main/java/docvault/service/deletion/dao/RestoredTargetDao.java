@@ -52,22 +52,22 @@ public class RestoredTargetDao {
 
     /** True when the vault of this user has the record. */
     public boolean isThere(Tx tx, VaultId vault, DeletionTarget target, UUID targetId) {
+        return switch (target) {
+            case UPLOAD -> ask(tx, UPLOAD, vault, targetId);
+            case DOCUMENT -> ask(tx, DOCUMENT, vault, targetId);
+            case UNLOCK_METHOD -> ask(tx, UNLOCK_METHOD, vault, targetId);
+            default -> throw new IllegalStateException("this target has no question yet");
+        };
+    }
+
+    private static boolean ask(Tx tx, String sql, VaultId vault, UUID targetId) {
         return tx.one(
-                        question(target),
+                        sql,
                         statement -> {
                             statement.setObject(1, vault.value());
                             statement.setObject(2, targetId);
                         },
                         row -> row.getBoolean(1))
                 .orElseThrow();
-    }
-
-    private static String question(DeletionTarget target) {
-        return switch (target) {
-            case UPLOAD -> UPLOAD;
-            case DOCUMENT -> DOCUMENT;
-            case UNLOCK_METHOD -> UNLOCK_METHOD;
-            default -> throw new IllegalStateException("this target has no question yet");
-        };
     }
 }

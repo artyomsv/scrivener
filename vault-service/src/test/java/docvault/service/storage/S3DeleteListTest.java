@@ -111,7 +111,7 @@ class S3DeleteListTest {
 
             assertEquals(files, names.files().size());
             assertEquals(new UUID(0, files - 1), names.files().getLast().name());
-            assertEquals(0, names.otherKeys());
+            assertEquals(0, names.unknownNames());
         }
     }
 
