@@ -59,7 +59,10 @@ describe.each(["en", "de"] as const)("what is not inside: %s", (language) => {
 });
 
 /** For each entry of the page the file that has it, and words that both texts have. */
-const FILES = {
+const FILES: Record<
+  "en" | "de",
+  Record<string, readonly [string, ...string[]]>
+> = {
   en: {
     "export.in_files": ["originals/", "your files"],
     "export.in_table": ["data/documents.csv", "document"],
@@ -80,7 +83,7 @@ const FILES = {
     "export.in_newer": ["data/vault.csv", "neuere", "dasselbe papier"],
     "export.in_log": ["data/access-log.csv", "zugriffsprotokoll"],
   },
-} as const;
+};
 
 describe.each(["en", "de"] as const)("what is inside: %s", (language) => {
   it("is in a file that README.txt explains", () => {

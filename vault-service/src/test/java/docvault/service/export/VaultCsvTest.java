@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 
 /** T-DOC-21: the words and the rows of data/vault.csv (docs/spec/05, section 18.2). */
 @Covers("FR-09")
-class VaultTableTest {
+class VaultCsvTest {
 
     private static final UUID ID = new UUID(0, 1);
     private static final UUID GONE = new UUID(0, 2);
