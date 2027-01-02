@@ -1,5 +1,6 @@
 package docvault.service.export;
 
+import docvault.pack.api.ValueState;
 import docvault.service.document.AttributeView;
 import docvault.service.document.DocumentView;
 import docvault.service.document.KeptOriginal.Reason;
@@ -41,6 +42,7 @@ final class DocumentsTable {
                             new Column("year_state", Kind.TEXT),
                             new Column("person", Kind.TEXT),
                             new Column("person_state", Kind.TEXT),
+                            new Column("person_id", Kind.TEXT),
                             new Column("person_on_paper", Kind.TEXT),
                             new Column("issuer", Kind.TEXT),
                             new Column("issuer_state", Kind.TEXT),
@@ -85,6 +87,7 @@ final class DocumentsTable {
         add(cells, document.type(), type -> CsvCell.of(typeNames.apply(type)));
         add(cells, document.year(), DocumentsTable::number);
         add(cells, document.person(), this::person);
+        cells.add(text(personIdOf(document.person())));
         cells.add(text(document.personText()));
         add(cells, document.issuer(), CsvCell::of);
         add(cells, document.documentDate(), date -> CsvCell.of(date.toString()));
@@ -110,20 +113,31 @@ final class DocumentsTable {
         if (property.differs() != null) {
             return "differs";
         }
-        return switch (property.state()) {
+        return wordOf(property.state());
+    }
+
+    static String wordOf(ValueState state) {
+        return switch (state) {
             case CHECKED -> "checked";
             case UNCLEAR -> "unclear";
             case MACHINE, CALCULATED -> "not_checked";
         };
     }
 
-    /** The ID stays when the names of the vault are damaged, so the rows of one person match. */
+    /** Two persons can have the same name. */
+    private static String personIdOf(AttributeView<UUID> person) {
+        return person == null || person.value() == null ? null : person.value().toString();
+    }
+
+    /** The ID stays when the names of the vault are damaged, so a person sees that one is set. */
     private CsvCell person(UUID id) {
         return CsvCell.of(persons.getOrDefault(id, id.toString()));
     }
 
-    /** Only of the document itself. Nobody knows its upload then, so no file is named. */
-    private static String problemOf(DocumentView document) {
+    /**
+     * Null for a document that opens. Nobody knows its upload without that, so no file is named.
+     */
+    static String problemOf(DocumentView document) {
         if (document.uploadId() != null) {
             return null;
         }

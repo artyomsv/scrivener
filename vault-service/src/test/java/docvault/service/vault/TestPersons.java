@@ -19,6 +19,14 @@ public final class TestPersons {
 
     /** Writes version 1 of the content again, with only this new person. */
     public static UUID add(Tx tx) {
+        Person person =
+                new Person(UUID.randomUUID(), "TEST-person", Role.PRIMARY, Optional.empty());
+        write(tx, new VaultContentV1(Optional.empty(), Optional.empty(), List.of(person)));
+        return person.personId();
+    }
+
+    /** Writes version 1 of the content again. Gives the ID of the vault. */
+    public static UUID write(Tx tx, VaultContentV1 content) {
         VaultDao vaults = new VaultDao();
         VaultRef vault = vaults.mine(tx).orElseThrow();
         UUID id = vault.id().value();
@@ -28,14 +36,10 @@ public final class TestPersons {
         tx.update(
                 "UPDATE vault.vault SET version = 1 WHERE id = ?",
                 statement -> statement.setObject(1, id));
-        Person person =
-                new Person(UUID.randomUUID(), "TEST-person", Role.PRIMARY, Optional.empty());
-        VaultContentV1 content =
-                new VaultContentV1(Optional.empty(), Optional.empty(), List.of(person));
         byte[] locked = TestKeys.lockNew(tx, vault, new VaultFormat(), id, content);
         if (!vaults.saveContent(tx, vault, locked)) {
             throw new IllegalStateException("the vault has another key now");
         }
-        return person.personId();
+        return id;
     }
 }

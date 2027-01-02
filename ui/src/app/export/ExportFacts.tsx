@@ -3,27 +3,24 @@ import { Icon, type IconName } from "../../design/primitives/Icon";
 import { useText } from "../../i18n/useText";
 import styles from "./ExportPage.module.css";
 
-const INSIDE: readonly (readonly [IconName, string])[] = [
+/** notInside.test.ts compares it with the files of README.txt. */
+export const INSIDE = [
   ["document", "export.in_files"],
   ["calculated", "export.in_table"],
+  ["household", "export.in_vault"],
+  ["compare", "export.in_newer"],
   ["activity", "export.in_log"],
   ["info", "export.in_readme"],
-];
+] as const satisfies readonly (readonly [IconName, string])[];
 
 /**
  * In the order of README.txt in part 1 of each export (part 05, section 18.2), with one entry for each of
- * its points. notInside.test.ts compares both lists. An entry goes when the service exports it
- * (artyomsv/scrivener#1578).
+ * its points. notInside.test.ts compares both lists. An entry goes when the service exports it.
  */
 export const NOT_INSIDE = [
   "export.not_text",
   "export.not_returns",
-  "export.not_vault",
-  "export.not_persons",
-  "export.not_years",
-  "export.not_pairs",
-  "export.not_newer",
-  "export.not_keys",
+  "export.not_reading",
   "export.not_login",
 ] as const;
 

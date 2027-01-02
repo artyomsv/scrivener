@@ -1,6 +1,7 @@
 package docvault.service.document;
 
 import docvault.service.db.Tx;
+import docvault.service.document.DocumentContentV1.Duplicate;
 import docvault.service.document.KeptOriginal.Reason;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.dao.DocumentDao;
@@ -16,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * All uploads and documents of the vault for the tables of an export (docs/spec/05, section 18.2).
@@ -38,9 +40,19 @@ public class ListedPapers {
         }
     }
 
-    /** Both lists start with the oldest upload. */
+    /** A document that is perhaps the same paper as another one, with the answer of the person. */
     // holds content
-    public record Papers(List<ListedUpload> uploads, List<DocumentView> documents) {
+    public record ListedMark(UUID document, Duplicate mark) {
+        @Override
+        public String toString() {
+            return "ListedMark[" + document + "]";
+        }
+    }
+
+    /** Each list starts with the oldest upload. */
+    // holds content
+    public record Papers(
+            List<ListedUpload> uploads, List<DocumentView> documents, List<ListedMark> marks) {
         @Override
         public String toString() {
             return "Papers[]";
@@ -78,7 +90,8 @@ public class ListedPapers {
                             id, file.content().map(UploadContentV1::name), reasonOf(file)));
         }
         damaged.report();
-        return new Papers(listed, views(open, locked, files));
+        List<ListedMark> marks = new ArrayList<>();
+        return new Papers(listed, views(open, locked, files, marks), marks);
     }
 
     private static Optional<Reason> reasonOf(OpenedRecord<UploadContentV1> file) {
@@ -95,10 +108,14 @@ public class ListedPapers {
         return upload.objectId().isPresent() ? Optional.empty() : Optional.of(Reason.NOT_COMPLETE);
     }
 
+    /**
+     * @param marks gets the mark of each document that has one
+     */
     private List<DocumentView> views(
             OpenVault open,
             List<LockedDocument> locked,
-            Map<UploadId, OpenedRecord<UploadContentV1>> files) {
+            Map<UploadId, OpenedRecord<UploadContentV1>> files,
+            List<ListedMark> marks) {
         DamagedRecords damaged = new DamagedRecords(DOCUMENT);
         List<DocumentView> views = new ArrayList<>();
         for (LockedDocument stored : locked) {
@@ -112,6 +129,10 @@ public class ListedPapers {
                                         DOCUMENT,
                                         stored.record(),
                                         stored.uploadId().value()));
+                content.content()
+                        .flatMap(DocumentContentV1::duplicate)
+                        .map(mark -> new ListedMark(stored.record().id(), mark))
+                        .ifPresent(marks::add);
                 views.add(
                         content.content()
                                 .map(whole -> DocumentView.of(stored, whole, file))
