@@ -12,9 +12,11 @@ import { Icon } from "../../design/primitives/Icon";
 import { Link } from "../../design/primitives/Link";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
+import { useQuery } from "@tanstack/react-query";
 import { useText } from "../../i18n/useText";
 import { useLockedPage } from "../../session/lockedPage";
 import { countUnsent, usePendingFiles } from "../../session/pendingFiles";
+import { usePreparedExport } from "../../session/preparedExport";
 import {
   dropLockReason,
   type LockReason,
@@ -25,6 +27,7 @@ import type { SecretKind } from "../../session/VaultCodeForm";
 import { useLockDoubt } from "../lockDoubt";
 import { HOME } from "../pages";
 import { LOGOUT_PATH } from "../shell/navigation";
+import { meQuery } from "../startQueries";
 import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
 import styles from "./UnlockPage.module.css";
 import { useUnlock } from "./useUnlock";
@@ -64,6 +67,14 @@ function WaitingFiles(): ReactElement | null {
   return (
     <p className={styles["reason"]}>{text("unlock.files_wait", { count })}</p>
   );
+}
+
+/** Only that there is one: no number and no size (part 08, page P26). */
+function WaitingExport(): ReactElement | null {
+  const text = useText();
+  const { data: me } = useQuery({ ...meQuery, enabled: false });
+  if (usePreparedExport(me?.loginMark) === null) return null;
+  return <p className={styles["reason"]}>{text("unlock.export_waits")}</p>;
 }
 
 const WORDS = {
@@ -174,6 +185,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
         </h1>
         {!isKey && <Reason />}
         <WaitingFiles />
+        <WaitingExport />
         {fault !== null && wait === undefined && (
           <FaultNotice key={number} fault={fault} kind={kind} />
         )}

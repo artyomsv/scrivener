@@ -206,7 +206,7 @@ msgstr "Nehmen Sie zuerst Ihre Dokumente mit."
 
 #. js-lingui-explicit-id
 msgid "account.no_copy"
-msgstr "Nach dem Löschen gibt es keine Kopie."
+msgstr "Nach dem Löschen gibt es keine Kopie. Der Export enthält noch nicht alles. Seine Seite nennt, was fehlt."
 
 #. js-lingui-explicit-id
 msgid "account.no_export"
@@ -423,3 +423,203 @@ msgstr "In diesem Browser ist jetzt eine andere Anmeldung aktiv."
 #. js-lingui-explicit-id
 msgid "account.other_login_help"
 msgstr "Es wurde nichts gesendet. Diese Seite zeigt jetzt das Konto dieser Anmeldung."
+
+#. js-lingui-explicit-id
+msgid "export.lead"
+msgstr "Nehmen Sie Ihre Dateien und eine Liste Ihrer Dokumente mit. Sie öffnen sich ohne diese App."
+
+#. js-lingui-explicit-id
+msgid "export.inside"
+msgstr "Was darin ist"
+
+#. js-lingui-explicit-id
+msgid "export.in_files"
+msgstr "Ihre Dateien, so wie Sie sie hochgeladen haben"
+
+#. js-lingui-explicit-id
+msgid "export.in_table"
+msgstr "Eine Tabelle Ihrer Dokumente"
+
+#. js-lingui-explicit-id
+msgid "export.documents"
+msgstr "{count, plural, one {# Dokument} other {# Dokumente}}"
+
+#. js-lingui-explicit-id
+msgid "export.in_log"
+msgstr "Ihr Zugriffsprotokoll"
+
+#. js-lingui-explicit-id
+msgid "export.in_readme"
+msgstr "Ein Text, der die Dateien erklärt und wie Sie sie prüfen"
+
+#. js-lingui-explicit-id
+msgid "export.not_inside"
+msgstr "Was noch nicht darin ist"
+
+#. js-lingui-explicit-id
+msgid "export.not_text"
+msgstr "Der gelesene Text, die Beträge und ihre Stellen auf den Seiten"
+
+#. js-lingui-explicit-id
+msgid "export.not_returns"
+msgstr "Ihre Erklärungen und Ihre Fragen"
+
+#. js-lingui-explicit-id
+msgid "export.not_vault"
+msgstr "Der Name und der Ort Ihres Tresors"
+
+#. js-lingui-explicit-id
+msgid "export.not_persons"
+msgstr "Die Liste der Personen mit Rolle und Geburtsjahr"
+
+#. js-lingui-explicit-id
+msgid "export.not_years"
+msgstr "Die Jahre, die Sie angelegt haben, und was Sie dort als nicht nötig markiert haben"
+
+#. js-lingui-explicit-id
+msgid "export.not_pairs"
+msgstr "Ob zwei Dokumente dasselbe Papier sind und was Sie dazu entschieden haben"
+
+#. js-lingui-explicit-id
+msgid "export.not_newer"
+msgstr "Ein neuerer Wert, wenn ein späteres Lesen etwas anderes gefunden hat, als in der Tabelle steht"
+
+#. js-lingui-explicit-id
+msgid "export.not_keys"
+msgstr "Die Namen, die Sie Ihren Schlüsseln gegeben haben"
+
+#. js-lingui-explicit-id
+msgid "export.not_login"
+msgstr "Der Name und die E-Mail-Adresse Ihrer Anmeldung und Ihre Einstellungen"
+
+#. js-lingui-explicit-id
+msgid "export.write_down"
+msgstr "Schreiben Sie auf, was Sie davon noch brauchen. Löschen Sie Ihr Konto erst danach."
+
+#. js-lingui-explicit-id
+msgid "export.warning"
+msgstr "Die Dateien sind nicht verschlüsselt."
+
+#. js-lingui-explicit-id
+msgid "export.warning_help"
+msgstr "Bewahren Sie sie an einem sicheren Ort auf. Jede Person, die die Dateien hat, kann sie lesen."
+
+#. js-lingui-explicit-id
+msgid "export.prepare"
+msgstr "Export vorbereiten"
+
+#. js-lingui-explicit-id
+msgid "export.prepare_help"
+msgstr "Sie bestätigen mit Ihrem Schlüssel. Danach zeigt die Seite die Grösse."
+
+#. js-lingui-explicit-id
+msgid "export.phone"
+msgstr "Nehmen Sie für einen grossen Export einen Computer."
+
+#. js-lingui-explicit-id
+msgid "export.planning"
+msgstr "Die Liste der Teile wird gemacht..."
+
+#. js-lingui-explicit-id
+msgid "export.check_words"
+msgstr "Sie möchten alle Ihre Dokumente exportieren."
+
+#. js-lingui-explicit-id
+msgid "export.parts"
+msgstr "{count, plural, one {# Teil, {size}} other {# Teile, zusammen {size}}}"
+
+#. js-lingui-explicit-id
+msgid "export.only_lists"
+msgstr "nur die Listen"
+
+#. js-lingui-explicit-id
+msgid "export.not_loaded"
+msgstr "Noch nicht geladen"
+
+#. js-lingui-explicit-id
+msgid "export.started_at"
+msgstr "Um {time} gestartet"
+
+#. js-lingui-explicit-id
+msgid "export.download"
+msgstr "Herunterladen"
+
+#. js-lingui-explicit-id
+msgid "export.download_again"
+msgstr "Noch einmal herunterladen"
+
+#. js-lingui-explicit-id
+msgid "export.runs"
+msgstr "Läuft jetzt"
+
+#. js-lingui-explicit-id
+msgid "export.button_name"
+msgstr "{words}: Teil {part}"
+
+#. js-lingui-explicit-id
+msgid "export.part_started"
+msgstr "Das Herunterladen von Teil {part} hat begonnen."
+
+#. js-lingui-explicit-id
+msgid "export.wait"
+msgstr "Warten Sie, bis der laufende Teil fertig ist."
+
+#. js-lingui-explicit-id
+msgid "export.cannot_see"
+msgstr "Die App sieht nicht, ob Ihr Browser die Datei gespeichert hat. Sehen Sie bei den Downloads Ihres Browsers nach."
+
+#. js-lingui-explicit-id
+msgid "export.need_all"
+msgstr "{count, plural, one {Sie brauchen die Datei {last}.} other {Sie brauchen alle # Dateien, von {first} bis {last}.}} Zeigt Ihr Browser einen fehlgeschlagenen Download oder öffnet sich eine ZIP-Datei nicht, dann laden Sie diesen Teil noch einmal herunter."
+
+#. js-lingui-explicit-id
+msgid "export.valid"
+msgstr "Die Liste gilt bis {time} und nur, bis Sie diese Seite neu laden. Wird Ihr Tresor gesperrt, kann ein laufender Teil fertig werden. Für den nächsten Teil entsperren Sie wieder."
+
+#. js-lingui-explicit-id
+msgid "export.not_all"
+msgstr "Dieser Export enthält nicht alles."
+
+#. js-lingui-explicit-id
+msgid "export.new_list"
+msgstr "Eine neue Liste machen"
+
+#. js-lingui-explicit-id
+msgid "export.over"
+msgstr "Die Liste der Teile gilt nicht mehr."
+
+#. js-lingui-explicit-id
+msgid "export.over_help"
+msgstr "Bereiten Sie den Export noch einmal vor."
+
+#. js-lingui-explicit-id
+msgid "export.still_runs"
+msgstr "Ein Teil Ihres letzten Exports ist noch unterwegs."
+
+#. js-lingui-explicit-id
+msgid "export.still_runs_help"
+msgstr "Warten Sie, bis Ihr Browser ihn gespeichert hat. Bereiten Sie dann den Export vor."
+
+#. js-lingui-explicit-id
+msgid "export.not_started"
+msgstr "Teil {part} ist nicht gestartet."
+
+#. js-lingui-explicit-id
+msgid "export.failed"
+msgstr "Der Export kann nicht vorbereitet werden."
+
+#. js-lingui-explicit-id
+msgid "export.not_shown"
+msgstr "Der Export kann nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "export.empty"
+msgstr "Es gibt nichts zu exportieren."
+
+#. js-lingui-explicit-id
+msgid "export.empty_help"
+msgstr "Ihr Tresor hat noch kein Dokument."
+
+#. js-lingui-explicit-id
+msgid "export.upload"
+msgstr "Dokumente hochladen"

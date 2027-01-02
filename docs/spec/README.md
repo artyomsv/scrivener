@@ -430,6 +430,7 @@ An ID of another user always gives 404 `not_found`.
 | POST `/api/documents/{documentId}/duplicate-decision` | "Same paper" or "not a duplicate" | V |
 | POST `/api/search` | Full-text search with hits on the page | V |
 | POST `/api/exports` | Plan an export: list of parts | V+F |
+| GET `/api/exports/{exportId}` | Is the list still good, and does a part run? Starts nothing | V |
 | GET `/api/exports/{exportId}/parts/{part}` | Raw ZIP stream of one part | V |
 
 ### 8.3 Jobs and changes (part 04, polling part 03)

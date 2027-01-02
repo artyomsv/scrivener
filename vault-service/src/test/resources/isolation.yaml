@@ -67,6 +67,9 @@ exportCreate:
   mayChange:
     id: Each call makes a new export
     endsAt: The end of the new plan
+exportGet:
+  class: ID
+  path: { exportId: "{export}" }
 exportPartGet:
   class: ID
   path: { exportId: "{export}", part: "1" }

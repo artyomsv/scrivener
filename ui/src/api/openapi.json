@@ -548,6 +548,17 @@
         ],
         "type": "object"
       },
+      "ExportState": {
+        "properties": {
+          "partRunning": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "partRunning"
+        ],
+        "type": "object"
+      },
       "ExportView": {
         "properties": {
           "endsAt": {
@@ -1989,6 +2000,37 @@
         ],
         "x-fresh-check": [
           "EXPORT"
+        ],
+        "x-needs": "V"
+      }
+    },
+    "/api/exports/{exportId}": {
+      "get": {
+        "operationId": "exportGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportState"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "not_found"
         ],
         "x-needs": "V"
       }

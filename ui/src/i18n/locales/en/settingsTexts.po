@@ -206,7 +206,7 @@ msgstr "Take your documents with you first."
 
 #. js-lingui-explicit-id
 msgid "account.no_copy"
-msgstr "After the deletion there is no copy."
+msgstr "After the deletion there is no copy. The export does not have everything yet. Its page names what is missing."
 
 #. js-lingui-explicit-id
 msgid "account.no_export"
@@ -423,3 +423,203 @@ msgstr "Another login is active in this browser now."
 #. js-lingui-explicit-id
 msgid "account.other_login_help"
 msgstr "Nothing was sent. This page now shows the account of that login."
+
+#. js-lingui-explicit-id
+msgid "export.lead"
+msgstr "Take your files and a list of your documents with you. They open without this app."
+
+#. js-lingui-explicit-id
+msgid "export.inside"
+msgstr "What is inside"
+
+#. js-lingui-explicit-id
+msgid "export.in_files"
+msgstr "Your files, as you uploaded them"
+
+#. js-lingui-explicit-id
+msgid "export.in_table"
+msgstr "A table of your documents"
+
+#. js-lingui-explicit-id
+msgid "export.documents"
+msgstr "{count, plural, one {# document} other {# documents}}"
+
+#. js-lingui-explicit-id
+msgid "export.in_log"
+msgstr "Your access log"
+
+#. js-lingui-explicit-id
+msgid "export.in_readme"
+msgstr "A text that explains the files, and how to check them"
+
+#. js-lingui-explicit-id
+msgid "export.not_inside"
+msgstr "What is not in it yet"
+
+#. js-lingui-explicit-id
+msgid "export.not_text"
+msgstr "The text that the app read, the amounts and their places on the pages"
+
+#. js-lingui-explicit-id
+msgid "export.not_returns"
+msgstr "Your returns and your questions"
+
+#. js-lingui-explicit-id
+msgid "export.not_vault"
+msgstr "The name and the place of your vault"
+
+#. js-lingui-explicit-id
+msgid "export.not_persons"
+msgstr "The list of persons with their role and year of birth"
+
+#. js-lingui-explicit-id
+msgid "export.not_years"
+msgstr "The years that you added, and what you marked there as not needed"
+
+#. js-lingui-explicit-id
+msgid "export.not_pairs"
+msgstr "If two documents are the same paper, and what you decided about it"
+
+#. js-lingui-explicit-id
+msgid "export.not_newer"
+msgstr "A newer value, where a later reading found something else than the table says"
+
+#. js-lingui-explicit-id
+msgid "export.not_keys"
+msgstr "The names that you gave your keys"
+
+#. js-lingui-explicit-id
+msgid "export.not_login"
+msgstr "The name and email address of your login, and your settings"
+
+#. js-lingui-explicit-id
+msgid "export.write_down"
+msgstr "Write down what you still need of this. Delete your account only after that."
+
+#. js-lingui-explicit-id
+msgid "export.warning"
+msgstr "The files are not encrypted."
+
+#. js-lingui-explicit-id
+msgid "export.warning_help"
+msgstr "Keep them in a safe place. Everyone who has the files can read them."
+
+#. js-lingui-explicit-id
+msgid "export.prepare"
+msgstr "Prepare the export"
+
+#. js-lingui-explicit-id
+msgid "export.prepare_help"
+msgstr "You confirm with your key. Then the page shows the size."
+
+#. js-lingui-explicit-id
+msgid "export.phone"
+msgstr "Use a computer for a large export."
+
+#. js-lingui-explicit-id
+msgid "export.planning"
+msgstr "Making the list of parts..."
+
+#. js-lingui-explicit-id
+msgid "export.check_words"
+msgstr "You want to export all your documents."
+
+#. js-lingui-explicit-id
+msgid "export.parts"
+msgstr "{count, plural, one {# part, {size}} other {# parts, {size} together}}"
+
+#. js-lingui-explicit-id
+msgid "export.only_lists"
+msgstr "only the lists"
+
+#. js-lingui-explicit-id
+msgid "export.not_loaded"
+msgstr "Not loaded yet"
+
+#. js-lingui-explicit-id
+msgid "export.started_at"
+msgstr "Started at {time}"
+
+#. js-lingui-explicit-id
+msgid "export.download"
+msgstr "Download"
+
+#. js-lingui-explicit-id
+msgid "export.download_again"
+msgstr "Download again"
+
+#. js-lingui-explicit-id
+msgid "export.runs"
+msgstr "Runs now"
+
+#. js-lingui-explicit-id
+msgid "export.button_name"
+msgstr "{words}: part {part}"
+
+#. js-lingui-explicit-id
+msgid "export.part_started"
+msgstr "The download of part {part} has started."
+
+#. js-lingui-explicit-id
+msgid "export.wait"
+msgstr "Wait until the part that runs is ready."
+
+#. js-lingui-explicit-id
+msgid "export.cannot_see"
+msgstr "The app cannot see if your browser saved the file. Look at the downloads of your browser."
+
+#. js-lingui-explicit-id
+msgid "export.need_all"
+msgstr "{count, plural, one {You need the file {last}.} other {You need all # files, from {first} to {last}.}} If your browser shows a failed download, or if a ZIP file does not open, download this part again."
+
+#. js-lingui-explicit-id
+msgid "export.valid"
+msgstr "The list is valid until {time}, and only until you reload this page. If your vault locks, a part that runs can finish. Unlock again for the next part."
+
+#. js-lingui-explicit-id
+msgid "export.not_all"
+msgstr "This export does not have everything."
+
+#. js-lingui-explicit-id
+msgid "export.new_list"
+msgstr "Make a new list"
+
+#. js-lingui-explicit-id
+msgid "export.over"
+msgstr "The list of parts is no longer valid."
+
+#. js-lingui-explicit-id
+msgid "export.over_help"
+msgstr "Prepare the export again."
+
+#. js-lingui-explicit-id
+msgid "export.still_runs"
+msgstr "A part of your last export is still on its way."
+
+#. js-lingui-explicit-id
+msgid "export.still_runs_help"
+msgstr "Wait until your browser has saved it. Then prepare the export."
+
+#. js-lingui-explicit-id
+msgid "export.not_started"
+msgstr "Part {part} did not start."
+
+#. js-lingui-explicit-id
+msgid "export.failed"
+msgstr "The export cannot be prepared."
+
+#. js-lingui-explicit-id
+msgid "export.not_shown"
+msgstr "The export cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "export.empty"
+msgstr "There is nothing to export."
+
+#. js-lingui-explicit-id
+msgid "export.empty_help"
+msgstr "Your vault has no document yet."
+
+#. js-lingui-explicit-id
+msgid "export.upload"
+msgstr "Upload documents"

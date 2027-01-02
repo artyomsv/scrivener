@@ -17,6 +17,10 @@ const DocumentsPage = lazyPage(
   () => import("./documents/documents"),
   ["documents"],
 );
+const ExportPage = lazyPage(
+  () => import("./export/export"),
+  ["settings", "unlock"],
+);
 const PrivacyPage = lazyPage(() => import("./privacy/PrivacyPage"));
 const SetupPage = lazyPage(
   () => import("./setup/setup"),
@@ -34,6 +38,7 @@ export function loadPageFiles({ pageId, nav }: Page): void {
   if (pageId === "P02") SetupPage.loadEarly();
   else if (pageId === "P03") UnlockPage.loadEarly();
   else if (pageId === "P05") DocumentsPage.loadEarly();
+  else if (pageId === "P26") ExportPage.loadEarly();
   else if (pageId === "P27") AccountPage.loadEarly();
   else if (nav === "settings") SettingsPage.loadEarly();
 }
@@ -80,6 +85,8 @@ export function PageContent({ page }: { page: Page }): ReactElement {
       return <DocumentsPage />;
     case "P23":
       return <SettingsPage page={page} />;
+    case "P26":
+      return <ExportPage />;
     case "P27":
       return <AccountPage />;
     case "P31":

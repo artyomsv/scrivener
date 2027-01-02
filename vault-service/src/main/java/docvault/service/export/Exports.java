@@ -14,8 +14,10 @@ import docvault.service.vault.FreshChecks;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+
 import java.time.Instant;
 import java.util.Optional;
 
@@ -69,6 +71,17 @@ class Exports {
             }
             return ExportView.of(plan, endsAt);
         }
+    }
+
+    /**
+     * Starts nothing. The same answer for an unknown plan, for an ended one and for a foreign one.
+     */
+    ExportState state(ExportId id) {
+        Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
+        if (plans.find(login.sub(), id).isEmpty()) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
+        }
+        return new ExportState(streams.isRunning(login.sub()));
     }
 
     private ExportPlan plan(Tx tx, VaultRef ref, OpenVault open) {

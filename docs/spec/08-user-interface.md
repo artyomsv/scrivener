@@ -154,7 +154,8 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `return` | P12, or the return page of the pack |
 | `analyst` | P16, P17, P18 |
 | `sources` | P19, P20, P31 |
-| `settings` | P21 to P26. The texts of the settings frame, of P23 and of P27 have an own chunk for each language |
+| `settings` | P21 to P25. The texts of the settings frame, of P23, of P26 and of P27 have an own chunk for each language |
+| `export` | P26. It also has the dialog D-FRESH-CHECK, and loads the texts of `unlock` |
 | `account` | P27. It has the dialog D-FRESH-CHECK, which the other settings do not need. It also loads the texts of `unlock` |
 | `admin` | P28 to P30. Loaded only with a role |
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
@@ -179,7 +180,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. Without the flag, P27 says "The app cannot delete an account yet." A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation and not in the topics of the settings, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. Without the flag, P27 says "The app cannot delete an account yet." The flag `export` opens P26 and the link "Export first" of P27. A flag never turns off a security rule.
 
 ---
 
@@ -196,6 +197,7 @@ The list of flags `docvault.features.<name>` comes from `GET /api/public-config`
 | Filters, search text, selected documents, places to mark | `session/memoryStore.ts` | yes |
 | Form input | Component state | yes, the page is removed |
 | Theme, language, width of split panes | `localStorage`, keys `docvault.theme`, `docvault.lang`, `docvault.layout` | no |
+| List of parts of an export: the ID of the export, numbers, sizes, times (P26) | `session/preparedExport.ts` | no, but P03 shows only that there is one |
 | Files that wait to be sent | `session/pendingFiles.ts`: `File` objects of the device of the user, no vault data | no, but only their number is shown |
 | Return path, reason for the welcome page, and the other notes of section 2.3 | `sessionStorage` | no |
 
@@ -303,7 +305,11 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 
 - **Page images:** `apiFetch` reads the image as a `Blob`, `ImageStore` makes a `blob:` URL. Not `<img src="/api/...">`: then the page could not set headers, see the error code or delete the image at lock.
 - **Original file:** a download only, never shown in a tab. A PDF that opens at the origin of the app could run code there. The server must send `Content-Disposition: attachment` (see 03). The UI reads the answer as a `Blob` and saves it with the name of the document.
-- **Export parts** can have 1 GB (L64). So they are a plain `<a download>` link to the path, and the browser writes them to disk. Before the click, the page calls `POST /api/vault/activity`, because a link cannot send the activity header.
+- **Export parts** can have 1 GB (L64). So the browser loads them by itself and writes them to disk (`api/startDownload.ts`).
+  - The page cannot see an answer with an error, and a link cannot send the activity header. So before each start, the page asks `GET /api/exports/{exportId}` with this header. It starts the download only after a good answer, and shows each fault itself.
+  - The link has the attribute `download` without a name. So an answer with an error never takes the place of the page, and never gets the name `export-1.zip`: this name is only in the header of a good answer.
+  - Between the question and the start, the vault can still be locked, or the service can fail. Then Chromium shows a failed download. What Firefox and Safari do is [not known](../UNVERIFIED.md).
+  - The address has the ID of the export, so the list of downloads of the browser can keep it. It is of no use without the login and an open vault, and after max 4 hours to nobody.
 
 ### 3.7 Polling
 
@@ -738,6 +744,7 @@ sequenceDiagram
 | `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down. At the end the page says "You can try again now.", and the focus goes to the field if it was on the button that is gone |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |
+| A list of parts of an export waits (P26) | One sentence: a part that runs can finish, and the next one needs an unlock. No number and no size |
 | Vault opened in another tab | Goes on by itself |
 
 **Phone:** field and button in the lower half, reachable with the thumb. **Keyboard:** the field of the vault code has the focus, Enter starts.
@@ -1348,22 +1355,52 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P26 Export, `/settings/export` (FR-09, needs V)
 
-1. What is inside (list of FR-09) and the warning: "The files are **not** encrypted. Keep them in a safe place."
-2. Button "Prepare the export": `D-FRESH-CHECK` (`EXPORT`), `POST /api/exports`.
-3. List of parts: number, size, state "not loaded", "started", and a download link each. "The app cannot see if your browser saved the file."
+The page is behind the flag `export`, which is off. **Before the flag goes on:** the export has everything of FR-09 (artyomsv/scrivener#1578), `ci/search-stack.sh` searches the disks after a part (artyomsv/scrivener#308), and the whole export is proven from outside (artyomsv/scrivener#310).
+
+**Before the list is made**, in this order:
+
+1. What is inside: the uploaded files, a table of the documents with their number, the access log, a text that explains it. The page names no size and no number of files, because only the list knows them.
+2. What is not in it yet, with one entry for each point of `README.txt` (05, section 18.2), and "Write down what you still need of this. Delete your account only after that." A test compares the number of points.
+3. The warning, directly before the button: "The files are **not** encrypted. Keep them in a safe place. Everyone who has the files can read them."
+4. Button "Prepare the export": `D-FRESH-CHECK` (`EXPORT`), `POST /api/exports`. Each list needs a new check. A second press does nothing while the first one works.
+
+**The list of parts:** for each part the name of its file (`export-1.zip`), its size, what the page knows, and a button. The warning and "This export does not have everything." stay. "Make a new list" leads back to the page with the warning.
+
+**What the page knows about a part.** It can start a download, and it never sees its end.
+
+| Words | When |
+|---|---|
+| "Not loaded yet" | This page has not started it |
+| "Started at 00:00" | The browser got the order. The page never says "done", "loaded" or "saved" |
+| "Runs now" | The service says that a part of this person is on its way, and it is the newest one of this page. The other buttons are off: "Wait until the part that runs is ready." The page asks every 5 seconds (T) |
+
+Under the list stands what the person has to check: "The app cannot see if your browser saved the file. Look at the downloads of your browser." "You need all 2 files, from export-1.zip to export-2.zip. If your browser shows a failed download, or if a ZIP file does not open, download this part again." Each part can be loaded again. `README.txt` in part 1 says how many parts there are and how to check each file.
+
+**Where the list is.** Only in the memory of this page (section 3.1). The ID of the export is in no title, in no address of the app and in no store of the browser.
+
+| What happens | Then |
+|---|---|
+| Another page, "Back", a lock and an unlock | The list is still there |
+| Reload, a closed tab, a logout | The list is gone for this page. The person prepares the export again, with a new check |
+| A second tab | It has no list. A new list there ends the one of the first tab |
+| Another login in the same browser (another `loginMark`) | The list goes for good. Nobody sees the list of another person |
 
 | State | Display |
 |---|---|
-| Empty vault: no upload, no document, no year and no question | "There is nothing to export." The page looks at this before the check and asks for no export. `POST /api/exports` itself also gives a part 1 for an empty vault (05, section 18.1) |
-| Planning | "Making the list of parts..." |
-| Locked between two parts | "Part 1 can finish. Unlock again for the next part." The list is valid for 4 hours (L26) |
-| The list is over (`not_found`) | "The list of parts is no longer valid. Prepare the export again." The page names no reason, because the answer has none: the 4 hours, "Lock everywhere", a logout, a newer export, a restart of the service or too many exports of all users (L88; all ends: 05, section 18.1) |
-| A second part while one runs (`too_many_requests`) | "Wait until the first part is ready." |
-| Phone | Hint: "Use a computer for a large export." The size is shown before |
+| Empty vault: no upload, no document and no year | "There is nothing to export." with "Upload documents". The page looks at this before the check and asks for no export. `POST /api/exports` itself also gives a part 1 for an empty vault (05, section 18.1). Questions count too as soon as the service has them |
+| Planning | The button says "Making the list of parts..." |
+| Locked while the list is made | The answer is thrown away. After the unlock, the page is as before the list. The line in the access log can be there |
+| Locked between two parts | P03 says: "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part." After the unlock, the page shows the same list. It is valid for 4 hours (L26) |
+| The list is over (`not_found`) | "The list of parts is no longer valid. Prepare the export again.", above the page with the warning. No old part can be pressed. The page asks at each press, each minute (T), and when the window gets the focus. It names no reason, because the answer has none: the 4 hours, "Lock everywhere", a logout, a newer export, a restart of the service or too many exports of all users (L88; all ends: 05, section 18.1) |
+| A part of an older list runs (`state_conflict`) | "A part of your last export is still on its way." The check is not used |
+| A part cannot start (no connection, `too_many_requests`, `service_unavailable`) | "Part 1 did not start." with the text of the code. No download starts |
+| A part is cut | The browser shows a failed download. The page says the same as before, because it does not know it |
+| The list cannot be made | "The export cannot be prepared." with the text of the code. "Try again" leads back to the page with the warning |
+| Phone | Hint: "Use a computer for a large export." The list shows the size before the first part |
 
 ### P27 Account, `/settings/account` (FR-16, needs L)
 
-**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; the ID of the login in the delete list for about 6 weeks), "Export first" (link to P26). The text at the AI provider comes into the list with the first call of an AI provider. Without P26, the page has no link and says how to download each original. A person who has lost all keys cannot open the vault, so this person reads only that a key is needed to take documents along.
+**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; the ID of the login in the delete list for about 6 weeks), "Export first" (link to P26). The text at the AI provider comes into the list with the first call of an AI provider. With the link stands "The export does not have everything yet. Its page names what is missing." Without P26 (its flag is off), the page has no link and says how to download each original. A person who has lost all keys cannot open the vault, so this person reads only that a key is needed to take documents along.
 
 ```mermaid
 flowchart TD
