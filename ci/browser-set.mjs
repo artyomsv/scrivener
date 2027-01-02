@@ -204,7 +204,11 @@ function main([command, part, ...more]) {
       .filter(({ name }) => !name.startsWith("."))
       .map((entry) => ({ name: entry.name, folder: entry.isDirectory() }));
     const parts = readParts(fs.readFileSync(LIST, "utf8"));
-    console.log(patternsOf(part, entries, parts).join("\n"));
+    // TEST: the folder start runs in no part, and the folder login in both.
+    const places = process.env.FAULT === "places";
+    const rows = patternsOf(part, entries, parts).filter((row) => !places || row !== "tests/start/");
+    if (places && part === "2") rows.push("tests/login/");
+    console.log(rows.join("\n"));
     return 0;
   }
   if (command === "record" && more.length === 1) {
