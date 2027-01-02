@@ -189,6 +189,8 @@ read_tasks() {
 compare_tasks() {
   local other
   if ! read_tasks; then
+    [[ -z $real || $(field old) != answered ]] ||
+      ask old_database_gone "TEST fault 6: only with --real"
     return 0
   fi
   if [[ -n $real && -z $(field old) ]]; then set_field old answered; fi
