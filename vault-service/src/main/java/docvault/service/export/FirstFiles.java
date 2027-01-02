@@ -7,14 +7,16 @@ import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.AccessLogEntry;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.document.DocumentView;
 import docvault.service.document.KeptOriginal.Reason;
 import docvault.service.document.ListedPapers;
 import docvault.service.document.ListedPapers.Papers;
 import docvault.service.document.UploadId;
 import docvault.service.ops.ReleaseVersion;
 import docvault.service.pack.Packs;
+import docvault.service.period.ListedYears;
 import docvault.service.session.OpenVault;
-import docvault.service.vault.PersonNames;
+import docvault.service.vault.ListedVault;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
@@ -49,7 +51,8 @@ class FirstFiles {
     static final int LINES = 500;
 
     private final ListedPapers papers;
-    private final PersonNames persons;
+    private final ListedVault vault;
+    private final ListedYears years;
     private final Packs packs;
     private final ReleaseVersion version;
     private final ObjectMapper json;
@@ -60,7 +63,8 @@ class FirstFiles {
     @Inject
     FirstFiles(
             ListedPapers papers,
-            PersonNames persons,
+            ListedVault vault,
+            ListedYears years,
             Packs packs,
             ReleaseVersion version,
             ObjectMapper json,
@@ -68,7 +72,8 @@ class FirstFiles {
             Vaults vaults,
             AccessLog log) {
         this.papers = papers;
-        this.persons = persons;
+        this.vault = vault;
+        this.years = years;
         this.packs = packs;
         this.version = version;
         this.json = json;
@@ -83,24 +88,34 @@ class FirstFiles {
     Listed of(Tx tx, VaultRef ref, OpenVault open, ExportPlan plan, Map<UploadId, Reason> lost) {
         Papers all = papers.all(tx, ref, open);
         Inventory inventory = new Inventory(plan, all.uploads(), lost);
+        VaultEntries entries = new VaultEntries(vault.all(tx, ref, open), all, this::typeName);
+        Instant now = Instant.now();
+        VaultFile vaultFile = entries.of(now, years.all(tx, ref, open));
         ExportInfo info =
                 new ExportInfo(
                         ExportInfo.FORMAT_VERSION,
                         version.current(),
-                        Instant.now(),
+                        now,
                         plan.parts().stream().map(ExportInfo.PartInfo::of).toList(),
                         inventory.given(),
                         all.documents().size(),
+                        unopened(all.documents()) + vaultFile.unopened(),
                         inventory.skipped());
-        DocumentsTable table =
-                new DocumentsTable(inventory, persons.all(tx, ref, open), this::typeName);
+        DocumentsTable table = new DocumentsTable(inventory, entries.personNames(), this::typeName);
         List<PartFile> files =
                 List.of(
                         ReadmeText.of(info),
                         new ReadyFile(ExportInfo.PATH, List.of(bytes(info))),
                         table.of(all.documents()),
+                        VaultTable.of(vaultFile, all.documents()),
+                        new ReadyFile(VaultFile.PATH, List.of(bytes(vaultFile))),
                         new OwnLogFile(this::ownLines));
         return new Listed(files, inventory);
+    }
+
+    private static int unopened(List<DocumentView> documents) {
+        return (int)
+                documents.stream().filter(one -> DocumentsTable.problemOf(one) != null).count();
     }
 
     /** The official name. A pack that is off or gone leaves the ID. */
@@ -108,11 +123,11 @@ class FirstFiles {
         return packs.documentType(id).map(DocumentTypeDef::originalName).orElse(id);
     }
 
-    private byte[] bytes(ExportInfo info) {
+    private byte[] bytes(Object content) {
         try {
-            return json.writerWithDefaultPrettyPrinter().writeValueAsBytes(info);
+            return json.writerWithDefaultPrettyPrinter().writeValueAsBytes(content);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("export.json has no JSON form");
+            throw new IllegalStateException("a file of the export has no JSON form");
         }
     }
 

@@ -40,6 +40,7 @@ final class ReadmeText {
                         .replace("{originals}", Integer.toString(info.originals()))
                         .replace("{missing}", Integer.toString(info.skipped().size()))
                         .replace("{documents}", Integer.toString(info.documents()))
+                        .replace("{unopened}", Integer.toString(info.unopened()))
                         .replace("{windows}", WINDOWS)
                         .replace("{mac}", MAC);
         byte[] bytes = ("\uFEFF" + text.replace("\n", "\r\n")).getBytes(StandardCharsets.UTF_8);

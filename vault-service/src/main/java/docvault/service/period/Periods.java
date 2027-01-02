@@ -137,6 +137,12 @@ class Periods {
     }
 
     private OpenedRecord<PeriodContentV1> look(OpenVault open, LockedRecord stored) {
+        return look(records, open, stored);
+    }
+
+    /** A year that does not open gets a line in the log. */
+    static OpenedRecord<PeriodContentV1> look(
+            LockedRecords records, OpenVault open, LockedRecord stored) {
         OpenedRecord<PeriodContentV1> content = records.look(open, PERIOD, stored);
         if (content.content().isEmpty()) {
             SafeLog.warn(

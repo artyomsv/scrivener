@@ -11,22 +11,15 @@ import docvault.service.accesslog.LockReason;
 import docvault.service.document.KeptOriginal.Reason;
 import docvault.service.export.ExportInfo.PartInfo;
 import docvault.service.export.Inventory.Skipped;
-import docvault.service.period.PeriodContentV1;
-import docvault.service.vault.UnlockMethodContentV1;
-import docvault.service.vault.VaultContentV1;
 import java.io.ByteArrayOutputStream;
-import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +36,7 @@ class ReadmeTextTest {
                     List.of(new PartInfo(1, 0, 0, null, null), new PartInfo(2, 0, 0, null, null)),
                     11,
                     13,
+                    17,
                     List.of(new Skipped(1, new UUID(0, 1), null, "deleted")));
 
     private static byte[] readme() {
@@ -67,6 +61,8 @@ class ReadmeTextTest {
     void bothLanguagesHaveTheNumbers() {
         for (String line :
                 List.of(
+                        "Einträge, die sich nicht öffnen:     17",
+                        "Entries that do not open:            17",
                         "Teile (ZIP-Dateien) dieses Exports:  2",
                         "Originale in allen Teilen:           11",
                         "Uploads ohne Original:               1",
@@ -81,7 +77,14 @@ class ReadmeTextTest {
         }
         assertEquals(2, count("0.0.1"));
         for (String place :
-                List.of("{version}", "{time}", "{parts}", "{missing}", "{windows}", "{mac}")) {
+                List.of(
+                        "{version}",
+                        "{time}",
+                        "{parts}",
+                        "{missing}",
+                        "{unopened}",
+                        "{windows}",
+                        "{mac}")) {
             assertFalse(text().contains(place), place);
         }
     }
@@ -92,51 +95,28 @@ class ReadmeTextTest {
         Stream<String> names =
                 Stream.concat(
                         TestZip.FIRST_FILES.stream().skip(1),
-                        Stream.of("SHA256SUMS", "missing.csv", "checked", "unclear", "differs"));
+                        Stream.of(
+                                "SHA256SUMS",
+                                "missing.csv",
+                                "checked",
+                                "unclear",
+                                "differs",
+                                "\"person_id\"",
+                                "\"value_id\""));
         Stream<String> reasons = Arrays.stream(Reason.values()).map(Reason::toString);
         Stream.concat(names, reasons).forEach(word -> assertTrue(count(word) >= 2, word));
     }
 
-    /**
-     * A person reads this before the deletion of the account. A new field of one of these records
-     * makes the test red: it goes into the export, or the text says that it is not there.
-     */
+    /** What is in the export now is no longer in the list of what is missing. */
     @Test
-    void theTextNamesEachFieldThatIsNotInTheExport() {
-        assertNamed(
-                VaultContentV1.class,
-                Map.of(
-                        "name", List.of("der Name und der Ort Ihres Tresors"),
-                        "jurisdiction", List.of("the name and the place of your vault"),
-                        "persons", List.of("die Liste der Personen", "the list of persons")));
-        assertNamed(
-                VaultContentV1.Person.class,
-                Map.of(
-                        "personId", List.of(),
-                        "name", List.of("nur der Name einer Person", "only the name of a person"),
-                        "role", List.of("mit Name, Rolle und", "with name, role and"),
-                        "birthYear", List.of("und Geburtsjahr", "and birth year")));
-        assertNamed(
-                PeriodContentV1.class,
-                Map.of(
-                        "year", List.of("die Jahre, die Sie angelegt", "the years that you added"),
-                        "packId", List.of(),
-                        "notNeeded", List.of("als nicht nötig markiert", "marked there as not")));
-        assertNamed(
-                UnlockMethodContentV1.class,
-                Map.of(
-                        "label", List.of("die Sie Ihren Schlüsseln", "that you gave to your keys"),
-                        "keyNumber", List.of()));
-    }
-
-    /** IDs of the app and the number of a printed sheet need no word. */
-    private static void assertNamed(Class<?> content, Map<String, List<String>> words) {
-        Set<String> fields =
-                Arrays.stream(content.getRecordComponents())
-                        .map(RecordComponent::getName)
-                        .collect(Collectors.toSet());
-        assertEquals(fields, words.keySet());
-        words.values().stream().flatMap(List::stream).forEach(ReadmeTextTest::assertSaid);
+    void theListOfWhatIsMissingHasOnlyThat() {
+        for (String start : List.of("NICHT in diesem Export sind:", "NOT in this export are:")) {
+            String list = text().split(start, 2)[1].split("\r\n\r\n", 3)[1];
+            assertEquals(4, list.split("(?m)^- ", -1).length - 1, list);
+            for (String word : List.of("Person", "person", "Jahre", "years", "Papier", "paper")) {
+                assertFalse(list.contains(word), list);
+            }
+        }
     }
 
     /** What a person could find out too late. */
@@ -153,8 +133,42 @@ class ReadmeTextTest {
                         "has only the value from before",
                         "zuerst eine rote Meldung",
                         "first shows a red message",
+                        "dann haben Sie gesagt, dass es keine gibt",
+                        "you said that there is none",
+                        "Ist auch der Stand leer, dann wurde noch nichts gelesen",
+                        "If the state is empty too, nothing was read yet",
+                        "die Zahl \"Einträge, die sich nicht öffnen\" oben soll 0 sein",
+                        "The number \"Entries that do not open\" above should be 0",
                         "ob zwei Dokumente dasselbe Papier sind",
                         "if two documents are the same paper")
+                .forEach(ReadmeTextTest::assertSaid);
+    }
+
+    /** They are in the record of the vault, so no row and no number names a lost one. */
+    @Test
+    void theTextSaysThatADamagedVaultTakesThePersonsWithIt() {
+        List.of(
+                        "nicht betroffen, mit einer Ausnahme: Alle Personen gehören zum Eintrag",
+                        "Steht ein Problem bei \"" + VaultWords.VAULT.german() + "\", dann fehlen",
+                        "auch die Namen, Rollen und Geburtsjahre aller Personen",
+                        "Diese Liste kann zu kurz sein, und die Zahl oben zählt die Personen nicht",
+                        "not affected, with one exception: All persons belong to the entry",
+                        "If \"" + VaultWords.VAULT.english() + "\" has a problem, the names,",
+                        "roles and birth years of all persons are missing too",
+                        "This list can be too short, and the number above does not count the"
+                                + " persons")
+                .forEach(ReadmeTextTest::assertSaid);
+    }
+
+    @Test
+    void theTextSaysHowTwoEqualNamesAreToldApart() {
+        List.of(
+                        "Zwei Personen können denselben Namen haben. \"person_id\" sagt, welche",
+                        "dann ist \"value_id\" die ID davon",
+                        "Kennt die App diesen Namen nicht, dann steht die ID auch in \"value\"",
+                        "Two persons can have the same name. \"person_id\" says which one",
+                        "\"value_id\" is its ID",
+                        "If the app does not know this name, the ID stands in \"value\" too")
                 .forEach(ReadmeTextTest::assertSaid);
     }
 
@@ -174,7 +188,7 @@ class ReadmeTextTest {
     }
 
     /** A sentence can go over the end of a line. */
-    private static void assertSaid(String words) {
+    static void assertSaid(String words) {
         assertTrue(text().replaceAll("\\s+", " ").contains(words), words);
     }
 

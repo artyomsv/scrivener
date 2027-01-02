@@ -84,17 +84,17 @@ describe("a file that is missing in the export", () => {
     [
       "en",
       "1 part, only the lists",
-      'Open README.txt in export-1.zip. The number "Uploads without an original" must be 0.',
-      "Look in each ZIP file for a file missing.csv, also when this number is 0.",
-      "If a file is missing, do what section 3 of README.txt says.",
+      'Open README.txt in export-1.zip. The numbers "Uploads without an original" and "Entries that do not open" must be 0.',
+      "Look in each ZIP file for a file missing.csv, also when both numbers are 0.",
+      "If a file or an entry is missing, do what section 3 of README.txt says.",
       "Delete your account only when you have checked this",
     ],
     [
       "de",
       "1 Teil, nur die Listen",
-      "Öffnen Sie README.txt in export-1.zip. Die Zahl «Uploads ohne Original» muss 0 sein.",
-      "Suchen Sie in jeder ZIP-Datei eine Datei missing.csv, auch wenn diese Zahl 0 ist.",
-      "Fehlt eine Datei, dann tun Sie, was im Abschnitt 3 von README.txt steht.",
+      "Öffnen Sie README.txt in export-1.zip. Die Zahlen «Uploads ohne Original» und «Einträge, die sich nicht öffnen» müssen 0 sein.",
+      "Suchen Sie in jeder ZIP-Datei eine Datei missing.csv, auch wenn beide Zahlen 0 sind.",
+      "Fehlt eine Datei oder ein Eintrag, dann tun Sie, was im Abschnitt 3 von README.txt steht.",
       "Löschen Sie Ihr Konto erst, wenn Sie das geprüft",
     ],
   ] as const)(

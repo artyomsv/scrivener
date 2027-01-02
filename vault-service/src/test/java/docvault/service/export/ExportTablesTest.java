@@ -115,6 +115,7 @@ class ExportTablesTest extends PartWork {
                         Map.entry("year_state", "differs"),
                         Map.entry("person", "TEST-person"),
                         Map.entry("person_state", "not_checked"),
+                        Map.entry("person_id", person.toString()),
                         Map.entry("person_on_paper", ExportedRows.ON_PAPER),
                         Map.entry("issuer", ExportedRows.ISSUER),
                         Map.entry("issuer_state", "unclear"),
@@ -195,6 +196,7 @@ class ExportTablesTest extends PartWork {
         assertEquals("", row.get("original"));
         assertEquals("", row.get("name"));
         assertEquals(Map.of(), reasons(zip));
+        assertEquals(1, new JsonObject(zip.text("export.json")).getInteger("unopened"));
     }
 
     @Test

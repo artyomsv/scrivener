@@ -14,15 +14,12 @@ import docvault.service.accesslog.dao.AccessLogDao;
 import docvault.service.db.PoolSettings;
 import docvault.service.deletion.AccountRound;
 import docvault.service.document.DocumentRows.Ids;
-import docvault.service.document.ExportedRows;
-import docvault.service.document.ListedPapers;
 import docvault.service.document.UploadRows;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestFlag;
 import docvault.service.vault.TestUnlock;
 import io.quarkus.test.common.WithTestResource;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -42,11 +39,6 @@ import org.junit.jupiter.api.Test;
 class ExportLogFileTest extends PartWork {
 
     private static final String LOG = "data/access-log.csv";
-
-    /** Their names together are larger than all buffers between the service and the browser. */
-    private static final int MANY = 400;
-
-    private static final int LONG_NAME = 100_000;
 
     @Inject AccountRound round;
 
@@ -162,10 +154,5 @@ class ExportLogFileTest extends PartWork {
             assertThrows(IOException.class, part::rest);
         }
         assertNothingIsLeft();
-    }
-
-    private static void manyDocuments(Ids ids) {
-        QuarkusMock.installMockForType(
-                ExportedRows.many(ids.upload(), MANY, LONG_NAME), ListedPapers.class);
     }
 }

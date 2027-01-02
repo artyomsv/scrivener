@@ -90,6 +90,7 @@ class ExportListsTest extends PartWork {
         Map<String, String> row = ExportTablesTest.rowOf(loaded(planned(ids)), ids.document());
 
         assertEquals(person.toString(), row.get("person"));
+        assertEquals(person.toString(), row.get("person_id"));
         assertEquals("not_checked", row.get("person_state"));
         assertEquals(ExportedRows.NAME, row.get("name"));
     }
