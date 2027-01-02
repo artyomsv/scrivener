@@ -5,6 +5,6 @@ public enum RestoredUse {
     /** Another method opens the vault, so this one opens nothing. */
     REFUSED,
 
-    /** Each method of the vault counts as an old one. So all work, and the user must replace them. */
+    /** Each method of the vault counts as an old one. So all work until they are replaced. */
     PERMITTED
 }
