@@ -68,7 +68,7 @@ export function OwnAccount({
   const text = useText();
   const { data: config, error, refetch } = useQuery(publicConfigQuery);
   const [shown, onShow] = useState<Pane>("main");
-  const [chosen, onWay] = useState<Way>(newLogin === null ? "KEY" : "LOGIN");
+  const [chosen, onWay] = useState<Way>(newLogin === "ASKED" ? "LOGIN" : "KEY");
   const [isAsking, onAsking] = useState(newLogin === "ASKED");
   const vault: Vault =
     appState === "OPEN" || appState === "LOCKED" ? appState : "NONE";

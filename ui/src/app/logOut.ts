@@ -1,10 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { holdPolling } from "../api/changes";
 import { lockPage } from "../session/lockPage";
-import { dropFilesAtLogout } from "../session/filesAtLogout";
 import {
   dropDeletionEnd,
-  dropReturnPath,
   keepStartReason,
   type StartReason,
 } from "../session/returnPath";
@@ -36,10 +34,8 @@ export function logOut(
   holdForLogout();
   lockPage(client, "LOGOUT");
   // After the lock, because the guard keeps the path then. The next user of this tab must not get it.
-  dropReturnPath();
   // Not at a logout of another tab: this tab can be the one that waits for the end of a deletion.
   dropDeletionEnd();
-  dropFilesAtLogout();
-  keepStartReason(reason);
+  if (reason === "LOGGED_OUT") keepStartReason(reason);
   openPath(LOGOUT_PATH);
 }

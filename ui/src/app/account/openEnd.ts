@@ -1,11 +1,7 @@
 import { ApiFault } from "../../api/apiError";
 import { react } from "../../api/reactions";
-import {
-  dropDeletionEnd,
-  keepDeletionEnd,
-  readDeletionEnd,
-} from "../../session/returnPath";
-import { isLost, LOGIN_REQUIRED } from "./accountCalls";
+import { keepDeletionEnd } from "../../session/returnPath";
+import { LOGIN_REQUIRED } from "./accountCalls";
 
 /**
  * A deleted account has no login any more. If the answer to the request is lost, the next answer can be
@@ -17,13 +13,10 @@ import { isLost, LOGIN_REQUIRED } from "./accountCalls";
 export async function withOpenEnd<Result>(
   send: () => Promise<Result>,
 ): Promise<Result> {
-  // An earlier request can have worked. A "no" to this one says nothing about it.
-  const wasOpen = readDeletionEnd() !== null;
   keepDeletionEnd("UNKNOWN");
   try {
     return await send();
   } catch (fault) {
-    if (!wasOpen && !isLost(fault)) dropDeletionEnd();
     if (fault instanceof ApiFault && fault.code === LOGIN_REQUIRED) {
       react(fault);
     }

@@ -16,8 +16,6 @@ export type Notice =
   | { kind: "not_cancelled"; fault: FormFault }
   | { kind: "refused"; fault: FormFault };
 
-const CANCELLED: Notice = { kind: "cancelled" };
-
 /** The steps of the page while the account is closing. All others belong to the page before. */
 const OF_CLOSING = ["other_login", "too_late", "not_cancelled"];
 const ONLY_OF_CLOSING = ["too_late", "not_cancelled"];
@@ -31,8 +29,7 @@ export function noticeFor(
   if (notice.kind === "unknown") {
     // The state of now is the answer that was lost: a deletion that works closes the account, and a cancel
     // that works opens it again.
-    if (notice.step === "DELETION") return isClosing ? null : notice;
-    return isClosing ? notice : CANCELLED;
+    return notice;
   }
   const isRight = isClosing
     ? OF_CLOSING.includes(notice.kind)

@@ -117,7 +117,7 @@ function useStart() {
   // A login that ended is known from the code of the service. The other two are only what the user
   // wanted, so they are true only when the service sees no login any more.
   const told = toldOf(stored, deletion);
-  const reason = stored === "LOGIN_ENDED" || isAnonymous ? told : null;
+  const reason = stored === "LOGIN_ENDED" ? stored : isAnonymous ? told : null;
   // A new try deletes the error of the query.
   const isDown = isTrying || (user === undefined && isLoginServiceDown(error));
   // The logout could not reach the login service. This stays true when the service is back.

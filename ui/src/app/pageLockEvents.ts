@@ -43,6 +43,7 @@ function leave(client: QueryClient): void {
   holdForLogout();
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
+  dropDeletionEnd();
   dropFilesAtLogout();
   if (isOpenToAll) {
     if (path === "/welcome") keepStartReason("LOGIN_ENDED");
