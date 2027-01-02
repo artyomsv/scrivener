@@ -12,8 +12,11 @@
 # "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to scan-tests.
 # On a push all of them but scan-tests also run for each image input.
 
-names java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install
+names java-fast java-build java-services dependency-files local-init ui docproc made-files images cluster chart-install
 names self-tests-checks self-tests-runs self-tests-release
+# Steps of java-build: the planted faults in the convention plugins, the rules of build-logic, and the start
+# of arch after a change. They use planted files, so no file of a module changes their result.
+names build-rules
 # A step of the part "login" of local-init. It needs 3 minutes, and only Keycloak and its realm change the result.
 names keycloak-update
 # A part of the step "browser-set" of images.yml: do 12 red tests end their vaults? It needs about a minute.
@@ -50,34 +53,34 @@ place changelog.d/                 java-fast
 place releases.json                -
 
 # Java
-place vault-crypto/                java-fast java-services images semgrep
-place job-contract/                java-fast java-services docproc images semgrep
-place text-index/                  java-fast java-services images semgrep
-place pack-api/                    java-fast java-services images semgrep
-place pack-ch-zh-tax/              java-fast java-services images semgrep
-place vault-service/               java-fast java-services images semgrep
+place vault-crypto/                java-fast java-build java-services images semgrep
+place job-contract/                java-fast java-build java-services docproc images semgrep
+place text-index/                  java-fast java-build java-services images semgrep
+place pack-api/                    java-fast java-build java-services images semgrep
+place pack-ch-zh-tax/              java-fast java-build java-services images semgrep
+place vault-service/               java-fast java-build java-services images semgrep
 # "migrate" of the local stack runs the migrations.
 extra vault-service/src/main/resources/db/migration/  local-init
-place sandbox-api/                 java-fast java-services images semgrep cluster
-place sandbox-docker/              java-fast java-services images semgrep cluster
-place sandbox-k8s/                 java-fast java-services images semgrep cluster
-place sandbox-runner/              java-fast java-services images semgrep cluster
-place sandbox-probe/               java-fast java-services images semgrep cluster
-place gateway/                     java-fast java-services images semgrep cluster
-place agent/                       java-fast java-services images semgrep
-place arch/                        java-fast java-services images semgrep
-place stack-tests/                 java-fast java-services images semgrep
+place sandbox-api/                 java-fast java-build java-services images semgrep cluster
+place sandbox-docker/              java-fast java-build java-services images semgrep cluster
+place sandbox-k8s/                 java-fast java-build java-services images semgrep cluster
+place sandbox-runner/              java-fast java-build java-services images semgrep cluster
+place sandbox-probe/               java-fast java-build java-services images semgrep cluster
+place gateway/                     java-fast java-build java-services images semgrep cluster
+place agent/                       java-fast java-build java-services images semgrep
+place arch/                        java-fast java-build build-rules java-services images semgrep
+place stack-tests/                 java-fast java-build java-services images semgrep
 extra stack-tests/                 local-init
-place fake-ai/                     java-fast java-services images semgrep
-place build-logic/                 java-fast java-services images semgrep
-place gradle/                      java-fast java-services images semgrep dependency-scan licence-check
-place settings.gradle.kts          java-fast java-services images semgrep
-place build.gradle.kts             java-fast java-services images semgrep
-place buildscript-gradle.lockfile  java-fast java-services images semgrep
-place settings-gradle.lockfile     java-fast java-services images semgrep
-place gradle.properties            java-fast java-services images semgrep
-place gradlew                      java-fast java-services images semgrep
-place gradlew.bat                  java-fast java-services images semgrep
+place fake-ai/                     java-fast java-build java-services images semgrep
+place build-logic/                 java-fast java-build build-rules java-services images semgrep
+place gradle/                      java-fast java-build build-rules java-services images semgrep dependency-scan licence-check
+place settings.gradle.kts          java-fast java-build build-rules java-services images semgrep
+place build.gradle.kts             java-fast java-build build-rules java-services images semgrep
+place buildscript-gradle.lockfile  java-fast java-build build-rules java-services images semgrep
+place settings-gradle.lockfile     java-fast java-build build-rules java-services images semgrep
+place gradle.properties            java-fast java-build build-rules java-services images semgrep
+place gradlew                      java-fast java-build build-rules java-services images semgrep
+place gradlew.bat                  java-fast java-build build-rules java-services images semgrep
 
 # Other languages. The tests in arch read these files as text (part 10, section 4).
 place ui/                          java-fast ui images semgrep
@@ -142,6 +145,9 @@ extra ci/quiet-git.sh              local-init
 extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
+# The checks of the build, and the JDK that they start.
+extra ci/gradle-base-check.sh      java-build build-rules
+extra ci/tools.lock                java-build build-rules
 # kind and the rules of Calico: a new version must run the tests again.
 extra ci/tools.lock                made-files cluster chart-install
 extra ci/calico.yaml               chart-install self-tests-checks
@@ -155,7 +161,7 @@ extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
 # images.yml has its work from the row above.
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files self-tests-checks self-tests-runs self-tests-release
+extra .github/workflows/ci.yml     java-build build-rules java-services dependency-files local-init ui docproc made-files self-tests-checks self-tests-runs self-tests-release
 extra .github/workflows/cluster.yml   cluster chart-install
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 

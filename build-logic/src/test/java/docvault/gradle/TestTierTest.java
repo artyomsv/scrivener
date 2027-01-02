@@ -80,6 +80,18 @@ class TestTierTest {
                 result.getOutput().contains("SampleTest > passes() STARTED"), result.getOutput());
     }
 
+    @Test
+    void theLogNamesEachFastTestClassOnce() {
+        String twice =
+                PASSING_TEST
+                        .replace("api.Test;", "api.RepeatedTest;")
+                        .replace("@Test", "@RepeatedTest(2)");
+
+        String log = module("fast()").write(TEST_FILE, twice).run("testFast").getOutput();
+
+        assertEquals(2, log.split("docvault.sample.SampleTest starts", -1).length, log);
+    }
+
     @ParameterizedTest
     @CsvSource({
         "fast(), testFast",

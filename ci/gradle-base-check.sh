@@ -150,10 +150,11 @@ check_arch() {
   cd "$work/copy"
   arch_runs_again yes "the first run"
   arch_runs_again no "nothing changed"
-  mkdir -p vault-crypto/build/TEST vault-crypto/src/main/resources deploy/images/TEST
+  # Planted files: a real one can move in a pull request that does not start this check.
+  mkdir -p vault-crypto/build/TEST vault-crypto/src/main/java/TEST vault-crypto/src/main/resources deploy/images/TEST
   echo TEST- >vault-crypto/build/TEST/output.md
   arch_runs_again no "a new file in a build folder"
-  for file in vault-crypto/src/main/java/docvault/crypto/package-info.java \
+  for file in vault-crypto/src/main/java/TEST/Planted.java \
     vault-crypto/src/main/resources/TEST.sql .github/workflows/ci.yml \
     deploy/images/TEST/Dockerfile.dockerignore docs/decisions.md; do
     echo >>"$file"
@@ -209,13 +210,15 @@ check_jars() {
   echo "OK: two builds give the same jar bytes"
 }
 
-# The fast tests need no Docker. The caller stops Docker first.
-check_no_docker() {
+# All modules build, and the fast tests need no Docker. The caller stops Docker first.
+check_build_without_docker() {
   if docker info >/dev/null 2>&1; then fail "Docker still answers"; fi
-  # "--rerun" is only for the tests: "gradlew build" compiled all modules just before.
-  ./gradlew testFast --rerun --no-build-cache --console=plain | tee "$work/log"
+  # "--rerun" is only for testFast: a result from the cache says nothing about Docker.
+  ./gradlew testFast --rerun build --console=plain | tee "$work/log"
   grep -q '^> Task :vault-crypto:testFast$' "$work/log" || fail "no fast test ran"
-  echo "OK: testFast runs without Docker"
+  if grep -E '^> Task :[^:]+:testFast [A-Z]' "$work/log"; then fail "a fast test did not run"; fi
+  if docker info >/dev/null 2>&1; then fail "Docker answers again, so a fast test could use it"; fi
+  echo "OK: all modules build, and testFast runs without Docker"
 }
 
 reuses_cache() { # Gradle arguments...
@@ -367,12 +370,12 @@ check_mirror() {
 case "${1:-}" in
   catalogue) check_catalogue ;;
   jars) check_jars ;;
-  no-docker) check_no_docker ;;
+  build-without-docker) check_build_without_docker ;;
   dependencies) check_dependencies ;;
   build-logic) check_build_logic ;;
   arch) check_arch ;;
   quarkus-cache) check_quarkus_cache ;;
   retries) check_retries ;;
   mirror) check_mirror ;;
-  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache|retries|mirror" ;;
+  *) fail "usage: $0 catalogue|jars|build-without-docker|dependencies|build-logic|arch|quarkus-cache|retries|mirror" ;;
 esac
