@@ -186,11 +186,11 @@ msgstr "Das Zugriffsprotokoll für 12 Monate, ohne Ihren Namen"
 
 #. js-lingui-explicit-id
 msgid "account.stays_copies"
-msgstr "Gesperrte Kopien in Backups für 35 Tage, und länger, wenn das Backup des Betreibers eine Störung hat"
+msgstr "Gesperrte Kopien in Backups für 35 Tage oder länger"
 
 #. js-lingui-explicit-id
 msgid "account.stays_id"
-msgstr "Die Kennung Ihrer Anmeldung für etwa 6 Wochen, damit ein wiederhergestelltes Backup Ihr Konto nicht zurückbringt"
+msgstr "Die Kennung Ihrer Anmeldung für etwa 6 Wochen, für den Fall eines wiederhergestellten Backups"
 
 #. js-lingui-explicit-id
 msgid "account.stays_short"

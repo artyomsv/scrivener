@@ -5,7 +5,7 @@ import { comeBack, FakeAccount, openAccount } from "./account.ts";
 // See startPageAxe.spec.ts.
 test.use({ trace: "off" });
 
-const TAGS = { tag: ["@pr", "@NFR-65", "@FR-16"] };
+const TAGS = { tag: ["@pr", "@NFR-65"] };
 
 const WORDS = {
   en: {

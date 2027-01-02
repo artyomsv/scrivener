@@ -186,11 +186,11 @@ msgstr "The access log for 12 months, without your name"
 
 #. js-lingui-explicit-id
 msgid "account.stays_copies"
-msgstr "Locked copies in backups for 35 days, and longer when the backup of the operator has a fault"
+msgstr "Locked copies in backups for 35 days or longer"
 
 #. js-lingui-explicit-id
 msgid "account.stays_id"
-msgstr "The ID of your login for about 6 weeks, so that a restored backup does not bring your account back"
+msgstr "The ID of your login for about 6 weeks, for the case of a restored backup"
 
 #. js-lingui-explicit-id
 msgid "account.stays_short"

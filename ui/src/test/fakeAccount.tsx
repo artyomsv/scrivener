@@ -1,5 +1,10 @@
-import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { expect, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
@@ -114,11 +119,17 @@ export function startAccount(): void {
   });
 }
 
+/** In the app, the guard around each page asks who the user is. */
+function Guarded(): ReactElement {
+  useQuery(meQuery);
+  return <AccountPage />;
+}
+
 export async function openAccount(language: Language = "en") {
   await fake.client.query(meQuery);
   const router = createMemoryRouter(
     [
-      { path: PATH, element: <AccountPage /> },
+      { path: PATH, element: <Guarded /> },
       { path: "*", element: null },
     ],
     { initialEntries: [PATH] },

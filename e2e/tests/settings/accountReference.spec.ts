@@ -12,7 +12,7 @@ import {
   openAccount,
 } from "./account.ts";
 
-const TAGS = { tag: ["@pr", "@NFR-65", "@FR-16"] };
+const TAGS = { tag: ["@pr", "@NFR-65"] };
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
@@ -45,6 +45,8 @@ test(
       service.state = state;
       await page.reload();
       await expect(main).toContainText(sentence);
+      // The button to cancel takes no press in its first moment, and looks like it.
+      await expect(main.locator("[aria-disabled=true]")).toHaveCount(0);
       const names = await compareWithReference(page, "p27", reference, state);
       expect(names).toContain(`reference-p27-${state}-desktop-light.png`);
     }
@@ -125,6 +127,7 @@ test.describe(() => {
         service.state = state;
         await page.reload();
         await expect(main).toContainText(sentence);
+        await expect(main.locator("[aria-disabled=true]")).toHaveCount(0);
         await picture(state);
       }
       service.state = "locked";

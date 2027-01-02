@@ -19,6 +19,20 @@ const GOES = [
   "account.goes_keys",
   "account.goes_login",
 ];
+interface WayText {
+  way: Way;
+  label: string;
+  hint: string;
+}
+
+const WAYS: readonly WayText[] = [
+  { way: "KEY", label: "account.with_key", hint: "account.with_key_help" },
+  {
+    way: "LOGIN",
+    label: "account.without_key",
+    hint: "account.without_key_help",
+  },
+];
 const STAYS = ["account.stays_log", "account.stays_copies", "account.stays_id"];
 
 function Facts({
@@ -133,21 +147,15 @@ export function ReadyAccount({
       ) : (
         <RadioGroup
           label={text("account.question")}
-          options={[
-            {
-              value: "KEY",
-              label: text("account.with_key"),
-              hint: text("account.with_key_help"),
-            },
-            {
-              value: "LOGIN",
-              label: text("account.without_key"),
-              hint: text("account.without_key_help"),
-            },
-          ]}
+          options={WAYS.map(({ way: value, label, hint }) => ({
+            value,
+            label: text(label),
+            hint: text(hint),
+          }))}
           value={way}
           onChange={(value) => {
-            onWay(value === "KEY" ? "KEY" : "LOGIN");
+            const next = WAYS.find((each) => each.way === value);
+            if (next !== undefined) onWay(next.way);
           }}
         />
       )}
