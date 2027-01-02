@@ -118,6 +118,22 @@ public final class TestUsers implements AutoCloseable {
                                 }));
     }
 
+    /** The vault that the service made becomes one of {@link #addVault}. */
+    void activateVault(String sub) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                """
+                                UPDATE vault.vault
+                                   SET state = 'ACTIVE', method_list_check = ?, locked_content = ?
+                                """,
+                                statement -> {
+                                    statement.setBytes(1, new byte[32]);
+                                    statement.setBytes(2, new byte[32]);
+                                }));
+    }
+
     /** The line stays in the database, because the service cannot delete one. */
     public void addLogLine(String sub) {
         AccessEvent event =

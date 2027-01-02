@@ -22,7 +22,7 @@ final class AccountPlaces {
 
     static final String FILES = TestObjectStore.WITH_VERSIONS;
 
-    /** The lines stay for 12 months (L70). Nothing links them to the person any more. */
+    /** The lines stay for 12 months (L70), with the log ID and nothing else of the person. */
     static final Set<String> LOG = Set.of("audit.access_log");
 
     private static final String NAMES =
@@ -80,6 +80,16 @@ final class AccountPlaces {
         return UserRows.tablesWith(String.join("|", sub, vault, log));
     }
 
+    /** The same without the log ID. So a line of the access log counts only with a link in it. */
+    Set<String> linkedTables() throws IOException, InterruptedException {
+        return UserRows.tablesWith(sub + "|" + vault);
+    }
+
+    /** All that the bucket of the files holds, whoever owns it and whatever its name is. */
+    static List<String> bucket(TestObjectStore server) {
+        return StoredVersions.in(server, FILES, "");
+    }
+
     /** Each version and each delete mark of its files. */
     List<String> versions() {
         return files.stream()
@@ -102,10 +112,10 @@ final class AccountPlaces {
     /**
      * The entries of the delete list that name this account.
      *
-     * @param name a part of their names, or an empty text for the whole list
+     * @param name a part of their names, or an empty text for the whole bucket
      */
     List<JsonObject> entries(String name) {
-        return server.names(TestObjectStore.CONTROL, "deleted/").stream()
+        return StoredVersions.keys(server, TestObjectStore.CONTROL).stream()
                 .filter(key -> key.contains(name))
                 .map(this::entry)
                 .filter(entry -> entry.contains(sub) || entry.contains(vault))

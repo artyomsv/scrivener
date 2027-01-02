@@ -31,6 +31,11 @@ public final class TestUnlock {
         return browser;
     }
 
+    /** The new vault of a person, by the request of the page. */
+    public static void makeVault(TestBrowser browser) throws IOException, InterruptedException {
+        VaultCall.made(VaultCall.postBy(browser, "{}"));
+    }
+
     /** Gives the vault new unlock methods and unlocks it with its code, as the person does. */
     public static void open(TestUsers users, String sub, TestBrowser browser)
             throws IOException, InterruptedException {

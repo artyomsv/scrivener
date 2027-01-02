@@ -61,6 +61,10 @@ class AccountDeletionTest {
     /** L07. */
     private static final int WAIT = 7 * 24 * 60;
 
+    /** The line that the service wrote with the vault. */
+    private static final String MADE =
+            "SELECT action FROM audit.access_log WHERE action = 'VAULT_CREATED'";
+
     private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
 
     private static TestObjectStore server;
@@ -112,6 +116,7 @@ class AccountDeletionTest {
     @Test
     void withTheVaultCodeTheAccountGoesAtOnce() throws Exception {
         Person other = logIn("TEST-user-39");
+        List<String> filesOfTheOther = AccountPlaces.bucket(server);
         Person leaving = logIn("TEST-user-40");
         Kept kept = new Kept(other);
         String check = TestUnlock.passedCheck(leaving.browser(), CheckPurpose.DELETE_ACCOUNT);
@@ -120,12 +125,14 @@ class AccountDeletionTest {
         runToTheEnd(leaving);
 
         assertGone(leaving);
+        assertEquals(filesOfTheOther, AccountPlaces.bucket(server));
         kept.assertSame();
     }
 
     @Test
     void withoutAKeyTheAccountGoesAfterSevenDays() throws Exception {
         Person other = logIn("TEST-user-41");
+        List<String> filesOfTheOther = AccountPlaces.bucket(server);
         Person leaving = logIn("TEST-user-42");
         Kept kept = new Kept(other);
 
@@ -134,6 +141,7 @@ class AccountDeletionTest {
         runToTheEnd(leaving);
 
         assertGone(leaving);
+        assertEquals(filesOfTheOther, AccountPlaces.bucket(server));
         kept.assertSame();
     }
 
@@ -165,13 +173,16 @@ class AccountDeletionTest {
         browser.me();
         String sub = new JsonArray(TestBrowser.okay(browser.get("/api/test/login"))).getString(0);
         users.addKnown(sub);
-        users.addVault(sub, "ACTIVE");
+        TestUnlock.makeVault(browser);
+        users.activateVault(sub);
         TestUnlock.open(users, sub, browser);
         UUID document = users.asUser(sub, tx -> EachRecord.add(tx, files));
         AccountPlaces places = new AccountPlaces(connection, server, new KeycloakAdmin(), sub);
         Person person = new Person(browser, document, places);
         assertEquals(users.asUser(sub, EachRecord::kinds), opened(person).keySet());
         assertEquals(1, places.versions().size());
+        assertEquals(List.of("VAULT_CREATED"), places.texts(MADE));
+        assertTrue(places.linkedTables().contains("vault.vault"));
         return person;
     }
 
@@ -216,6 +227,7 @@ class AccountDeletionTest {
     /** What stays on purpose is named here, and it has its end in docs/spec/02, section 14.2. */
     private void assertGone(Person person) throws Exception {
         AccountPlaces places = person.places();
+        assertEquals(Set.of(), places.linkedTables(), "a row names the user or the vault");
         assertEquals(AccountPlaces.LOG, places.tables());
         assertEquals(List.of(), places.versions());
         assertFalse(places.hasLogin());

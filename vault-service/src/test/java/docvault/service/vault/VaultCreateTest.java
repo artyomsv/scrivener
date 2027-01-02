@@ -50,9 +50,10 @@ class VaultCreateTest {
 
     private static final String KEYS = "SELECT record_id::text FROM vault.idempotency_key";
 
+    /** The line names no vault and no session. */
     private static final String LOG =
             """
-            SELECT action || ' ' || record_id || ' ' || (session_id IS NULL)
+            SELECT action || ' ' || (record_id IS NULL) || ' ' || (session_id IS NULL)
               FROM audit.access_log ORDER BY id
             """;
 
@@ -107,7 +108,7 @@ class VaultCreateTest {
         assertEquals(expected, read(browser));
         assertEquals("SETUP", browser.me().getString("appState"));
         assertEquals(List.of(id + " SETUP"), rows(VAULTS));
-        assertEquals(List.of("VAULT_CREATED " + id + " true"), rows(LOG));
+        assertEquals(List.of("VAULT_CREATED true true"), rows(LOG));
     }
 
     /** The user row is older, so the question can also say "no". */
@@ -234,7 +235,7 @@ class VaultCreateTest {
                 String id = made(sorted.getFirst()).getString("id");
                 assertRefused(409, "vault_exists", sorted.getLast());
                 assertEquals(List.of(id + " SETUP"), rows(user, VAULTS));
-                assertEquals(List.of("VAULT_CREATED " + id + " true"), rows(user, LOG));
+                assertEquals(List.of("VAULT_CREATED true true"), rows(user, LOG));
             }
         }
     }

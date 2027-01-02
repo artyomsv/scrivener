@@ -157,7 +157,15 @@ class MyVault {
         if (accounts.isClosing(tx)) {
             throw new Refusal(ErrorCode.ACCOUNT_CLOSING);
         }
-        log.add(tx, AccessEvent.of(AccessAction.VAULT_CREATED, id.value()));
+        // Without the ID of the vault: the delete list keeps it together with the user ID, so it
+        // would link the log to a person whose account is gone.
+        log.add(
+                tx,
+                new AccessEvent(
+                        AccessAction.VAULT_CREATED,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty()));
         return find(tx, id).orElseThrow();
     }
 
