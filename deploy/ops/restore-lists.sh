@@ -170,19 +170,30 @@ old_sql() {
     "host=$DOCVAULT_OLD_PGHOST ${address:+hostaddr=$address} user=docvault_backup dbname=docvault" 2>/dev/null
 }
 
-# Compares all entries with the tasks of the old database: the name of an entry is the ID of its task. This finds a
-# false entry that is in both lists. Such an entry is left out, as the ones of join_lists, and then the record of its
-# task has no entry, so it is in the notes. "no_task" alone says nothing: the deletion of an account removes the other
-# tasks of the user, and after 30 days each finished one goes.
-compare_tasks() {
-  local other
-  [[ -n ${DOCVAULT_OLD_PGHOST:-} ]] || { echo "old_database not_given" && return 0; }
+# Returns 1 without an answer. This can be right: the old database can be lost.
+read_tasks() {
+  [[ -n ${DOCVAULT_OLD_PGHOST:-} ]] || { echo "old_database not_given" && return 1; }
   if ! old_sql >/tmp/tasks <<<"SELECT id, target_type, coalesce(vault_id::text, '-'), coalesce(target_id::text, sub),
       state, state = 'RUNNING' OR finished_at > now() - interval '${DOCVAULT_DELETE_LIST_DAYS:-40} days'
     FROM vault.deletion_task ORDER BY id"; then
     echo "old_database no_answer"
+    return 1
+  fi
+}
+
+# Compares all entries with the tasks of the old database: the name of an entry is the ID of its task. This finds a
+# false entry that is in both lists. Such an entry is left out, as the ones of join_lists, and then the record of its
+# task has no entry, so it is in the notes. "no_task" alone says nothing: the deletion of an account removes the other
+# tasks of the user, and after 30 days each finished one goes. Without an old database that answered before, the false
+# entry would be taken in silence.
+compare_tasks() {
+  local other
+  if ! read_tasks; then
+    [[ $(field old) != answered ]] ||
+      ask old_database_gone "it answered before. Nobody sees any more which entries are false and which are missing"
     return 0
   fi
+  if [[ -n $real && -z $(field old) ]]; then set_field old answered; fi
   awk '
     FILENAME == "/tmp/tasks" { what[$1] = $2 " " $4; vault[$1] = $3; state[$1] = $5; next }
     { id = $1; sub(".*/", "", id); sub("[.]json$", "", id) }

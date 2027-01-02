@@ -152,10 +152,11 @@ statements_of() { # database, hash, record
 }
 
 load() { # database
-  local hash code=0 state
+  local hash code=0 state began
   hash=$(hash_of "$1")
+  began=$(field began keycloak)
   rm -f /tmp/hash
-  statements_of "$1" "$hash" "restore run=$run step=rows" |
+  statements_of "$1" "$hash" "restore run=$run step=rows began=${began:-$started}" |
     psql -X -q -w -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -d "$1" 2>&1 >/dev/null |
     sed -nE 's/.*ERROR: +([0-9A-Z]{5}).*/\1/p' >/tmp/errors || code=$?
   state=$(head -n 1 /tmp/errors)
@@ -187,8 +188,11 @@ clean() {
   echo "planned account deletions taken back: $(field planned)"
 }
 
+# "started" is where the duration for restore-check.sh begins. The first loaded database keeps it, so a later start
+# does not make the restore look shorter.
 restore_database() {
-  local database open=()
+  local database open=() started
+  started=$(date -u +%s)
   [[ $(field step) != finished ]] || fail database_not_empty docvault
   if [[ $(field step) == cleaned ]]; then
     echo "database: was done before"

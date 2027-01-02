@@ -8,7 +8,7 @@
 # All of them run to their end, also after a red one. Checks at the same time need own ports, folders
 # and names of containers.
 # In GitHub Actions the times are also in the summary of the job. --sum writes the time since the start
-# and a warning when it is above the minutes.
+# and a warning when it is above the minutes or above 90 % of them.
 # Exit code 0: all are green. 1: one is red. 2: wrong arguments.
 set -euo pipefail
 
@@ -28,6 +28,8 @@ if [[ ${1:-} == --sum ]]; then
   summary "$((seconds / 60)) min $((seconds % 60)) s for all"
   if [[ $seconds -gt $(($3 * 60)) ]]; then
     echo "::warning title=Time::This job needed more than $3 minutes"
+  elif [[ $seconds -gt $(($3 * 54)) ]]; then
+    echo "::warning title=Time::This job is near its limit: more than 90 % of $3 minutes"
   fi
   exit 0
 fi

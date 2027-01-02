@@ -140,6 +140,7 @@ extra ci/test-keycloak-update.sh   local-init keycloak-update
 extra ci/test-stack.sh             local-init
 extra ci/test-restore.sh           local-init
 extra ci/restore-cases.sh          local-init
+extra ci/restore-check-cases.sh    local-init
 # Its commands for the old data run there, and it must have each code of the script.
 extra docs/runbooks/R03-restore.md  local-init
 extra ci/dump-stream-cases.sh      local-init
@@ -188,6 +189,9 @@ extra ci/java-services.*           self-tests-checks
 extra ci/browser-set.mjs           self-tests-checks
 extra ci/browser-set.parts         self-tests-checks
 extra ci/browser-set.test.mjs      self-tests-checks
+extra ci/browser-tests.sh          self-tests-checks
+extra ci/browser-folder.sh         self-tests-checks
+extra ci/hide-secrets.sh           self-tests-checks
 extra ci/format.sh                 self-tests-checks
 extra ci/lint.sh                   self-tests-checks
 extra ci/wrapper-check.sh          self-tests-checks
@@ -204,7 +208,7 @@ extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
 # The end of a vault after a test, the proof itself, and the limit L61.
 extra e2e/fixtures/vaultUser.ts    open-vaults
-extra ci/browser-set.sh            open-vaults
+extra ci/browser-set.sh            open-vaults self-tests-checks
 extra vault-service/src/main/java/docvault/service/session/OpenVaults.java  open-vaults
 extra ci/report-upload.sh          self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks

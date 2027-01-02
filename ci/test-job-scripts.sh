@@ -107,7 +107,7 @@ test_paths() {
   same "the limit of open vaults starts the proof" "java-fast java-build java-services images open-vaults semgrep" \
     "$(files pull_request vault-service/src/main/java/docvault/service/session/OpenVaults.java)"
   same "the script of the browser set starts the proof" \
-    "java-fast java-services dependency-files ui docproc images open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "java-fast java-services dependency-files ui docproc images self-tests-checks open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/browser-set.sh)"
   same "a convention plugin starts the checks of the build" \
     "java-fast java-build java-services dependency-files docproc images build-rules semgrep" \

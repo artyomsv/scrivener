@@ -72,6 +72,11 @@ test("each self-test has one job and starts for its files", () => {
   assert.deepEqual(check(), [0]);
 });
 
+test("a script with the text of another file does not need its imports", () => {
+  const text = 'ci/g.lock\nimport { x } from "../../TEST/x.ts";\n';
+  assert.deepEqual(check({ "ci/b.sh": text }), [0]);
+});
+
 test("a self-test without a job", () => {
   assert.deepEqual(check({ "ci/test-new.sh": "" }), [
     1,
