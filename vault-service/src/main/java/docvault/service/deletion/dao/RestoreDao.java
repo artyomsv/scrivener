@@ -111,6 +111,8 @@ public class RestoreDao {
     }
 
     /**
+     * Makes this task, and the service waits for its end.
+     *
      * @param isRunning true for a task that nobody can cancel
      */
     public void add(Tx tx, TaskRow task, boolean isRunning) {

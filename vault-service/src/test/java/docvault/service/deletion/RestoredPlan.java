@@ -24,6 +24,8 @@ public final class RestoredPlan {
     private final Sql sql;
 
     /**
+     * For one restored database.
+     *
      * @param sql of the restored database
      * @param list a person has brought all entries together there
      */
