@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Restores a backup into empty databases and empty buckets (docs/spec/09-build-deploy-operate.md, section 21).
 # A person starts one part after the other; the runbook R03 has the steps. Without --real a part only looks.
+# After the start of the service, restore-check.sh looks at the result.
 # A part can be started again after a stop: it goes on where it stopped.
 #   restore.sh look                             which backups are there, and what is done
 #   restore.sh database --real --ai-cost 0.01   both dumps and after-restore.sql. The offline key is the input
@@ -19,16 +20,11 @@ umask 077
 
 secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
-day=86400
-# One file in each bucket says whose it is (part 02, section 12.4).
-marker=installation.json
-id_form='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+# shellcheck disable=SC2034 # For restore-common.sh
+program=restore.sh
 
-fail() {
-  echo "restore.sh: $*" >&2
-  exit 1
-}
-
+# shellcheck source=deploy/ops/restore-common.sh
+. "$folder/restore-common.sh"
 # shellcheck source=deploy/ops/restore-database.sh
 . "$folder/restore-database.sh"
 # shellcheck source=deploy/ops/restore-objects.sh
@@ -77,16 +73,6 @@ check_config() {
   [[ $DOCVAULT_S3_BUCKET_VAULT != "$DOCVAULT_S3_BUCKET_CONTROL" ]] || fail bucket_not_new "$DOCVAULT_S3_BUCKET_VAULT"
 }
 
-remote() { # name of the remote, start of its settings, file with the secret
-  local endpoint=$2_ENDPOINT provider=$2_PROVIDER key=$2_KEY_ID
-  printf '[%s]\ntype = s3\nprovider = %s\nendpoint = %s\naccess_key_id = %s\nsecret_access_key = %s\n' \
-    "$1" "${!provider}" "${!endpoint}" "${!key}" "$(cat "$secrets/$3")"
-}
-
-pg_login() { # role, file with the password
-  printf '*:*:*:%s:%s\n' "$1" "$(sed 's/[\\:]/\\&/g' "$secrets/$2")"
-}
-
 # Both tools read their secret from a file in memory, so no secret is in a variable of the environment.
 write_logins() {
   export PGPASSFILE=/tmp/pgpass RCLONE_CONFIG=/tmp/rclone.conf PGUSER=${PGUSER:-postgres}
@@ -101,16 +87,6 @@ write_logins() {
   } >"$RCLONE_CONFIG"
 }
 
-# The statements are the input. An error is only a code, because the message can hold a value.
-sql() { # database
-  psql -X -q -w -At -v ON_ERROR_STOP=1 -d "$1" 2>/dev/null
-}
-
-# "size;name" of each file. An error is an error here, and never an empty list.
-list() { # folder
-  rclone lsf --recursive --files-only --fast-list --format sp "$1" 2>/dev/null
-}
-
 # The only command that writes into a bucket. A file that is there stays. The names are the input.
 copy_named() { # source, name of the new bucket in the specification, folder in it
   local bucket=DOCVAULT_S3_BUCKET_${2^^}
@@ -118,60 +94,11 @@ copy_named() { # source, name of the new bucket in the specification, folder in 
     "$1" "new:${!bucket}/$3" >/dev/null 2>&1
 }
 
-seconds_of() { # "2000-01-31 23:59:59" in UTC
-  date -u -d "$1" +%s
-}
-
-# What is done stands in the comment of each database: "restore run=<ID> step=<step> <name>=<value>...". Nothing
-# else in the database changes, and a database with another comment is not ours.
-read_record() {
-  local line database form='^[a-z]+\|(restore run=[0-9A-Za-z-]+( [a-z]+=[0-9A-Za-z._-]+)*)?$'
-  declare -gA record=()
-  while read -r line; do
-    database=${line%%|*}
-    [[ $line =~ $form ]] || fail database_not_empty "$database"
-    record[$database]=${line#*|}
-  done < <(sql postgres <<<"SELECT datname || '|' || coalesce(shobj_description(oid, 'pg_database'), '')
-    FROM pg_database WHERE datname IN ('docvault', 'keycloak')" || true)
-  [[ ${#record[@]} -eq 2 ]] || fail database_not_reached
-}
-
-field() { # name, database
-  local text=" ${record[${2:-docvault}]}"
-  if [[ $text =~ \ $1=([^ ]+) ]]; then echo "${BASH_REMATCH[1]}"; fi
-}
-
 set_field() { # name, value
   local text
   text=$(sed -E "s/ $1=[^ ]+//" <<<"${record[docvault]}")
   sql docvault <<<"COMMENT ON DATABASE docvault IS '$text $1=$2'" || fail database_failed
   record[docvault]="$text $1=$2"
-}
-
-# A stop that only the owner can lift. All of them are shown before the part ends.
-stops=()
-asked=' '
-ask() { # code, what it means
-  local code
-  asked+="$1 "
-  for code in "${accepted[@]}"; do
-    if [[ $code == "$1" ]]; then
-      echo "accepted $1"
-      return 0
-    fi
-  done
-  echo "stop $1: $2"
-  stops+=("$1")
-}
-
-# A yes to something that is not there any more stops too. An old database that was stopped after the yes asks nothing,
-# and the false entry that it named would go into the new bucket.
-end_of_questions() {
-  local code
-  [[ ${#stops[@]} -eq 0 ]] || fail "${stops[*]}"
-  for code in "${accepted[@]}"; do
-    [[ $asked == *" $code "* ]] || fail yes_without_question "$code"
-  done
 }
 
 # With another program in the database nobody knows what its rows say.
@@ -206,7 +133,7 @@ look() {
   look_at_bucket control
   case $(field step) in
     '' | rows) echo "next database" ;;
-    finished) echo "next start of the service" ;;
+    finished) next_after_finish ;;
     *) next_part ;;
   esac
 }
@@ -218,6 +145,15 @@ next_part() {
     echo "next lists"
   else
     echo "next finish"
+  fi
+}
+
+# The service takes the mark away when it has read the list.
+next_after_finish() {
+  if [[ $(sql docvault <<<'SELECT restored_at IS NULL FROM ops.installation') == t ]]; then
+    echo "next restore-check.sh"
+  else
+    echo "next start of the service"
   fi
 }
 

@@ -145,11 +145,11 @@ Rules: [part 01, section 6.2](../spec/01-keys-and-sessions.md#62-check-value-of-
 1. Find the logins. Do this after each restore, as the PostgreSQL superuser in the database `docvault`. The answer has the IDs of the logins in Keycloak. Write them into no issue and no chat:
 
    ```sql
-   SELECT sub, count(*) FROM vault.deletion_task
-    WHERE target_type = 'UNLOCK_METHOD' AND state = 'PLANNED' GROUP BY sub;
+   SELECT sub, vault_id, count(*) FROM vault.deletion_task
+    WHERE target_type = 'UNLOCK_METHOD' AND state = 'PLANNED' GROUP BY sub, vault_id;
    ```
 
-   No row: no old method is back, and you are done. For each ID, find the person: in the admin console of Keycloak, realm `docvault` > Users, open a user and compare the field ID. This gives the user name. Your list outside the repository has the contact ([R09](R09-new-user-lost-factor.md), section 2).
+   No row: no old method is back, and you are done. `vault_id` is the ID in the lines `old_method` of the check (R03, section 9). For each `sub`, find the person: in the admin console of Keycloak, realm `docvault` > Users, open a user and compare the field ID. This gives the user name. Your list outside the repository has the contact ([R09](R09-new-user-lost-factor.md), section 2).
 
 2. Tell each person: "The newest vault code or recovery key does not work any more. Use the other one. If you replaced both, the old ones work again: somebody who knows an old one can use it too, together with your login. Replace them as soon as the app offers it." Who thinks that somebody knows the old code also changes the password of the login now.
 3. **A person says that nothing opens the vault.** Then this person replaced one method, and does not have the other one any more. The old one can open the vault, but the service refuses it. First make sure that it is the right person: meet or call the person, and never act on a mail alone. A thief with the old code would ask for the same. Then:
