@@ -39,6 +39,9 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
 
+    /** The secret of {@link KeycloakAdmin}. No stage has this client. */
+    static final String ADMIN = "test.keycloak.admin";
+
     /** The test gets a switch in the field with this name. It takes one of the five words below. */
     static final String SWITCH = "wayToKeycloak";
 
@@ -58,7 +61,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String NEW_PERSON = "TEST-new";
 
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 38;
+    private static final int PEOPLE = 44;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";
@@ -77,6 +80,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     private final TestCertificate certificate = new TestCertificate();
     private final String password = "CANARY-password-" + UUID.randomUUID();
     private final String key = "CANARY-key-" + UUID.randomUUID();
+    private final String admin = "CANARY-admin-" + UUID.randomUUID();
     private GenericContainer<?> container;
     private Door door;
     private int wrongTarget;
@@ -101,6 +105,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         settings.put("docvault.checks.fresh-login", FRESH.toString());
         settings.put(PASSWORD, password);
         settings.put(KEY, key);
+        settings.put(ADMIN, admin);
         return settings;
     }
 
@@ -161,6 +166,8 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         return keycloak.withEnv("KC_DB", "dev-file")
                 .withEnv("KC_CACHE", "local")
                 .withEnv("KC_HOSTNAME_STRICT", "false")
+                .withEnv("KC_BOOTSTRAP_ADMIN_CLIENT_ID", KeycloakAdmin.CLIENT)
+                .withEnv("KC_BOOTSTRAP_ADMIN_CLIENT_SECRET", admin)
                 .withEnv("KC_HTTPS_CERTIFICATE_FILE", "/docvault/tls.crt")
                 .withEnv("KC_HTTPS_CERTIFICATE_KEY_FILE", "/docvault/tls.key")
                 .withEnv("JAVA_OPTS_KC_HEAP", "-Xms64m -Xmx768m")

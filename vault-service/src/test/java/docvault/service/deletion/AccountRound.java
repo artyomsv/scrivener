@@ -167,7 +167,8 @@ public class AccountRound {
         new DeletionRun(_ -> due(database, sub), steps, () -> true).round();
     }
 
-    private static List<DeletionTask> due(Sql database, String sub) {
+    /** As a worker reads them, but only those of this user. */
+    static List<DeletionTask> due(Sql database, String sub) {
         return database.asWorker(tx -> new DeletionPickDao().due(tx, new UUID(0, 0), 1000)).stream()
                 .filter(row -> row.sub().equals(sub))
                 .map(DeletionTask::new)

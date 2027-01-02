@@ -6,8 +6,8 @@ import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.UploadDao;
-import docvault.service.storage.MemoryStore;
 import docvault.service.storage.ObjectId;
+import docvault.service.storage.ObjectStore;
 import docvault.service.storage.StoredFiles;
 import docvault.service.vault.TestKeys;
 import docvault.service.vault.dao.TestVaults;
@@ -50,12 +50,12 @@ public final class DocumentRows {
     }
 
     /** The same with its file. The content is {@link UploadRows#CONTENT}. */
-    public static Ids addWithFile(Tx tx, MemoryStore store) {
+    public static Ids addWithFile(Tx tx, ObjectStore store) {
         return addWithFile(tx, store, ReadingState.STORED);
     }
 
     /** The file is in S3 also when the scan has blocked it. */
-    public static Ids addWithFile(Tx tx, MemoryStore store, ReadingState state) {
+    public static Ids addWithFile(Tx tx, ObjectStore store, ReadingState state) {
         VaultRef vault = TestVaults.mine(tx);
         UUID upload = UUID.randomUUID();
         ObjectId file = StoredFiles.add(tx, vault, store, upload, UploadRows.content());

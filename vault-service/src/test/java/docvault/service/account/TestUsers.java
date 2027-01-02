@@ -39,6 +39,11 @@ public final class TestUsers implements AutoCloseable {
         return sub;
     }
 
+    /** A user with this ID of the real Keycloak. {@link #close} deletes what is left of it. */
+    void addKnown(String sub) {
+        subs.add(sub);
+    }
+
     /** All rows of the user, each as "language state". */
     List<String> rowsOf(String sub) {
         return connection.asUser(

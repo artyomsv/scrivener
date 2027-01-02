@@ -1,5 +1,6 @@
 package docvault.service.deletion;
 
+import docvault.service.db.Stops;
 import docvault.service.deletion.LoginServer.Answer;
 import docvault.service.deletion.dao.TaskRow;
 import docvault.service.vault.VaultId;
@@ -60,6 +61,21 @@ public class TestLoginDeletion {
                             return server.send(request);
                         });
         return delete(changed, sub);
+    }
+
+    /** Each question to Keycloak is a call at which the test can end the work. */
+    LoginDeletion through(Stops stops) {
+        LoginServer server = new TrustedLoginServer(trust);
+        return new LoginDeletion(
+                realm(),
+                secret::bytes,
+                request -> {
+                    String name = "Keycloak " + request.method();
+                    stops.before(name);
+                    Answer answer = server.send(request);
+                    stops.after(name);
+                    return answer;
+                });
     }
 
     /** As behind a proxy that refuses only the method DELETE. */

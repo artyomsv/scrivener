@@ -94,6 +94,11 @@ final class KeycloakBrowser {
         return ConfigProvider.getConfig().getValue(name, String.class);
     }
 
+    /** The same login at the app, with the requests of {@link TestBrowser}. */
+    TestBrowser atTheApp() {
+        return TestBrowser.with(cookies.get(URI.create(APP).getPort()));
+    }
+
     void atTheCallback(Runnable step) {
         atTheCallback = step;
     }

@@ -43,7 +43,8 @@ public final class TestUnlock {
         unlock(browser);
     }
 
-    private static void unlock(TestBrowser browser) throws IOException, InterruptedException {
+    /** With the vault code. The browser keeps the cookie of the new session. */
+    public static void unlock(TestBrowser browser) throws IOException, InterruptedException {
         UnlockCall call = new UnlockCall(browser);
         HttpResponse<String> answer = call.unlock(MethodKind.VAULT_CODE, TestKeys.CODE_KEY);
         assertEquals(200, answer.statusCode(), answer::body);

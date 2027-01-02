@@ -4,6 +4,7 @@ import docvault.crypto.ContentPart;
 import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.MethodList;
+import docvault.crypto.NotOpened;
 import docvault.crypto.SealContext;
 import docvault.crypto.SealKeyPair;
 import docvault.crypto.Suite1;
@@ -118,24 +119,46 @@ public final class TestKeys {
      */
     public static <T> byte[] lockNew(
             Tx tx, VaultRef vault, RecordFormat<T> format, UUID id, T content) {
-        DataKeyName name = new DataKeyName(format.recordType(), id, ContentPart.CONTENT, 1);
+        DataKeyName name = new DataKeyName(format.recordType(), id, format.part(), 1);
         return lock(tx, vault, VAULT_KEY, name, format.write(content));
     }
 
     private static byte[] lock(
             Tx tx, VaultRef vault, KeyBytes vaultKey, DataKeyName name, byte[] content) {
-        UUID vaultId = vault.id().value();
         try (KeyBytes dataKey = KeyBytes.random()) {
             add(tx, vault, vaultKey, name, dataKey);
-            return SUITE.lock(
-                    dataKey,
-                    content,
-                    new LockContext.Content(
-                            vaultId,
-                            name.recordType(),
-                            name.recordId(),
-                            name.part(),
-                            name.version()));
+            return SUITE.lock(dataKey, content, contextOf(vault, name));
+        }
+    }
+
+    private static LockContext contextOf(VaultRef vault, DataKeyName name) {
+        return new LockContext.Content(
+                vault.id().value(),
+                name.recordType(),
+                name.recordId(),
+                name.part(),
+                name.version());
+    }
+
+    /** The opposite of {@link #lockNew}, for each record of a vault of {@link #VAULT_KEY}. */
+    public static byte[] open(VaultRef vault, LockedDataKey key, byte[] locked) throws NotOpened {
+        byte[] opened =
+                SUITE.open(
+                        VAULT_KEY, key.lockedKey(), contextOfKey(vault, key.name(), key.epoch()));
+        try (KeyBytes dataKey = KeyBytes.copyOf(opened)) {
+            return SUITE.open(dataKey, locked, contextOf(vault, key.name()));
+        }
+    }
+
+    /** The person gave the vault code a name. */
+    public static void nameTheCode(Tx tx, String label) {
+        VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+        MethodId code = codeOf(tx, vault);
+        UnlockMethodContentV1 content =
+                new UnlockMethodContentV1(Optional.of(label), Optional.empty());
+        byte[] locked = lockNew(tx, vault, new UnlockMethodFormat(), code.value(), content);
+        if (!METHODS.saveContent(tx, vault, code, locked)) {
+            throw new IllegalStateException("The method did not get its name");
         }
     }
 
@@ -146,15 +169,18 @@ public final class TestKeys {
 
     private static void add(
             Tx tx, VaultRef vault, KeyBytes vaultKey, DataKeyName name, KeyBytes dataKey) {
-        LockContext.DataKey ofKey =
-                new LockContext.DataKey(
-                        vault.id().value(),
-                        name.recordType(),
-                        name.recordId(),
-                        name.part(),
-                        name.version(),
-                        vault.epoch());
+        LockContext ofKey = contextOfKey(vault, name, vault.epoch());
         new DataKeyDao().add(tx, vault, name, SUITE.lock(vaultKey, dataKey.copy(), ofKey));
+    }
+
+    private static LockContext contextOfKey(VaultRef vault, DataKeyName name, int epoch) {
+        return new LockContext.DataKey(
+                vault.id().value(),
+                name.recordType(),
+                name.recordId(),
+                name.part(),
+                name.version(),
+                epoch);
     }
 
     /**

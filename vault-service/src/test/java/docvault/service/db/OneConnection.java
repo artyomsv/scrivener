@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import javax.sql.DataSource;
 
 /**
@@ -93,6 +94,11 @@ public final class OneConnection implements AutoCloseable {
     /** The same, and this one hears of each change. */
     public Sql of(SignedInUser user, ChangeSink changes) {
         return new Sql(this::nextApp, () -> worker, user, changes);
+    }
+
+    /** Each transaction of the app takes its connection from this pool. */
+    Sql through(UnaryOperator<DataSource> around) {
+        return new Sql(() -> around.apply(app), () -> worker, () -> "", ChangeSink.NONE);
     }
 
     /** The next transaction of the app does its work and then fails with this SQLSTATE. */
