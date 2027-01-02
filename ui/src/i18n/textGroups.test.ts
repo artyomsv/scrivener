@@ -13,7 +13,7 @@ const SOURCE = path.resolve(import.meta.dirname, "..");
 const GROUPS = {
   unlock: /^(?:unlock|vault_code|recovery_key|fresh)\./,
   setup: /^(?:setup|stepper)\./,
-  settings: /^(?:settings|keys)\./,
+  settings: /^(?:settings|keys|account)\./,
   documents: /^(?:upload|documents)\./,
 };
 const IMPORT = /\bfrom "(\.[^"]+)"|^import "(\.[^"]+)"/gm;
@@ -106,6 +106,11 @@ describe("a text is there before a page shows it", () => {
       "the settings",
       chunkOf("app/settings/settings.ts"),
       [GROUPS.unlock, GROUPS.setup, GROUPS.documents],
+    ],
+    [
+      "the account",
+      chunkOf("app/account/account.ts"),
+      [GROUPS.setup, GROUPS.documents],
     ],
     [
       "the upload panel",

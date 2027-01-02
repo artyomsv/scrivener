@@ -6,7 +6,7 @@ import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock } from "../session/lockedPage";
 import { pendingFiles, sendFiles } from "../session/pendingFiles";
-import { dropStartReason } from "../session/returnPath";
+import { dropStartReason, readStartReason } from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { logOut } from "./logOut";
 import { holdActivity, watchActivity } from "./watchActivity";
@@ -75,6 +75,13 @@ it("drops the files that were not sent", () => {
   expect(pendingFiles()).toHaveLength(1);
   logOut(client);
   expect(pendingFiles()).toEqual([]);
+});
+
+it("says why the person is on the welcome page", () => {
+  logOut(client);
+  expect(readStartReason()).toBe("LOGGED_OUT");
+  logOut(client, "ACCOUNT_DELETED");
+  expect(readStartReason()).toBe("ACCOUNT_DELETED");
 });
 
 it("asks again when the logout has failed and the page is still there", async () => {

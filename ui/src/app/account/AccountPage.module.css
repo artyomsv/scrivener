@@ -1,0 +1,177 @@
+/* The sizes of design/reference, page p27: .b-goes, .b-first, .b-del and .b-close. */
+.notice {
+  margin-bottom: var(--space-5);
+}
+
+.ready {
+  container-type: inline-size;
+}
+
+.ready h3 {
+  font-size: var(--text-lg);
+}
+
+.ready > p {
+  max-width: 36rem;
+  margin-top: var(--space-4);
+  line-height: 1.5;
+}
+
+.facts {
+  display: grid;
+  margin: var(--space-4) 0 var(--space-5);
+  border: 2px solid var(--color-ink);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.facts section {
+  padding: var(--space-5);
+}
+
+.facts section + section {
+  --ground: var(--color-bg);
+
+  border-top: 2px solid var(--color-ink);
+  background: var(--color-bg);
+}
+
+.facts h4 {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lg);
+  gap: var(--space-3);
+}
+
+.facts li {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-line);
+  line-height: 1.4;
+}
+
+.first {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-6);
+  gap: var(--space-3) var(--space-5);
+  line-height: 1.45;
+}
+
+.first span {
+  font-size: var(--text-sm);
+}
+
+.go {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+  margin-top: var(--space-5);
+}
+
+.go p {
+  margin-bottom: var(--space-3);
+}
+
+.confirm {
+  display: grid;
+  max-width: 34rem;
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.confirm h3 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.confirm p {
+  line-height: 1.5;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* It keeps its line, so nothing moves when the word is right. */
+.confirm .note {
+  min-height: 1.5em;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.closing > h1 {
+  padding: var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-2xl);
+  line-height: 1.05;
+}
+
+.sheet {
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+.paper {
+  --ground: var(--color-surface);
+
+  display: grid;
+  padding: var(--space-6) var(--space-5);
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+.paper h2 {
+  max-width: 16ch;
+  font-size: var(--text-3xl);
+  letter-spacing: -0.035em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+/* Only a script gives it the focus. A ring would look like a control. */
+.paper h2:focus {
+  outline: 0;
+}
+
+.paper p {
+  max-width: 36rem;
+  line-height: 1.5;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.muted {
+  color: var(--color-ink-muted);
+}
+
+@container (min-width: 42rem) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .facts section + section {
+    border-top: 0;
+    border-left: 2px solid var(--color-ink);
+  }
+}
+
+@media (min-width: 64rem) {
+  .closing > h1 {
+    padding: var(--space-3) var(--space-5);
+    line-height: 3rem;
+  }
+
+  .sheet {
+    padding-inline: var(--space-5);
+  }
+}

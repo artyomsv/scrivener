@@ -1,0 +1,31 @@
+import type { FormFault } from "../../design/forms/refusal";
+
+/** What the page says about the last step. It stays until the next one. */
+export type Notice =
+  | { kind: "fresh_login" }
+  | { kind: "login_away" }
+  /** The answer was lost, and the account is not closing. */
+  | { kind: "still_there" }
+  /** The answer was lost, and the service does not say how it ended. */
+  | { kind: "unknown" }
+  | { kind: "cancelled" }
+  /** The deletion started before the cancel came. */
+  | { kind: "too_late" }
+  | { kind: "not_cancelled"; fault: FormFault }
+  | { kind: "refused"; fault: FormFault };
+
+/** The steps of the page while the account is closing. All others belong to the page before. */
+const OF_CLOSING = ["unknown", "too_late", "not_cancelled"];
+const ONLY_OF_CLOSING = ["too_late", "not_cancelled"];
+
+/** Another tab or another device can change the account, and then an old notice would say what is not true. */
+export function noticeFor(
+  notice: Notice | null,
+  isClosing: boolean,
+): Notice | null {
+  if (notice === null) return null;
+  const isRight = isClosing
+    ? OF_CLOSING.includes(notice.kind)
+    : !ONLY_OF_CLOSING.includes(notice.kind);
+  return isRight ? notice : null;
+}

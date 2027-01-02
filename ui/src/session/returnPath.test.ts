@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dropLockReason,
+  dropReturnPath,
   dropStartReason,
   isPathOf,
   keepLockReason,
+  keepNewLogin,
   keepReturnPath,
   keepStartReason,
   readLockReason,
+  readNewLogin,
   readStartReason,
   takeReturnPath,
 } from "./returnPath";
@@ -97,6 +100,20 @@ describe("the reason for the welcome page", () => {
       expect(readStartReason()).toBeNull();
     },
   );
+});
+
+it("the new login of the page of the account is one of two words, and a logout drops it", () => {
+  for (const stored of ["", "asked", "https://canary.invalid/"]) {
+    sessionStorage.setItem("docvault.login", stored);
+    expect(readNewLogin()).toBeNull();
+  }
+  for (const step of ["ASKED", "AWAY"] as const) {
+    keepNewLogin(step);
+    expect(readNewLogin()).toBe(step);
+  }
+  expect(Object.keys(sessionStorage)).toEqual(["docvault.login"]);
+  dropReturnPath();
+  expect(sessionStorage).toHaveLength(0);
 });
 
 it("the reason for the unlock page has its own name and list", () => {

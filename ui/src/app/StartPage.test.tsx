@@ -16,8 +16,11 @@ import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { type Language, LANGUAGES } from "../i18n/language";
 import {
+  dropNewLogin,
   dropStartReason,
+  keepNewLogin,
   keepStartReason,
+  readNewLogin,
   readStartReason,
   type StartReason,
 } from "../session/returnPath";
@@ -53,6 +56,7 @@ function refuse(code: string, status: number): void {
 
 beforeEach(() => {
   dropStartReason();
+  dropNewLogin();
   switchTheme("system");
   answers = {};
   calls = [];
@@ -224,6 +228,22 @@ describe("the login", () => {
   );
 });
 
+it("says to the page of the account that the new login did not work", async () => {
+  user("LOCKED");
+  keepNewLogin("ASKED");
+  await open();
+  await screen.findByText("TEST home");
+  expect(readNewLogin()).toBe("AWAY");
+});
+
+it("keeps the wish for a new login while nobody is logged in", async () => {
+  user("ANONYMOUS");
+  keepNewLogin("ASKED");
+  await open();
+  await settle();
+  expect(readNewLogin()).toBe("ASKED");
+});
+
 describe("the message", () => {
   it.each([
     ["LOGIN_ENDED", "Your login ended. Log in again."],
@@ -359,6 +379,11 @@ describe("the login service is down", () => {
     await screen.findByRole("button", { name: "Try again" });
     expect(screen.queryByText("You are logged out of this app.")).toBeNull();
     expect(screen.queryAllByText(DOWN).length).toBeGreaterThan(0);
+    // The account and its documents are gone.
+    const notice = heading().getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(notice)?.textContent.trim()).toBe(
+      `Your account is deleted. ${DOWN}`,
+    );
   });
 
   it("keeps the message while the try runs", async () => {

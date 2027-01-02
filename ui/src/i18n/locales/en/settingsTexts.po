@@ -151,3 +151,251 @@ msgstr "The keys could not be read again."
 #. js-lingui-explicit-id
 msgid "keys.old_list"
 msgstr "This list can be old."
+
+#. js-lingui-explicit-id
+msgid "account.delete"
+msgstr "Delete my account"
+
+#. js-lingui-explicit-id
+msgid "account.goes"
+msgstr "This is deleted"
+
+#. js-lingui-explicit-id
+msgid "account.goes_documents"
+msgstr "All documents, their text and their values"
+
+#. js-lingui-explicit-id
+msgid "account.goes_vault"
+msgstr "All years and everything else in your vault"
+
+#. js-lingui-explicit-id
+msgid "account.goes_keys"
+msgstr "All keys, also the recovery key"
+
+#. js-lingui-explicit-id
+msgid "account.goes_login"
+msgstr "Your login with your name and your email"
+
+#. js-lingui-explicit-id
+msgid "account.stays"
+msgstr "This stays for some time"
+
+#. js-lingui-explicit-id
+msgid "account.stays_log"
+msgstr "The access log for 12 months, without your name"
+
+#. js-lingui-explicit-id
+msgid "account.stays_copies"
+msgstr "Locked copies in backups for 35 days, and longer when the backup of the operator has a fault"
+
+#. js-lingui-explicit-id
+msgid "account.stays_id"
+msgstr "The ID of your login for about 6 weeks, so that a restored backup does not bring your account back"
+
+#. js-lingui-explicit-id
+msgid "account.stays_short"
+msgstr "For some time these stay: the access log without your name (12 months), locked copies in backups (35 days or longer), and the ID of your login (about 6 weeks)."
+
+#. js-lingui-explicit-id
+msgid "account.take_first"
+msgstr "Take your documents with you first."
+
+#. js-lingui-explicit-id
+msgid "account.no_copy"
+msgstr "After the deletion there is no copy."
+
+#. js-lingui-explicit-id
+msgid "account.no_export"
+msgstr "After the deletion there is no copy. The app cannot export everything at once yet. On the page Documents you can download each original."
+
+#. js-lingui-explicit-id
+msgid "account.export_first"
+msgstr "Export first"
+
+#. js-lingui-explicit-id
+msgid "account.question"
+msgstr "Can you use the vault code or the recovery key?"
+
+#. js-lingui-explicit-id
+msgid "account.with_key"
+msgstr "Yes"
+
+#. js-lingui-explicit-id
+msgid "account.with_key_help"
+msgstr "You confirm with your key. The account is deleted at once."
+
+#. js-lingui-explicit-id
+msgid "account.without_key"
+msgstr "No, I lost all keys"
+
+#. js-lingui-explicit-id
+msgid "account.without_key_help"
+msgstr "You log in again. The account is deleted after 7 days, and you can cancel until then."
+
+#. js-lingui-explicit-id
+msgid "account.no_vault"
+msgstr "You have no finished vault yet, so you confirm with a new login. The account is deleted after 7 days, and you can cancel until then."
+
+#. js-lingui-explicit-id
+msgid "account.locked"
+msgstr "Your vault is locked. Unlock it first. Then you come back to this page."
+
+#. js-lingui-explicit-id
+msgid "account.go_on"
+msgstr "Go on to delete"
+
+#. js-lingui-explicit-id
+msgid "account.log_in_again"
+msgstr "Log in again"
+
+#. js-lingui-explicit-id
+msgid "account.now_title"
+msgstr "This deletes all documents and all keys, now and for good."
+
+#. js-lingui-explicit-id
+msgid "account.now_help"
+msgstr "Your account and your login go too. After that nobody can bring anything back, also not the operator."
+
+#. js-lingui-explicit-id
+msgid "account.later_title"
+msgstr "This deletes all documents and all keys in 7 days."
+
+#. js-lingui-explicit-id
+msgid "account.later_help"
+msgstr "Your vault is locked at once. For 7 days you can log in and cancel on this page. Then your account and your login go too, and nobody can bring anything back, also not the operator."
+
+#. js-lingui-explicit-id
+msgid "account.word"
+msgstr "DELETE"
+
+#. js-lingui-explicit-id
+msgid "account.type_word"
+msgstr "Type {word} to confirm"
+
+#. js-lingui-explicit-id
+msgid "account.word_needed"
+msgstr "The button works when the word {word} is in the field, in capital letters."
+
+#. js-lingui-explicit-id
+msgid "account.sending"
+msgstr "Your request is on its way."
+
+#. js-lingui-explicit-id
+msgid "account.delete_later"
+msgstr "Delete my account in 7 days"
+
+#. js-lingui-explicit-id
+msgid "account.keep"
+msgstr "Keep my account"
+
+#. js-lingui-explicit-id
+msgid "account.check_words"
+msgstr "You want to delete your account with all documents, now and for good."
+
+#. js-lingui-explicit-id
+msgid "account.fresh_login"
+msgstr "Log in again to confirm that it is you."
+
+#. js-lingui-explicit-id
+msgid "account.fresh_login_help"
+msgstr "After the login you come back to this page. Nothing was deleted."
+
+#. js-lingui-explicit-id
+msgid "account.login_away"
+msgstr "The login service does not answer now."
+
+#. js-lingui-explicit-id
+msgid "account.login_away_help"
+msgstr "You are still logged in, and nothing was deleted. Try again in a few minutes."
+
+#. js-lingui-explicit-id
+msgid "account.still_there"
+msgstr "Your account is still there."
+
+#. js-lingui-explicit-id
+msgid "account.still_there_help"
+msgstr "The app got no clear answer, and the deletion has not started. If you still want it, ask again."
+
+#. js-lingui-explicit-id
+msgid "account.unknown"
+msgstr "The app got no answer."
+
+#. js-lingui-explicit-id
+msgid "account.unknown_help"
+msgstr "So it does not know what has happened to your account. Look again when the connection is back."
+
+#. js-lingui-explicit-id
+msgid "account.look_again"
+msgstr "Look again"
+
+#. js-lingui-explicit-id
+msgid "account.refused"
+msgstr "Your account was not deleted."
+
+#. js-lingui-explicit-id
+msgid "account.cancelled"
+msgstr "The deletion is cancelled. Your account stays."
+
+#. js-lingui-explicit-id
+msgid "account.cancelled_help"
+msgstr "If you have a vault, it is locked. Each of your keys opens it as before."
+
+#. js-lingui-explicit-id
+msgid "account.too_late"
+msgstr "The deletion started before you cancelled it."
+
+#. js-lingui-explicit-id
+msgid "account.too_late_help"
+msgstr "Now it cannot be stopped any more."
+
+#. js-lingui-explicit-id
+msgid "account.not_cancelled"
+msgstr "The deletion is still planned."
+
+#. js-lingui-explicit-id
+msgid "account.cancel_until"
+msgstr "You can cancel until {time}."
+
+#. js-lingui-explicit-id
+msgid "account.deleted_on"
+msgstr "Your account is deleted on {day}."
+
+#. js-lingui-explicit-id
+msgid "account.change_mind"
+msgstr "Until then you can change your mind. Your vault stays locked during this time."
+
+#. js-lingui-explicit-id
+msgid "account.after_restore"
+msgstr "If the operator has to restore the app from a backup, the planned deletion is taken back. Then you must ask for it again."
+
+#. js-lingui-explicit-id
+msgid "account.cancel"
+msgstr "Cancel the deletion"
+
+#. js-lingui-explicit-id
+msgid "account.runs"
+msgstr "The deletion runs"
+
+#. js-lingui-explicit-id
+msgid "account.runs_title"
+msgstr "The deletion runs. It cannot be stopped."
+
+#. js-lingui-explicit-id
+msgid "account.runs_help"
+msgstr "Your keys are destroyed first. After that nobody can open your documents any more. Then the app removes the files."
+
+#. js-lingui-explicit-id
+msgid "account.can_close"
+msgstr "You can close this window."
+
+#. js-lingui-explicit-id
+msgid "account.not_yet"
+msgstr "The app cannot delete an account yet."
+
+#. js-lingui-explicit-id
+msgid "account.not_yet_help"
+msgstr "You can delete each document on the page Documents."
+
+#. js-lingui-explicit-id
+msgid "account.not_shown"
+msgstr "The account cannot be shown."

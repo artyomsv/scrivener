@@ -17,6 +17,8 @@ import { useLanguage } from "../i18n/useLanguage";
 import { useText } from "../i18n/useText";
 import {
   dropStartReason,
+  keepNewLogin,
+  readNewLogin,
   readStartReason,
   type StartReason,
 } from "../session/returnPath";
@@ -94,11 +96,19 @@ function useStart() {
   // The logout could not reach the login service. This stays true when the service is back.
   const [isStillOpen, setStillOpen] = useState(false);
   if (isDown && stored === "LOGGED_OUT" && !isStillOpen) setStillOpen(true);
+  // After "Your login ended." the page stays: a service that says both would send the user around.
+  const isLoggedIn =
+    user !== undefined && !isAnonymous && stored !== "LOGIN_ENDED";
+  // A new login ends on the home page. Here, the login service was away, and the page of the account says it.
+  useEffect(() => {
+    if (isLoggedIn && readNewLogin() !== null) keepNewLogin("AWAY");
+  }, [isLoggedIn]);
   return {
     reason,
+    /** The page of the account says this only after the service has closed the account. */
+    isDeleted: stored === "ACCOUNT_DELETED",
     isStillOpen,
-    // After "Your login ended." the page stays: a service that says both would send the user around.
-    isLoggedIn: user !== undefined && !isAnonymous && stored !== "LOGIN_ENDED",
+    isLoggedIn,
     isTrying,
     isDown,
     /** True: the login service answers again. */
@@ -117,8 +127,15 @@ export function StartPage(): ReactElement {
   const language = useLanguage();
   const noticeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { reason, isStillOpen, isLoggedIn, isTrying, isDown, tryAgain } =
-    useStart();
+  const {
+    reason,
+    isDeleted,
+    isStillOpen,
+    isLoggedIn,
+    isTrying,
+    isDown,
+    tryAgain,
+  } = useStart();
 
   function tryNow(): void {
     void tryAgain().then((isBack) => {
@@ -138,6 +155,13 @@ export function StartPage(): ReactElement {
         title={text("page.welcome.logged_out_here")}
       >
         {text("page.welcome.login_still_open")}
+      </NoticeBar>
+    );
+  } else if (isDown && isDeleted) {
+    // Here, "Your documents are not affected." would not be true.
+    notice = (
+      <NoticeBar tone="danger" title={text("page.welcome.account_deleted")}>
+        {text("error.login_service_unavailable")}
       </NoticeBar>
     );
   } else if (isDown) {
