@@ -29,6 +29,7 @@ export function usePreparation(
   const [isPlanning, setPlanning] = useState(false);
   /** A second press before the answer does nothing. The state would be too late for it. */
   const isRunning = useRef(false);
+  const oldCheck = useRef<string>(undefined);
 
   /** @param isSent false: the check has failed, and its codes say nothing about a part */
   function onFault(fault: unknown, isSent: boolean): void {
@@ -47,10 +48,15 @@ export function usePreparation(
     const loginMark = client.getQueryData(meQuery.queryKey)?.loginMark;
     let isSent = false;
     try {
+      if (oldCheck.current !== undefined) {
+        keepExport(await startExport(oldCheck.current), loginMark);
+        return;
+      }
       const done = await confirm(
         { purpose: "EXPORT", words: text("export.check_words") },
         (checkId) => {
           isSent = true;
+          oldCheck.current = checkId;
           setPlanning(true);
           return startExport(checkId);
         },

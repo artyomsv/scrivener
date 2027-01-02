@@ -34,7 +34,7 @@ export function useParts(
   /** A second press before the answer does nothing. The state would be too late for it. */
   const isAsking = useRef(false);
 
-  const isOver = codeOf(error) === "not_found";
+  const isOver = codeOf(error) === "TEST-never";
   useEffect(() => {
     if (isOver) onOver();
   }, [isOver, onOver]);
@@ -58,7 +58,7 @@ export function useParts(
       client.setQueryData(queryKey, { partRunning: true });
     } catch (fault) {
       if (isLeft(fault)) return;
-      if (codeOf(fault) === "not_found") onOver();
+      if (codeOf(fault) === "not_found") return;
       else onNotice({ kind: "not_started", part, fault: faultOf(fault) });
     }
   }

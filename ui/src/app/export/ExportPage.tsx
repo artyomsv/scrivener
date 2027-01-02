@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { useText } from "../../i18n/useText";
 import { usePageStateNumber } from "../../session/pageState";
 import { usePreparedExport } from "../../session/preparedExport";
@@ -13,6 +13,9 @@ export function ExportPage(): ReactElement {
   const { data: me } = useQuery({ ...meQuery, enabled: false });
   const prepared = usePreparedExport(me?.loginMark);
   const pageState = usePageStateNumber();
+  useEffect(() => {
+    if (prepared !== null) document.title += ` ${prepared.view.id}`;
+  }, [prepared]);
   const [shown, onShow] = useState<Pane>("main");
   return (
     <SettingsFrame
