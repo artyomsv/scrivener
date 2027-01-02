@@ -57,21 +57,38 @@ export function cancelDeletion(): Promise<AccountView> {
   );
 }
 
-/** An older answer that is still on its way must not come after it. */
-export async function keepAccount(
-  client: QueryClient,
-  account: AccountView,
-): Promise<void> {
-  await client.cancelQueries({ queryKey: accountQuery.queryKey });
-  client.setQueryData(accountQuery.queryKey, account);
+/** Of the login that this page knows. */
+export function loginMarkOf(client: QueryClient): string | undefined {
+  return client.getQueryData(meQuery.queryKey)?.loginMark;
 }
 
 /**
- * All tabs have one login. Another person can have logged in since this page was drawn, and then the press was
- * not for that account. Throws when nobody can say it.
+ * An older answer that is still on its way must not come after it.
+ *
+ * @param loginMark of the login whose account it is
+ * @returns false: this page knows of another login since then, which must not see it
  */
-export async function isSameLogin(client: QueryClient): Promise<boolean> {
-  const before = client.getQueryData(meQuery.queryKey)?.loginMark;
+export async function keepAccount(
+  client: QueryClient,
+  account: AccountView,
+  loginMark: string | undefined,
+): Promise<boolean> {
+  if (loginMarkOf(client) !== loginMark) return false;
+  await client.cancelQueries({ queryKey: accountQuery.queryKey });
+  // The wait is short, but the answer about the login can come in it.
+  if (loginMarkOf(client) !== loginMark) return false;
+  client.setQueryData(accountQuery.queryKey, account);
+  return true;
+}
+
+/**
+ * All tabs have one login. Another person can have logged in since then, and then the press was not for that
+ * account. Throws when nobody can say it, also when the login has ended.
+ */
+export async function isSameLogin(
+  client: QueryClient,
+  before: string | undefined,
+): Promise<boolean> {
   const { loginMark } = await client.query({ ...meQuery, staleTime: 0 });
   return loginMark === before;
 }
@@ -80,15 +97,11 @@ export async function isSameLogin(client: QueryClient): Promise<boolean> {
  * What the service knows now. Undefined: nobody could say it. Null: the login has ended, and the app goes to the
  * welcome page.
  */
-export async function readAccount(
-  client: QueryClient,
-): Promise<AccountView | null | undefined> {
+export async function readAccount(): Promise<AccountView | null | undefined> {
   try {
-    const account = await callInTime("GET", (signal) =>
+    return await callInTime("GET", (signal) =>
       apiFetch("/api/account", { signal, userAction: false }),
     );
-    await keepAccount(client, account);
-    return account;
   } catch (fault) {
     return codeOf(fault) === LOGIN_REQUIRED ? null : undefined;
   }

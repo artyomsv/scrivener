@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { runEach } from "../api/openedData";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
+import { whenStaying } from "./leaving";
 import { type LockCall, lockedPage, setLockedPage } from "./lockedPage";
 import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
 import { dropPageState } from "./pageState";
@@ -81,9 +82,11 @@ export function clearPage(client: QueryClient, next: () => void): void {
       flushSync(next);
     },
   ]);
-  for (const { queryKey } of asked) {
-    void client.refetchQueries({ queryKey, exact: true, type: "active" });
-  }
+  whenStaying(client, () => {
+    for (const { queryKey } of asked) {
+      void client.refetchQueries({ queryKey, exact: true, type: "active" });
+    }
+  });
 }
 
 /**

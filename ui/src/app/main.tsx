@@ -50,7 +50,7 @@ async function start(container: HTMLElement): Promise<void> {
   connectSession({ openPeriod });
   dropBrokenPath();
   const router = makeRouter();
-  registerStartReactions(queryClient, jumpWith(router));
+  registerStartReactions(queryClient, jumpWith(router, queryClient));
   listenForLocks(queryClient);
   watchServer(queryClient);
   watchVaultEnd(queryClient);

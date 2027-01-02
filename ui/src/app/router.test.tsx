@@ -741,7 +741,7 @@ describe("the return path", () => {
     const router = await open(DOCUMENT);
     await heading("Document");
     act(() => {
-      jumpWith(router)("/welcome");
+      jumpWith(router, makeQueryClient())("/welcome");
     });
     const sentence = await heading(i18n._(WELCOME));
     expect(screen.getByText("Your login ended.")).toBeTruthy();
@@ -772,7 +772,7 @@ describe("the return path", () => {
     const client = makeQueryClient();
     const router = await open(DOCUMENT, {}, client);
     await heading("Document");
-    const end = registerStartReactions(client, jumpWith(router));
+    const end = registerStartReactions(client, jumpWith(router, client));
     const me = { queryKey: READS["/api/me"] };
     const answersOfMe = () =>
       client.getQueryState(me.queryKey)?.dataUpdateCount;
@@ -818,7 +818,7 @@ describe("the return path", () => {
     const router = await open("/setup");
     await heading("Set up your vault");
     act(() => {
-      jumpWith(router)("/unlock");
+      jumpWith(router, makeQueryClient())("/unlock");
     });
     expect(router.state.location.pathname).toBe("/setup");
   });
