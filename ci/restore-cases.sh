@@ -328,9 +328,9 @@ test_lists_stop() {
   same "lists: nothing was written so far" "installation.json" "$(storage lsf -R s3:control-2/ </dev/null | xargs)"
 }
 
-# The start of the first run
-time_of_first() { # between the day and the time, what comes after the minute
-  echo "${first:0:4}-${first:4:2}-${first:6:2}$1${first:9:2}:${first:11:2}$2"
+# The start of the first run. With its seconds: the second run can begin in the same minute.
+time_of_first() { # between the day and the time, what comes after it
+  echo "${first:0:4}-${first:4:2}-${first:6:2}$1${first:9:2}:${first:11:2}:${first:13:2}$2"
 }
 
 last_copy_was() { # time
@@ -344,7 +344,7 @@ test_last_copy() {
   last_copy_was 1970-01-01T00:00:00Z
   same "lists: an old last copy stops" "last_copy_old newer_run exit 1" "$(run_restore -- lists --real)"
   # So it is when people used a restored app and its backup ran: the old bucket is not the last one any more.
-  last_copy_was "$(time_of_first T ":${first:13:2}Z")"
+  last_copy_was "$(time_of_first T Z)"
   same "lists: an old bucket that does not know the newest backup stops" \
     "newer_run exit 1 stop newer_run: $second began after the last copy. It failed, or people last used another bucket than this old one" \
     "$(run_restore -- lists --real) $(answer '^stop')"
@@ -446,9 +446,9 @@ test_restore() {
 # Each code of the script has its row in the runbook.
 test_codes() {
   local code
-  for code in $(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u); do
+  while read -r code; do
     grep -qF "\`$code" "$work/docs/runbooks/R03-restore.md" || echo "$code"
-  done
+  done < <(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u)
 }
 
 # The block of commands in R03 that has this text
@@ -468,6 +468,7 @@ delete_old_places() {
     s/OLD_BUCKETS=.*/OLD_BUCKETS='vault control vault-1 control-1 vault-2'/
     s/OLD_VOLUMES=.*/OLD_VOLUMES='postgres-data postgres-data-1'/" >"$work/delete-old"
   (
+    # shellcheck disable=SC2329 # The runbook calls it.
     stack() { docker compose "$@"; }
     cd "$work"
     # shellcheck source=/dev/null
