@@ -7,4 +7,6 @@ refs: artyomsv/scrivener#309
   log. Each upload without its original is named with the reason.
 - A file name in an export has at most 255 bytes, so each file system of Linux takes it. A sign that nobody
   sees becomes `_` in a table.
+- After a fault in the middle of a part, the connection is closed before the end of the answer is written. So
+  a slow browser does not take half a part for a whole one.
 - The feature flag `export` stays off by default, because the page is missing.

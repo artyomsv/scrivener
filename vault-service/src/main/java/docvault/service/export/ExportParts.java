@@ -18,9 +18,11 @@ import docvault.service.session.RequestVault;
 import docvault.service.storage.KeptFiles;
 import docvault.service.storage.ObjectId;
 import docvault.service.storage.StoredObjects;
+import docvault.service.web.CutAnswer;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.PacedOutput;
 import docvault.service.web.Refusal;
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -39,6 +41,7 @@ class ExportParts {
 
     private static final Duration PAUSE = Duration.ofSeconds(30);
 
+    private final CurrentVertxRequest request;
     private final CurrentUser user;
     private final RequestVault vault;
     private final ExportPlans plans;
@@ -51,6 +54,7 @@ class ExportParts {
 
     @Inject
     ExportParts(
+            CurrentVertxRequest request,
             CurrentUser user,
             RequestVault vault,
             ExportPlans plans,
@@ -60,6 +64,7 @@ class ExportParts {
             FirstFiles firstFiles,
             Sql sql,
             AccessLog log) {
+        this.request = request;
         this.user = user;
         this.vault = vault;
         this.plans = plans;
@@ -74,8 +79,8 @@ class ExportParts {
     /**
      * Takes no place and opens no key yet, so nothing stays when nobody takes the answer.
      *
-     * @return the ZIP. A fault before its first byte is a normal error answer. After it, Quarkus
-     *     cuts the connection
+     * @return the ZIP. A fault before its first byte is a normal error answer. After it, the
+     *     connection is cut
      */
     StreamingOutput of(ExportId id, int number) {
         String sub = user.requireSub();
@@ -112,6 +117,9 @@ class ExportParts {
                     });
             new PartWriter(part, damaged, filesOf(sub, plan.id()))
                     .write(first, kept, new PacedOutput(answer));
+        } catch (RuntimeException | Error e) {
+            CutAnswer.ifBegun(request.getCurrent());
+            throw e;
         } finally {
             streams.end(sub);
         }
