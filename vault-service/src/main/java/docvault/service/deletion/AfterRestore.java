@@ -96,8 +96,12 @@ public class AfterRestore {
             RestoreState state = sql.asWorker(restores::read);
             if (state.isMarked()) {
                 plan(state);
-                state = sql.asWorker(restores::read);
+            } else {
+                Collection<Found> found =
+                        targets.find(StoredDeleteList.read(list.get()).entries()).values();
+                int unused = sql.asWorker(tx -> addAll(tx, found));
             }
+            state = sql.asWorker(restores::read);
             tell(state);
             return !state.isMarked();
         } catch (DeleteListException e) {
@@ -136,6 +140,10 @@ public class AfterRestore {
         if (!restores.end(tx, confirmed.text())) {
             throw new DeleteListException(DeleteListFault.LIST_CHANGED);
         }
+        return addAll(tx, found);
+    }
+
+    private int addAll(Tx tx, Collection<Found> found) {
         int planned = 0;
         for (Found target : found) {
             if (target.task().isPresent() && addOne(tx, target.task().get(), target.isThere())) {

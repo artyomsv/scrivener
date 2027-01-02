@@ -29,7 +29,7 @@ public class RestoreDao {
 
     private static final String END =
             """
-            UPDATE ops.installation SET restored_at = NULL, confirmed_list = NULL
+            UPDATE ops.installation SET confirmed_list = NULL
              WHERE restored_at IS NOT NULL AND confirmed_list = ?
             """;
 
