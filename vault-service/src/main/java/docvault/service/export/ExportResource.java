@@ -11,8 +11,10 @@ import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -24,7 +26,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** POST /api/exports: the plan of an export. Each export needs a new fresh check. */
+/** The plan of an export. Each export needs a new fresh check. */
 @Path("/api/exports")
 @Produces(MediaType.APPLICATION_JSON)
 public class ExportResource {
@@ -55,9 +57,24 @@ public class ExportResource {
             description = "Created",
             content = @Content(schema = @Schema(implementation = ExportView.class)))
     public Response create(NewExport wanted) {
+        needsTheFlag();
+        return Response.status(Response.Status.CREATED).entity(exports.start()).build();
+    }
+
+    /** A link cannot show an error, so the page asks here first. */
+    @GET
+    @Path("/{exportId}")
+    @Needs(State.V)
+    @SpecialErrors(ErrorCode.NOT_FOUND)
+    @Operation(operationId = "exportGet")
+    public ExportState state(@PathParam("exportId") UUID exportId) {
+        needsTheFlag();
+        return exports.state(new ExportId(exportId));
+    }
+
+    private void needsTheFlag() {
         if (!features.isOn(Features.EXPORT)) {
             throw new Refusal(ErrorCode.NOT_FOUND);
         }
-        return Response.status(Response.Status.CREATED).entity(exports.start()).build();
     }
 }

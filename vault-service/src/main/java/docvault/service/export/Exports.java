@@ -71,6 +71,17 @@ class Exports {
         }
     }
 
+    /**
+     * Starts nothing. The same answer for an unknown plan, for an ended one and for a foreign one.
+     */
+    ExportState state(ExportId id) {
+        Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
+        if (plans.find(login.sub(), id).isEmpty()) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
+        }
+        return new ExportState(streams.isRunning(login.sub()));
+    }
+
     private ExportPlan plan(Tx tx, VaultRef ref, OpenVault open) {
         checks.use(tx, CheckPurpose.EXPORT);
         ExportPlan plan = ExportPlan.of(originals.all(tx, ref, open), limits.partBytes());

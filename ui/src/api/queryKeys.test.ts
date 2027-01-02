@@ -37,7 +37,7 @@ const READS_WITH_POST = [
 
 /** A GET without a query: a page load, the polling, or a file that is no JSON (part 08, section 3.6). */
 const NO_QUERY =
-  /^\/api\/(auth\/.*|changes|exports\/.*|.*\/content|.*\/image)$/;
+  /^\/api\/(auth\/.*|changes|exports\/.*\/parts\/.*|.*\/content|.*\/image)$/;
 
 type Reads = Readonly<Record<string, readonly [string, string]>>;
 
@@ -101,6 +101,7 @@ it("the second part is a kind of /api/changes, or a list that has no notice", ()
   expect([...others]).toEqual([
     "public_config",
     "me",
+    "export",
     "ai_provider",
     "corpus",
     "access_log",

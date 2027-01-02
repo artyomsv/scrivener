@@ -375,3 +375,7 @@ msgstr "Your vault and your documents are not affected."
 #. js-lingui-explicit-id
 msgid "unlock.files_wait"
 msgstr "{count, plural, one {# file waits to be sent. It goes} other {# files wait to be sent. They go}} on after the unlock."
+
+#. js-lingui-explicit-id
+msgid "unlock.export_waits"
+msgstr "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part, if the list is still valid."

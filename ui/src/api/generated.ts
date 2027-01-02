@@ -162,6 +162,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/exports/{exportId}/parts/{part}": {
         parameters: {
             query?: never;
@@ -629,6 +645,9 @@ export interface components {
             /** Format: int32 */
             number: number;
         };
+        ExportState: {
+            partRunning: boolean;
+        };
         ExportView: {
             endsAt: components["schemas"]["Instant"];
             id: components["schemas"]["UUID"];
@@ -953,6 +972,7 @@ export type DuplicateDecision = components['schemas']['DuplicateDecision'];
 export type DuplicateKind = components['schemas']['DuplicateKind'];
 export type DuplicateView = components['schemas']['DuplicateView'];
 export type ExportPart = components['schemas']['ExportPart'];
+export type ExportState = components['schemas']['ExportState'];
 export type ExportView = components['schemas']['ExportView'];
 export type FilingChange = components['schemas']['FilingChange'];
 export type FilingState = components['schemas']['FilingState'];
@@ -1324,6 +1344,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportView"];
+                };
+            };
+        };
+    };
+    exportGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportState"];
                 };
             };
         };

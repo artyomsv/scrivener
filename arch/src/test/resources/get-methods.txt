@@ -22,6 +22,7 @@
 /api/documents/{documentId}   access log line
 # The same line for the document and the session, and an alarm for a file that somebody changed.
 /api/documents/{documentId}/content   access log line
+/api/exports/{exportId}   no effect
 # An alarm for a file that somebody changed.
 /api/exports/{exportId}/parts/{part}   access log line
 /api/periods         no effect

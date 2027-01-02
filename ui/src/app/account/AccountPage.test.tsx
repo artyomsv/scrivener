@@ -98,8 +98,16 @@ describe("before the deletion", () => {
     },
   );
 
-  it("offers no export as long as its page does not exist", async () => {
+  it("offers the export with its flag, and says that it does not have everything", async () => {
     flags("account-deletion", "export");
+    await openAccount();
+    const link = await screen.findByRole("link", { name: "Export first" });
+    expect(link.getAttribute("href")).toBe("/settings/export");
+    expect(pageText()).toContain("The export does not have everything yet.");
+    expect(pageText()).not.toContain("cannot export everything at once");
+  });
+
+  it("offers no export without its flag", async () => {
     await openAccount();
     await screen.findByText("Take your documents with you first.");
     expect(pageText()).toContain("The app cannot export everything at once");
