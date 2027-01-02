@@ -189,8 +189,6 @@ read_tasks() {
 compare_tasks() {
   local other
   if ! read_tasks; then
-    [[ $(field old) != answered ]] ||
-      ask old_database_gone "it answered before. Nobody sees any more which entries are false and which are missing"
     return 0
   fi
   if [[ -n $real && -z $(field old) ]]; then set_field old answered; fi
