@@ -3,7 +3,8 @@
 # the databases docvault and keycloak with their roles, and the buckets. It makes only what is
 # missing, so it can be repeated. It runs in the image ops-tools.
 # PostgreSQL: the superuser, with the PG* variables of libpq. S3: DOCVAULT_S3_ENDPOINT and the key
-# "admin"; RCLONE_CA_CERT is the CA. DOCVAULT_S3_BUCKET_VAULT and ..._CONTROL: other names after a restore. The passwords are files in the folder DOCVAULT_SECRETS.
+# "admin"; RCLONE_CA_CERT is the CA. DOCVAULT_S3_BUCKET_VAULT and ..._CONTROL: other names after a restore.
+# The passwords are files in the folder DOCVAULT_SECRETS.
 set -euo pipefail
 umask 077
 
