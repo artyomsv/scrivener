@@ -170,10 +170,10 @@ class AccountDeletionStopsTest {
 
         assertEquals(Set.of(), account.linkedTables(), place);
         assertEquals(AccountPlaces.LOG, account.tables(), place);
-        assertEquals(others, AccountPlaces.bucket(server), place);
         assertEquals(1, account.entries(task).size(), place);
         assertEquals("login false", "login " + account.hasLogin(), place);
         assertEquals("", otherBefore.changes(other.content()), place);
+        assertEquals(others, AccountPlaces.bucket(server), place);
         assertTrue(other.hasLogin(), place);
         return stops.place();
     }
