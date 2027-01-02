@@ -12,6 +12,8 @@ import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.deletion.AccountRound;
 import docvault.service.deletion.DeletionRound;
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import docvault.service.document.UploadRows;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestFlag;
@@ -44,6 +46,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * T-DOC-13: two people log in at the real Keycloak, and each has a record of each kind and a file
@@ -163,6 +167,43 @@ class AccountDeletionTest {
         afterTheCancel.assertSame();
         assertEquals(records, opened(staying));
         kept.assertSame();
+    }
+
+    /** Each of them must be red. */
+    @ParameterizedTest
+    @EnumSource(
+            value = Fault.class,
+            names = {"THE_CANCEL_COMES_BACK", "A_ROW_OF_THE_OTHER_USER"})
+    void aPlantedFaultIsFound(Fault fault) throws Exception {
+        boolean isCancel = fault == Fault.THE_CANCEL_COMES_BACK;
+        Person other = logIn(isCancel ? "TEST-user-45" : "TEST-user-47");
+        Person person = logIn(isCancel ? "TEST-user-46" : "TEST-user-48");
+        users.asUser(
+                other.places().sub(),
+                tx ->
+                        tx.update(
+                                """
+                                INSERT INTO vault.idempotency_key
+                                  (sub, key_hash, route, body_check, record_id, expires_at)
+                                VALUES (current_setting('docvault.sub'), sha256('TEST-key'),
+                                        'POST /api/test', sha256('TEST-body'), gen_random_uuid(),
+                                        now() + interval '1 day')
+                                """,
+                                _ -> {}));
+        Kept kept = new Kept(other);
+        Planted.plant(fault, other.places().sub());
+        try {
+            assertEquals("PLANNED", ask(person));
+            if (isCancel) {
+                person.browser().send("DELETE", PATH, "", headers().toArray(String[]::new));
+            }
+            letTheWaitPass(person);
+            Kept cancelled = isCancel ? new Kept(person) : kept;
+            runToTheEnd(person);
+            cancelled.assertSame();
+        } finally {
+            Planted.plant(Fault.NONE, "");
+        }
     }
 
     private Person logIn(String name) throws Exception {

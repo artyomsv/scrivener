@@ -5,6 +5,8 @@ import docvault.service.db.ChangeSink;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.deletion.dao.AccountStepDao;
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
@@ -136,7 +138,9 @@ class AccountEnd {
     /** The line of the round names only its first fault, so each try has a line of its own. */
     private void askKeycloak(DeletionTask task) {
         try {
-            logins.accept(task);
+            if (!Planted.is(Fault.WITHOUT_LOGIN)) {
+                logins.accept(task);
+            }
         } catch (RuntimeException e) {
             LoginDeletionFault fault =
                     e instanceof LoginDeletionException known
@@ -167,7 +171,9 @@ class AccountEnd {
             throw new MissingEntryException();
         }
         try {
-            sql.asKnownUser(task, tx -> steps.delete(tx, task.id()));
+            if (!Planted.is(Fault.WITHOUT_LISTED)) {
+                sql.asKnownUser(task, tx -> steps.delete(tx, task.id()));
+            }
         } finally {
             // A request that was on its way at the step LOGIN can have made one. Also after a
             // fault, because a commit can work and still give one.

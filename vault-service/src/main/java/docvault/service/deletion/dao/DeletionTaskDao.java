@@ -199,6 +199,9 @@ public class DeletionTaskDao {
 
     /** False also when there is no such task. */
     public boolean isCancelled(Tx tx, UUID task) {
+        if (Planted.is(Planted.Fault.THE_CANCEL_COMES_BACK)) {
+            return false;
+        }
         return tx.one(IS_CANCELLED, statement -> statement.setObject(1, task), row -> row.getInt(1))
                 .isPresent();
     }

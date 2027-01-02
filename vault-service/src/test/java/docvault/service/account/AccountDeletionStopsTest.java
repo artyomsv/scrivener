@@ -13,6 +13,8 @@ import docvault.service.db.UserRows;
 import docvault.service.deletion.AccountTasks;
 import docvault.service.deletion.DeletionProcesses;
 import docvault.service.deletion.DeletionRound;
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
@@ -151,6 +153,21 @@ class AccountDeletionStopsTest {
                         .toList(),
                 stops);
         assertEquals(List.of(), other.entries(""), "the delete list names the other account");
+    }
+
+    /** Each of them must be red. */
+    @ParameterizedTest
+    @EnumSource(
+            value = Fault.class,
+            mode = EnumSource.Mode.EXCLUDE,
+            names = {"NONE", "THE_CANCEL_COMES_BACK"})
+    void aPlantedFaultIsFound(Fault fault) throws Exception {
+        Planted.plant(fault, other.sub());
+        try {
+            aNewProcessFinishesWhatAStopLeft(Way.AT_ONCE);
+        } finally {
+            Planted.plant(Fault.NONE, "");
+        }
     }
 
     /** Gives the place of the stop, or an empty text when the work came to its end before it. */

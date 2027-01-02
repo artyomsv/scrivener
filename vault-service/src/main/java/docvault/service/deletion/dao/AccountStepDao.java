@@ -84,6 +84,13 @@ public class AccountStepDao {
 
     /** False when the task is cancelled, not due or already started. */
     public boolean lockOut(Tx tx, UUID task) {
+        if (Planted.is(Planted.Fault.THE_CANCEL_COMES_BACK)) {
+            return change(
+                    tx,
+                    LOCK_OUT.replace("('PLANNED',", "('CANCELLED', 'PLANNED',")
+                            .replace("state = 'RUNNING'", "state = 'RUNNING', finished_at = NULL"),
+                    task);
+        }
         return change(tx, LOCK_OUT, task);
     }
 

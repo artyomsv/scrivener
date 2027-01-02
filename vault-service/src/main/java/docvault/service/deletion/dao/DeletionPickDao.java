@@ -35,8 +35,15 @@ public class DeletionPickDao {
 
     /** The next tasks whose time has come, after the given ID. */
     public List<TaskRow> due(Tx tx, UUID after, int most) {
+        String due = DUE;
+        if (Planted.is(Planted.Fault.NO_START_AFTER_A_STOP)) {
+            due = DUE.replace("WHERE ", "WHERE step <> 'LOCKED_OUT' AND ");
+        }
+        if (Planted.is(Planted.Fault.THE_CANCEL_COMES_BACK)) {
+            due = DUE.replace("('PLANNED',", "('CANCELLED', 'PLANNED',");
+        }
         return tx.list(
-                DUE,
+                due,
                 statement -> {
                     statement.setObject(1, after);
                     statement.setInt(2, most);

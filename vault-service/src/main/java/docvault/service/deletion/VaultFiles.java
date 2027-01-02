@@ -2,6 +2,8 @@ package docvault.service.deletion;
 
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import docvault.service.storage.DueFile;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.ObjectStore;
@@ -63,7 +65,9 @@ final class VaultFiles {
         ObjectStoreException failure = null;
         for (DueFile file : due) {
             try {
-                store.get().deleteAllVersions(file.name());
+                if (!Planted.is(Fault.WITHOUT_OBJECTS)) {
+                    store.get().deleteAllVersions(file.name());
+                }
                 gone.add(file);
             } catch (ObjectStoreException e) {
                 failure = e;
