@@ -74,12 +74,7 @@ function WaitingExport(): ReactElement | null {
   const text = useText();
   const { data: me } = useQuery({ ...meQuery, enabled: false });
   if (usePreparedExport(me?.loginMark) === null) return null;
-  return (
-    <div className={styles["reason"]}>
-      <p>{text("unlock.export_waits")}</p>
-      <button type="button">Download: part 2</button>
-    </div>
-  );
+  return <p className={styles["reason"]}>{text("unlock.export_waits")}</p>;
 }
 
 const WORDS = {

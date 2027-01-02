@@ -538,7 +538,7 @@ msgstr "Not loaded yet"
 
 #. js-lingui-explicit-id
 msgid "export.started_at"
-msgstr "Done at {time}"
+msgstr "Started at {time}"
 
 #. js-lingui-explicit-id
 msgid "export.download"
