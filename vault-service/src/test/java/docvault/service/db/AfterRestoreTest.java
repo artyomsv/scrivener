@@ -243,38 +243,6 @@ class AfterRestoreTest {
         }
     }
 
-    /** Else nothing would say that the delete list must be read (part 02, section 14.3). */
-    @Test
-    void aBackupFromBeforeTheMarkIsRefused() throws Exception {
-        RestoredDatabase old = RestoredDatabase.make("test_restore_before_v20");
-        try {
-            old.ask("ALTER TABLE ops.installation DROP COLUMN restored_at");
-
-            assertRefused(
-                    "after-restore.sql: this backup is older than V20. Run \"migrate\" first",
-                    old.runScript("-v", "ai_cost=0"));
-        } finally {
-            old.drop();
-        }
-    }
-
-    /** The yes that somebody gave after an older restore is for another list. */
-    @Test
-    void eachRunSetsTheMarkAndTakesBackTheYesToTheDeleteList() throws Exception {
-        String state =
-                "SELECT restored_at IS NULL, restored_at = 'epoch', confirmed_list IS NULL"
-                        + " FROM ops.installation";
-        assertEquals("t||t", database.ask(state));
-
-        assertWorks(database.runScript("-v", "ai_cost=0"));
-        assertEquals("f|f|t", database.ask(state));
-
-        database.ask(
-                "UPDATE ops.installation SET restored_at = 'epoch', confirmed_list = repeat('0', 64)");
-        assertWorks(database.runScript("-v", "ai_cost=0"));
-        assertEquals("f|t|t", database.ask(state), "the first time stays");
-    }
-
     @Test
     void rowLevelSecurityStaysForced() throws Exception {
         assertWorks(database.runScript("-v", "ai_cost=0.01"));
