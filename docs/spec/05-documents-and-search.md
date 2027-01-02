@@ -1526,7 +1526,7 @@ A document whose record has a format that this version does not know stops part 
 - A change that is seen before the first byte of the file leaves only this file out. A file that became longer is always seen there, because S3 tells its size first. A file in a ZIP cannot be taken back, so a change that is seen later cuts the connection. The plan remembers this upload, and the next try of the same part names it in `missing.csv`. Each changed file gives the alarm `object_changed`.
 - S3 that does not answer is no changed file. Before the first byte of the ZIP the answer is `service_unavailable`, later the connection is cut. The person tries the part again.
 - The first bytes go to the browser only after about 64 KiB. So a fault in the first small files can still have its usual code. In part 1 the tables count too: with some hundred documents, a fault of the first original cuts the connection.
-- The flag `export` stays off until the conditions at P26 (08) are true. One of them: a search in the test stack has shown that no part leaves a file on a disk of a container (artyomsv/scrivener#308).
+- The flag `export` stays off until the conditions at P26 (08) are true. Two of them are shown by each run of `images gate`: no part leaves a file on a disk of a container of the local stack (T-DOC-22), and the export opens without the app (T-DOC-11).
 
 ### 18.3 Format rules
 

@@ -38,6 +38,7 @@ final class ExportText {
                 "dann steht der Grund in \"original_missing\".",
                 "Jede Datei, die Sie in den letzten 12 Monaten hochgeladen haben, hat eine"
                         + " Zeile \"Datei gespeichert\" in \"text_de\".",
+                "Dort ist \"record\" die ID des Uploads.",
                 "Jede Zeile soll mit OK beginnen."),
         ENGLISH(
                 "Parts (ZIP files) of this export",
@@ -62,6 +63,7 @@ final class ExportText {
                 "the reason is in \"original_missing\".",
                 "Each file that you uploaded in the last 12 months has a line \"File"
                         + " stored\" in \"text_en\".",
+                "There, \"record\" is the ID of the upload.",
                 "Each line should end with OK.");
 
         private final String parts;
