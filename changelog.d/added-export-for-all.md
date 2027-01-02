@@ -16,3 +16,7 @@ refs: artyomsv/scrivener#14
 - **An operator who has set `DOCVAULT_FEATURES_EXPORT` or `docvault.features.export` takes it out before the
   update**, also with the value `false`. Else the service does not start and writes `feature_unknown`. Without
   this name in the configuration there is nothing to do.
+- The same is true for two flags that are gone since the set-up and the unlock page: `setup-steps` and
+  `unlock-page` (`DOCVAULT_FEATURES_SETUP_STEPS`, `DOCVAULT_FEATURES_UNLOCK_PAGE`).
+- If the version before is started again, it has the page only with its flag `export`, which is off without a
+  word in the configuration. No data is lost. Take the name out again before the next update.

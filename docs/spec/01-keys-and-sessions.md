@@ -1220,7 +1220,7 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 | **Password app or browser extension** that is bad or hacked; another app that reads the clipboard | Read the vault code, and use it until it is replaced | Open the vault without the Keycloak login | Second factor for the login. Advice: keep the one-time codes in another app (FR-11). The CSP does not stop an extension |
 | **Person who can open the password app** of the user, on a device or through its cloud account | Has the vault code. If the login password and the one-time codes are there too: open the vault | Open the vault with the code alone | Same advice. Section 17, case B |
 | **Lost device**, locked | Nothing without the PIN or biometrics of the device and of the password app. The login is a second step | - | Section 17, case B |
-| Lost device with an **open** vault | As stolen cookies, until L01 | - | Idle end; "Lock everywhere" from another device |
+| Lost device with an **open** vault | As stolen cookies, until L01. If the page shows the list of a prepared export: also load all its parts while the vault is open, because the next part needs no new check (05, section 18.1) | - | Idle end; "Lock everywhere" from another device |
 | Keycloak admin | Reset the login, log in as the user | Open the vault. Can start an account deletion, which waits 7 days | Two steps; L07 |
 | Another user of the app | Nothing | - | DAO, row-level security, key per vault |
 | Person who changes the web app or a script in our origin | Read the vault code or the recovery key when the user enters it, and use it until it is replaced | - | One origin, strict CSP, signed images. Named in 4.2 |

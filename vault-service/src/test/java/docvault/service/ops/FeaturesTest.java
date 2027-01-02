@@ -115,10 +115,16 @@ class FeaturesTest {
                 inFile(Map.of("docvault.features.test-flag", "true")).check(LaunchMode.NORMAL));
     }
 
-    /** The export needs no flag any more. An operator who has it on reads so at the next start. */
-    @Test
-    void theOldFlagOfTheExportStopsTheStart() {
-        Map<String, String> values = Map.of("DOCVAULT_FEATURES_EXPORT", "true");
+    /** These flags are gone. The changelog tells the operator to take the names out. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "DOCVAULT_FEATURES_EXPORT",
+                "DOCVAULT_FEATURES_SETUP_STEPS",
+                "DOCVAULT_FEATURES_UNLOCK_PAGE"
+            })
+    void aFlagThatIsGoneStopsTheStart(String name) {
+        Map<String, String> values = Map.of(name, "false");
         Features features =
                 new Features(new SmallRyeConfigBuilder().withSources(environment(values)).build());
 
