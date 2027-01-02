@@ -12,8 +12,8 @@ enum LogText {
     VAULT_LOCKED("Tresor gesperrt", "Vault locked"),
     RECOVERY_KEY_USED("Wiederherstellungsschlüssel verwendet", "Recovery key used"),
     OLD_METHOD_USED(
-            "Alter, schon ersetzter Schlüssel verwendet. Ersetzen Sie ihn wieder",
-            "An old key was used that you had replaced. Replace it again"),
+            "Schlüssel verwendet, der seit einer Wiederherstellung als alt gilt. Ersetzen Sie ihn",
+            "A key was used that counts as an old one after a restore. Replace it"),
     METHOD_ADDED("Schlüssel hinzugefügt", "Key added"),
     METHOD_REMOVED("Schlüssel entfernt", "Key removed"),
     VAULT_CODE_REPLACED("Tresorcode ersetzt", "Vault code replaced"),

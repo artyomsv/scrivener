@@ -144,14 +144,14 @@ class DeleteListWatch {
         if (names.files().size() > StoredDeleteList.MOST_FILES) {
             notChecked(DeleteListFault.TOO_MANY_FILES, Optional.empty());
         }
-        List<DeleteListException> faults = new ArrayList<>();
+        DeleteListLook look = new DeleteListLook(stored);
         Set<UUID> wrong = new HashSet<>();
         int alarms = 0;
         for (DeleteListFile file : names.files()) {
             if (!canWork()) {
                 return WITHOUT_THE_LOCK;
             }
-            Optional<StoredEntry> found = read(stored, file, faults).filter(this::isFalse);
+            Optional<StoredEntry> found = look.read(file).filter(this::isFalse);
             if (found.isPresent()) {
                 wrong.add(file.name());
                 if (alarms < MOST_ALARMS && told.add(file.name())) {
@@ -160,30 +160,15 @@ class DeleteListWatch {
                 }
             }
         }
-        // An entry that is gone and comes back later is a new alarm.
-        told.retainAll(wrong);
-        if (!faults.isEmpty()) {
-            notChecked(faults.getFirst().fault(), faults.getFirst().entry());
-        }
+        // An entry that is gone and comes back later is a new alarm. One that S3 did not give out
+        // in this look is not gone.
+        told.removeIf(name -> !wrong.contains(name) && !look.isUnread(name));
+        look.first().ifPresent(bad -> notChecked(bad.fault(), Optional.of(bad.entry())));
         SafeLog.info(
                 LogEvent.DELETE_LIST_CHECKED,
                 new NumberField(NumberField.Name.COUNT, names.files().size()),
                 new NumberField(NumberField.Name.WITH_TARGET, wrong.size()));
-        return DAY;
-    }
-
-    /** One bad file must not hide the others. Empty also when the file is gone since then. */
-    private static Optional<StoredEntry> read(
-            DeleteList stored, DeleteListFile file, List<DeleteListException> faults) {
-        try {
-            return StoredDeleteList.bytes(stored, file)
-                    .map(bytes -> StoredEntry.parse(file.name(), bytes));
-        } catch (DeleteListException e) {
-            if (faults.isEmpty()) {
-                faults.add(e);
-            }
-            return Optional.empty();
-        }
+        return look.hasStoreFault() ? AFTER_A_FAULT : DAY;
     }
 
     /**

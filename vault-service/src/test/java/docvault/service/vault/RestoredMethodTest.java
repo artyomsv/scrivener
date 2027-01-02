@@ -155,6 +155,22 @@ class RestoredMethodTest {
         assertTrue(plan.isReady());
     }
 
+    /** The wrong person asked, or the recovery key was found. What the delete list says stays. */
+    @Test
+    void theOperatorCanTakeThePermitBack() throws Exception {
+        addEntry(CODE);
+        startTheService();
+        assertWorks("old ones now: 1", database.permitOldMethods(user));
+        permitted(unlock(user, CODE));
+
+        assertWorks("permits taken back: 1", database.takePermitBack(user));
+        assertWorks("permits taken back: 0", database.takePermitBack(user));
+
+        assertRefused(ErrorCode.UNLOCK_FAILED, unlock(user, CODE));
+        permitted(unlock(user, PAPER));
+        assertEquals(List.of("UNLOCK_METHOD NEW PLANNED t"), texts(user, TASKS));
+    }
+
     @Test
     void thePermitNeedsAnOldMethodAndTheSuperuser() throws Exception {
         startTheService();

@@ -163,6 +163,11 @@ public final class RestoredDatabase {
         return permitOldMethodsAs(SUPERUSER, sub);
     }
 
+    /** The same script takes its permit back. */
+    public ExecResult takePermitBack(String sub) throws IOException, InterruptedException {
+        return psql(SUPERUSER, name, "-v", "sub=" + sub, "-v", "back=yes", "-f", PERMIT_INSIDE);
+    }
+
     public ExecResult permitOldMethodsAs(String role, String sub)
             throws IOException, InterruptedException {
         return psql(role, name, "-v", "sub=" + sub, "-f", PERMIT_INSIDE);

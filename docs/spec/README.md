@@ -755,7 +755,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s, and at once after a person deleted a document or an upload | Next steps of deletion tasks |
 | `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
-| `DeleteListWatch` | 1 hour after the start, then daily | Look for entries of the delete list whose target lives (02, section 14.3). It only raises an alarm |
+| `DeleteListWatch` | 1 hour after the start, then daily. After a fault of S3 again after 1 hour | Look for entries of the delete list whose target lives (02, section 14.3). It only raises an alarm |
 | `AccountsScopeWatch` | at the start, then daily, only with the flag `account-deletion` | Look if the client that deletes a login has the scope for it (09, section 11.1) |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |

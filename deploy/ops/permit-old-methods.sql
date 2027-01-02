@@ -10,8 +10,11 @@
 -- person has replaced them. Somebody else who knows an old code can then open the vault too, with the
 -- login of the person. So first make sure that the right person asks.
 --
--- It deletes nothing and opens nothing. It works only for a vault that has an old method already. A second
+-- It deletes no method and opens nothing. It works only for a vault that has an old method already. A second
 -- run changes nothing.
+--
+-- With "-v back=yes" it takes its own permit back: the methods that only this script made old ones are good
+-- again, and the old one of the delete list is refused again. It does not lock a vault that is open.
 
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
@@ -38,9 +41,19 @@ BEGIN
   END IF;
 END $$;
 
+-- "after_restore" is true only for the tasks that the service made from the delete list.
+\if :{?back}
+WITH gone AS (
+  DELETE FROM vault.deletion_task t
+   USING vault.unlock_method m
+   WHERE t.sub = current_setting('docvault.sub') AND t.target_type = 'UNLOCK_METHOD'
+     AND t.state = 'PLANNED' AND NOT t.after_restore AND m.id = t.target_id AND m.state = 'ACTIVE'
+  RETURNING 1)
+SELECT 'permits taken back: ' || count(*) AS changed FROM gone \gset
+\else
 WITH added AS (
   INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id, state, after_restore)
-  SELECT gen_random_uuid(), v.owner_sub, v.id, 'UNLOCK_METHOD', m.id, 'PLANNED', true
+  SELECT gen_random_uuid(), v.owner_sub, v.id, 'UNLOCK_METHOD', m.id, 'PLANNED', false
     FROM vault.vault v
     JOIN vault.unlock_method m ON m.vault_id = v.id
    WHERE v.owner_sub = current_setting('docvault.sub') AND m.state = 'ACTIVE'
@@ -48,8 +61,9 @@ WITH added AS (
                       WHERE t.vault_id = v.id AND t.target_type = 'UNLOCK_METHOD'
                         AND t.target_id = m.id AND t.state IN ('PLANNED', 'RUNNING'))
   RETURNING 1)
-SELECT count(*) AS added FROM added \gset
+SELECT 'methods that count as old ones now: ' || count(*) AS changed FROM added \gset
+\endif
 
 COMMIT;
-\echo 'permit-old-methods.sql: methods that count as old ones now:' :added
+\echo 'permit-old-methods.sql:' :changed
 \echo 'permit-old-methods.sql: done'

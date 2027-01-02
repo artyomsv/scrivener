@@ -302,7 +302,7 @@ There is no automatic repair. The operator looks for the reason and restores the
 
 **After a restore of an old backup**, a removed method is in the list again. We call it an **old method**. Somebody else may know it: this can be the reason why the user replaced it. Three facts limit what the service can do:
 
-- **The newer method is not in the backup.** It opens nothing in the restored database, and no one can add it from outside: its public key and its sealed vault key are gone.
+- **The newer method does not work.** Mostly it is not in the backup: its public key and its sealed vault key are gone, and no one can add them from outside. If the backup was made in the middle of the replacement, the newer one is there as `ENROLLED`. It opens nothing either (6.3, rule 3), and only an open vault can end its replacement.
 - **Only an open vault can delete a method for good.** The check value of the list needs the vault key, and so does a key change. The row must stay until then, else each unlock gives `method_list_damaged`.
 - **So the old method can be the only one that still opens the papers.** Who refuses it in each case can lock a person out for ever. Who permits it in each case gives the vault back to somebody who knows the old code.
 
@@ -311,7 +311,7 @@ There is no automatic repair. The operator looks for the reason and restores the
 1. **An `ACTIVE` old method is refused while the vault has another `ACTIVE` method that is no old one.** The answer is `unlock_failed`, as in section 8.3, step 5. It holds for the unlock and for each fresh check.
 2. **When each `ACTIVE` method of the vault is an old one, all of them work**, and the person gets a word about it: `OLD_METHOD_USED` in the access log at each unlock, with its words in German and English in the log file of the export, and `afterRestore: "PERMITTED"` at the method in `GET /api/vault` (part 03, section 9).
 3. An old method that is not `ACTIVE` is refused in each case. It can only end a replacement, and that needs an open vault, so nobody is locked out.
-4. **A refusal deletes nothing.** The row and its sealed vault key stay, so a refusal can be taken back. This is what the operator does for a person who does not have the other method any more: `deploy/ops/permit-old-methods.sql` makes each method of this one vault an old one, and then rule 2 holds (runbook R05, section 8).
+4. **A refusal deletes nothing.** The row and its sealed vault key stay, so a refusal can be taken back. This is what the operator does for a person who does not have the other method any more: `deploy/ops/permit-old-methods.sql` makes each `ACTIVE` method of this one vault an old one, and then rule 2 holds (runbook R05, section 8). With `back=yes` the script takes this back. A method that the person never replaced counts as an old one too then, so the words of rule 2 say "counts as an old one" and not "you had replaced it".
 5. The task ends only with the row: when a key change removes the method (16.1, step 10), or with the deletion of the account. It can wait for months, so neither the start nor the ready path waits for it, and no alarm comes for its age.
 
 | Case after the restore | What happens |
@@ -320,8 +320,10 @@ There is no automatic repair. The operator looks for the reason and restores the
 | The recovery key was replaced | The old key is refused. The vault code opens the vault |
 | Both were replaced | Both old ones work, with the word of rule 2. The newer ones are gone. As soon as the user has replaced one of them, rule 1 refuses the other one |
 | One was replaced and the person lost the other one since then | The old one is refused, and nothing opens the vault. The papers are not lost: the operator looks who asks, and permits the old one (rule 4) |
+| The backup was made in the middle of a replacement: the newer one is there as `ENROLLED` | The old one is refused while the other kind works. **Who has only the newer one cannot open the vault.** The script of rule 4 does not help, because it permits only `ACTIVE` methods. The old one or the other kind is needed. Else the owner looks for a newer backup |
 | A method was removed and not replaced | This cannot happen in an `ACTIVE` vault (6.3, rule 2). An unfinished method was removed: rule 3 |
 | Somebody else holds the old code | With rule 1 it opens nothing. With rule 2 this person can open the vault until the user has replaced the code, but needs the login with its second factor too, and the user sees each use in the access log |
+| Somebody has the old code, the login with its second factor **and** can write into the bucket `control` | This person can turn the refusal off: with a false entry for the other method, each method is an old one after the restore, and rule 2 permits the old code. The entry works only after the yes of a person to the list (part 02, section 14.3). So after an attack the operator compares the two lists first (part 09, section 21, step 7) |
 | Somebody has the old code and a copy of the old database | This copy opens, as it did before. No rule of the service changes that |
 
 **Why not another rule:**
