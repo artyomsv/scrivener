@@ -113,7 +113,8 @@ differs                 ein neueres Lesen hat etwas anderes gefunden. In der
 access-log.csv: "text_de" und "text_en" sagen, was geschehen ist. Jede Datei,
 die Sie in den letzten 12 Monaten hochgeladen haben, hat eine Zeile "Datei
 gespeichert" in "text_de". Dort ist "record" die ID des Uploads. In einer Zeile
-über ein Dokument ist es die ID aus documents.csv.
+über ein Dokument ist es die ID aus documents.csv. Ein gelöschtes Dokument steht
+nicht mehr in documents.csv.
 
 
 5. DIE DATEIEN PRÜFEN
@@ -251,7 +252,7 @@ differs                 a newer reading found something else. The table has only
 access-log.csv: "text_de" and "text_en" say what happened. Each file that you
 uploaded in the last 12 months has a line "File stored" in "text_en". There,
 "record" is the ID of the upload. In a line about a document it is the ID of
-documents.csv.
+documents.csv. A document that you deleted is no longer in documents.csv.
 
 
 5. CHECK THE FILES
