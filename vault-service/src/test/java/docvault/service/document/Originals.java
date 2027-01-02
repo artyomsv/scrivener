@@ -11,6 +11,7 @@ import docvault.service.storage.TestFiles;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -60,6 +61,12 @@ public final class Originals {
     public static void change(MemoryStore store, TestUsers users, String sub, Ids ids, int place) {
         ObjectName name = UploadRows.fileName(users, sub, ids.upload().toString());
         store.files.get(name)[place] ^= 1;
+    }
+
+    /** Makes the locked file in S3 longer, or shorter with a number below zero. */
+    public static void resize(MemoryStore store, TestUsers users, String sub, Ids ids, int more) {
+        ObjectName name = UploadRows.fileName(users, sub, ids.upload().toString());
+        store.files.computeIfPresent(name, (_, file) -> Arrays.copyOf(file, file.length + more));
     }
 
     /** The storage keeps its files in the memory, and the next tests need this memory. */

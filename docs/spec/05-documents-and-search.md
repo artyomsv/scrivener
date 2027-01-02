@@ -285,7 +285,7 @@ public interface DeleteList {
   - A download needs no new limit: each wait for bytes of S3 ends after 10 s, and the answer is `service_unavailable` or a cut. The code reads from S3 only when the client has taken the parts before. So the wait for the person does not count here either.
 - **Connections.** Each client of S3 has max 50 connections at the same time, the default of the AWS library 2.61.1. A `put` holds one as long as the browser sends, so 50 slow uploads of all users together take all of them. The next call waits max 10 s for a free one, and then it is `service_unavailable`.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
-- `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
+- `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. For a file of a vault, `maxBytes` is the exact size of its row. So a longer file is a changed file (section 4) and never `service_unavailable`, which would tell the person to try again for ever. An early `close` cuts the connection and does not load the rest.
 - `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
 
 **A download waits for each write.** The code reads one part of max 64 KiB and writes it. It reads the next part only when the queue of the connection to the client is not full, so the memory holds only a few parts. For the browser, a `StreamingOutput` of Quarkus REST waits like this, but only together with `PacedOutput` (below). Memory per download: max 8 MiB (T), also when the client takes nothing. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
@@ -1392,10 +1392,11 @@ Two histories are different things: 9.3 is the history of one value inside one d
 | Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again. It overwrites these keys at each end of the part: done, a fault, or the browser went away |
 | Running part after the end of its plan | May finish too, for the same reason: after 4 h, "Lock everywhere", the logout or the deletion of the account. The next part is `not_found` then, or `vault_locked` while the vault is locked. After the deletion of the account, the part gets only what S3 still has |
 | Parallel | One part stream per user, else `too_many_requests` with `Retry-After: 30`. While one runs, `POST /api/exports` gives `state_conflict` and uses no check |
+| A part that starts while a new plan is made | Only with two tabs at the same moment. The part ends well. The new plan takes the place of the old one, so the next part of the old plan is `not_found` |
 | When the place is free again | At each end of the stream. The service sees at its next write that a browser went away |
 | Repeat | Each part can be loaded again |
 
-**A part and the other work.** A part takes none of the places for uploads (L14), and it is no download of one original (section 4). So a person can work on while it runs, and only a second part and a new export wait. A part holds one thread and one connection to S3, and no connection to the database. `web` cuts a browser that takes nothing for 60 s (the default of nginx, [not tested](../UNVERIFIED.md)). The planned limit for downloads of one original (artyomsv/scrivener#1338) shall not count a part.
+**A part and the other work.** A part takes none of the places for uploads (L14), and it is no download of one original (section 4). So a person can work on while it runs, and only a second part and a new export wait. A part holds one thread and one connection to S3, and no connection to the database. `web` cuts a browser that takes nothing for 60 s (the default of nginx, [not tested](../UNVERIFIED.md)). The planned limit for downloads of one original (artyomsv/scrivener#1338) shall not count a part. There is no limit for the parts of all users together: each user can hold one thread and one connection to S3. L88 is no such limit, because a part goes on after the end of its plan.
 
 **A part writes no line in the access log.** `EXPORT_STARTED` stands for all parts of its export, and README, section 18, has no action for one of them. Only a file that somebody changed gives a line `SECURITY_ALARM`, with the ID of its upload.
 
@@ -1446,7 +1447,7 @@ all parts
 | `record_content_damaged`, `old_key_missing` | Its record does not open any more |
 | `file_damaged` | Its file is lost in S3, somebody changed it, its size is another one than in its record, or its data key does not open |
 
-- A change that is seen before the first byte of the file leaves only this file out. A file in a ZIP cannot be taken back, so a change that is seen later cuts the connection. The plan remembers this upload, and the next try of the same part names it in `missing.csv`. Each changed file gives the alarm `object_changed`.
+- A change that is seen before the first byte of the file leaves only this file out. A file that became longer is always seen there, because S3 tells its size first. A file in a ZIP cannot be taken back, so a change that is seen later cuts the connection. The plan remembers this upload, and the next try of the same part names it in `missing.csv`. Each changed file gives the alarm `object_changed`.
 - S3 that does not answer is no changed file. Before the first byte of the ZIP the answer is `service_unavailable`, later the connection is cut. The person tries the part again.
 - The first bytes go to the browser only after about 64 KiB. So a fault in the first small files can still have its usual code.
 - Until `export.json` exists (artyomsv/scrivener#309), `missing.csv` is the only place that names them, and an upload that the plan does not have (on its way, blocked, does not open) is named nowhere. This is one reason why the flag `export` stays off until then.
@@ -1547,6 +1548,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](../spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
 | `web` cuts a browser that takes nothing from a running part of an export for 60 s (18.1). This is the default of nginx, read and not tried | artyomsv/scrivener#1338 |
+| An export leaves no file on a disk of a container (18.1). The code opens no file, and the tests of `web` and of the local stack show it only for other answers of the same path | artyomsv/scrivener#309: `ci/search-stack.sh` with a part of an export |
 | A browser shows a part that is cut as a failed download (18.3). The client of Java and `curl` see the fault | artyomsv/scrivener#309, with the page for the export |
 | L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |

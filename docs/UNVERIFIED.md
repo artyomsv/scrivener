@@ -106,6 +106,7 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
 | `web` cuts a browser that takes nothing from a running part of an export for 60 s, so its place becomes free (section 18.1). This is the default of nginx for `send_timeout`, read and not tried | artyomsv/scrivener#1338 |
+| An export leaves no file on a disk of a container (section 18.1). The code opens no file, and the tests of `web` and of the local stack show it only for other answers of the same path. Open: `ci/search-stack.sh` with a part of an export | artyomsv/scrivener#309, when the flag `export` goes on |
 | A browser shows a part that is cut as a failed download. The client of Java and `curl` see the fault, also through `web`. Open: Chromium and a real person | artyomsv/scrivener#309, with the page for the export |
 | L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |

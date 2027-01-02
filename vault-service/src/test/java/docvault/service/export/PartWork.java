@@ -1,6 +1,7 @@
 package docvault.service.export;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.account.TestBrowser;
@@ -21,11 +22,13 @@ import docvault.service.storage.WatchedFiles;
 import docvault.service.vault.TestUnlock;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -138,6 +141,18 @@ abstract class PartWork {
                 "1",
                 "Origin",
                 "https://localhost:8443");
+    }
+
+    /** No line of the log names a file, the person, the export or an upload. */
+    void assertNamesNothing(List<JsonObject> log, UUID export, Ids... ids) {
+        List<String> secrets =
+                new ArrayList<>(List.of(Originals.NAME, "TEST-letter", sub, export.toString()));
+        for (Ids one : ids) {
+            secrets.add(one.upload().toString());
+        }
+        for (String secret : secrets) {
+            assertFalse(log.toString().contains(secret), log::toString);
+        }
     }
 
     /** The place is free, no file of S3 is open, and no key opens one. */

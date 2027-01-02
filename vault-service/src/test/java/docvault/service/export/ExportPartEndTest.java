@@ -4,6 +4,7 @@ import static docvault.service.export.ExportCall.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestBrowser;
@@ -125,9 +126,26 @@ class ExportPartEndTest extends PartWork {
         UUID export = planned(first, small());
         Originals.change(storage.memory, users, sub, first, LATE);
 
+        assertCutOnceAndNamedThen(export, first);
+    }
+
+    /** Only the end of a file shows that a byte is missing there. */
+    @Test
+    void aShorterFileCutsOnceAndIsNamedThen() throws Exception {
+        Ids first = large(SIZE);
+        UUID export = planned(first, small());
+        Originals.resize(storage.memory, users, sub, first, -1);
+
+        assertCutOnceAndNamedThen(export, first);
+    }
+
+    private void assertCutOnceAndNamedThen(UUID export, Ids first) throws Exception {
         List<JsonObject> log = logOfACut(export);
 
         assertEquals(1, Originals.alarmsIn(log), log::toString);
+        // The line with the cause of the cut is there, and it has no name of a file.
+        assertTrue(log.toString().contains("\"request_failed\""), log::toString);
+        assertNamesNothing(log, export, first);
         assertEquals("1", Originals.alarmsOf(users, sub, first.upload()));
         assertNothingIsLeft();
         TestZip zip = loaded(export);

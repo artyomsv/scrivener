@@ -117,6 +117,41 @@ class ExportPartMissingTest extends PartWork {
         assertEquals("1", Originals.alarmsOf(users, sub, ids.upload()));
     }
 
+    /** S3 says that the file is too long and gives no byte of it. Somebody changed it. */
+    @Test
+    void aFileThatIsLongerThanItsRowIsNamed() throws Exception {
+        assertAnotherSizeIsNamed(1);
+    }
+
+    @Test
+    void aFileThatIsShorterThanItsRowIsNamed() throws Exception {
+        assertAnotherSizeIsNamed(-1);
+    }
+
+    private void assertAnotherSizeIsNamed(int more) throws Exception {
+        Ids ids = small();
+        UUID export = planned(ids, small());
+        Originals.resize(storage.memory, users, sub, ids, more);
+
+        assertMissing(export, "\"TEST-letter.pdf\";\"file_damaged\"");
+        assertEquals("1", Originals.alarmsOf(users, sub, ids.upload()));
+    }
+
+    /** The first bytes are at the browser. The service sees the size before it begins the file. */
+    @Test
+    void aLongerFileBehindAGoodOneDoesNotCutThePart() throws Exception {
+        Ids longer = small();
+        UUID export = planned(large(2_500_000), longer);
+        Originals.resize(storage.memory, users, sub, longer, 1);
+
+        TestZip zip = loaded(export);
+
+        assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zip.names());
+        assertEquals("1", Originals.alarmsOf(users, sub, longer.upload()));
+        zip.assertSums();
+        assertNothingIsLeft();
+    }
+
     /** The first original of two is missing for this reason, and the second one is there. */
     private void assertMissing(UUID export, String nameAndReason) throws Exception {
         TestZip zip = loaded(export);

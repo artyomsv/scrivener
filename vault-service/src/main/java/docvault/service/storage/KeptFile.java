@@ -44,8 +44,7 @@ public final class KeptFile implements AutoCloseable {
      * @throws ObjectStoreException for a fault of S3, here and while reading
      */
     public InputStream open() throws NotOpened, IOException {
-        InputStream locked =
-                store.get().open(row.name(), SUITE.lockedStreamSize(row.paddedBytes()));
+        InputStream locked = locked();
         try {
             PushbackInputStream file = new PushbackInputStream(locked);
             requireFormat(file, row.formatVersion());
@@ -53,6 +52,18 @@ public final class KeptFile implements AutoCloseable {
                     SUITE.openStream(key, file, context(vault, row.id())), row.paddedBytes());
         } catch (NotOpened | IOException | RuntimeException e) {
             locked.close();
+            throw e;
+        }
+    }
+
+    /** The row knows the exact size. So a longer file is a changed one, and no fault of S3. */
+    private InputStream locked() throws IOException {
+        try {
+            return store.get().open(row.name(), SUITE.lockedStreamSize(row.paddedBytes()));
+        } catch (ObjectStoreException e) {
+            if (e.fault() == StoreFault.TOO_LARGE) {
+                throw new IOException("the file is longer than its row says", e);
+            }
             throw e;
         }
     }

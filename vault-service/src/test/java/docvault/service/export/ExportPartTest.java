@@ -147,16 +147,6 @@ class ExportPartTest extends PartWork {
 
         assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zips.getFirst().names());
         assertTrue(log.toString().contains("/api/exports/{exportId}/parts/{part}"), log::toString);
-        List<String> secrets =
-                List.of(
-                        Originals.NAME,
-                        "TEST-letter",
-                        sub,
-                        export.toString(),
-                        first.upload().toString(),
-                        second.upload().toString());
-        for (String secret : secrets) {
-            assertFalse(log.toString().contains(secret), log::toString);
-        }
+        assertNamesNothing(log, export, first, second);
     }
 }

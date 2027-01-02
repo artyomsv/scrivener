@@ -1,6 +1,7 @@
 package docvault.service.export;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,7 +39,7 @@ class PartZipTest {
     }
 
     @Test
-    void theNamesAreInUtf8AndTheListOfHashesToo() throws Exception {
+    void theNamesAreInUtf8AndTheListOfHashesToo(@TempDir Path folder) throws Exception {
         try (PartZip zip = new PartZip(target)) {
             add(zip, NAME, "TEST");
             add(zip, "originals/00002_TEST.pdf", "");
@@ -50,6 +51,7 @@ class PartZipTest {
         assertEquals(List.of(NAME, "originals/00002_TEST.pdf", "SHA256SUMS"), opened.names());
         assertEquals("TEST", opened.text(NAME));
         opened.assertSums();
+        assertEquals("", UnzipTool.checked(target.toByteArray(), folder));
         // The known hash of nothing, so the test does not only compare Java with Java.
         assertEquals(
                 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -59,13 +61,14 @@ class PartZipTest {
 
     /** What is left after a fault must never look like a good file. */
     @Test
-    void aZipWithoutItsEndDoesNotOpen() throws Exception {
+    void aZipWithoutItsEndDoesNotOpen(@TempDir Path folder) throws Exception {
         try (PartZip zip = new PartZip(target)) {
             add(zip, NAME, "TEST".repeat(100_000));
         }
 
         assertTrue(target.size() > 300_000, "the first bytes went out");
         assertThrows(IOException.class, () -> TestZip.of(target.toByteArray()));
+        assertNotEquals("", UnzipTool.checked(target.toByteArray(), folder));
     }
 
     /**
@@ -97,6 +100,7 @@ class PartZipTest {
                 assertEquals("TEST", new String(last.readAllBytes(), StandardCharsets.UTF_8));
             }
         }
+        assertEquals("", UnzipTool.tested(file));
     }
 
     /** Jumps over the pieces that are zero, so the system keeps no place for them. */
