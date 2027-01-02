@@ -177,7 +177,7 @@ export function keepDeletionEnd(
 }
 
 /** The word, the time and the mark. Without a time or a mark, the note would never end. */
-const DELETION_NOTE = /^([A-Z]+) (\d{1,15}) ([\w-]+)$/;
+const DELETION_NOTE = /^([A-Z]+) ?(\S*) ?(.*)$/;
 
 function readDeletionNote(): DeletionNote | null {
   try {
@@ -209,7 +209,7 @@ export function dropOldDeletionEnd(
   const isOther = note.loginMark !== loginMark;
   // Now the time of the server is known. One far in the future is not from this app.
   const isOld = Math.abs(serverNow() - note.since) > LATEST_START;
-  const isOver = !isClosing && (note.end === "RUNS" || isOld);
+  const isOver = !isClosing && isOld;
   if (isOther || isOver) dropDeletionEnd();
 }
 
