@@ -238,6 +238,7 @@ Good: the first command ends without a fault, and the log has `after_restore_end
 6. **Keep the old data** until all users have looked and the backup of step 4 ended well. But not longer than 35 days: deleted documents are in it. Then delete the old volume and the two old buckets, and take the two lines `DOCVAULT_OLD` out of `.env`. Read each name twice before you press Enter:
 
    ```bash
+   stack rm --stop postgres-old
    docker volume rm docvault_postgres-data
    storage purge s3:vault </dev/null
    storage purge s3:control </dev/null

@@ -180,17 +180,42 @@ loads_docvault() {
     $(sql postgres <<<"SELECT count(*) FROM pg_stat_activity WHERE datname = 'docvault' AND state IS NOT NULL") != 0 ]]
 }
 
+# Another session holds the comment of docvault, and this is the last statement before the commit. So the script
+# stands still when the whole dump went through it.
+hold_the_end() {
+  sql postgres <<<'BEGIN; COMMENT ON DATABASE docvault IS NULL; SELECT pg_sleep(900);' >/dev/null 2>&1 &
+  wait_for 30 has_session "query LIKE 'SELECT pg_sleep(900)%'"
+}
+
+release_the_end() {
+  sql postgres <<<"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep(900)%'" >/dev/null
+}
+
+has_session() { # condition
+  [[ $(sql postgres <<<"SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND $1") -gt 0 ]]
+}
+
 # The script stops in the middle of the second database. So this is the first second start too.
 test_no_opened_dump() {
+  hold_the_end
   launch_restore -e RCLONE_BWLIMIT=30k -- --real
+  same "database: the script has a read-only root, no volume and no folder of the host to write to" "true " \
+    "$(wait_for 30 docker inspect "$dump_name" &&
+      docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{range .Mounts}}{{if .RW}}{{.Destination}} {{end}}{{end}}' "$dump_name")"
   wait_for 180 loads_docvault || cat "$work/launch" >&2
   docker pause "$dump_name" >/dev/null || true
   same "database: the search looks while docvault is loaded" "age pg_restore psql rclone" \
     "$(docker top "$dump_name" -eo pid,comm | awk '{ print $2 }' | grep -xE 'age|pg_restore|psql|rclone' | LC_ALL=C sort -u | xargs)"
   same "database: no opened dump is in a file" "" "$(dump_traces | xargs)"
-  sed 's/^/  found in: /' "$work/dump-found"
   same "database: the offline key is in no file, no argument and no setting" "" "$(key_traces | xargs)"
+  docker unpause "$dump_name" >/dev/null || true
+  same "database: the search also looks when the whole dump of docvault was opened" yes \
+    "$(if wait_for 180 has_session "datname = 'docvault' AND wait_event_type = 'Lock'"; then echo yes; else cat "$work/launch"; fi)"
+  docker pause "$dump_name" >/dev/null || true
+  same "database: no opened dump is in a file then" "" "$(dump_traces | xargs)"
+  sed 's/^/  found in: /' "$work/dump-found"
   end_restore
+  release_the_end
   same "database: after the stop keycloak is there and docvault is empty" "restore run=$first step=rows empty" \
     "$(comment_of keycloak) $(wait_for 30 is_state docvault empty && echo empty || echo full)"
 }
@@ -210,6 +235,8 @@ test_database() {
   same "database: the restored database waits for the delete list, and no deletion is planned" "t t 0" \
     "$(sql docvault <<<"SELECT restored_at IS NOT NULL, confirmed_list IS NULL,
       (SELECT count(*) FROM vault.deletion_task WHERE state = 'PLANNED') FROM ops.installation" | tr '|' ' ')"
+  same "database: the restored database has the marker of the search" "$dump_marker" \
+    "$(sql docvault <<<"SELECT obj_description('vault.upload'::regclass)")"
   same "database: one more start changes nothing" "exit 0 database: was done before" \
     "$(database --real) $(answer 'before')"
 }
