@@ -79,17 +79,25 @@ class DeletionOfMethodTest {
     }
 
     @Test
-    void aKeyChangeEndsThePlannedTaskOfARestore() {
+    void aKeyChangeEndsThePlannedTaskOfARestoreAndWritesANewEntry() {
         test.plan(user, DeletionTarget.UNLOCK_METHOD, method);
         test.plan(user, DeletionTarget.UNLOCK_METHOD, UUID.randomUUID());
 
         remove();
 
-        // The entry is there since the first removal. The other method still waits.
-        assertEquals(List.of(LISTED, "NEW PLANNED"), test.states(user).stream().sorted().toList());
-        assertTrue(test.tasks(user).isEmpty());
+        // The entry of the first removal can be gone after 40 days. The other method still waits.
+        assertEquals(List.of(LISTED, "NEW PLANNED", "OBJECTS RUNNING"), sortedStates());
         test.run().round();
-        assertTrue(test.list.entries.isEmpty());
+        assertEquals(List.of(LISTED, LISTED, "NEW PLANNED"), sortedStates());
+        assertEquals(
+                List.of(method.toString()),
+                test.list.entries.values().stream()
+                        .map(entry -> new JsonObject(entry).getString("targetId"))
+                        .toList());
+    }
+
+    private List<String> sortedStates() {
+        return test.states(user).stream().sorted().toList();
     }
 
     private void remove() {

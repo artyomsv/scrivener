@@ -13,6 +13,7 @@ import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockCheckDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
+import docvault.service.vault.dao.VaultRef;
 import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import jakarta.inject.Inject;
@@ -43,6 +44,7 @@ class Unlocks {
     private final DataKeyDao dataKeys;
     private final OpenVaults openVaults;
     private final OldKeys oldKeys;
+    private final RestoredMethods restored;
 
     @Inject
     Unlocks(
@@ -54,7 +56,8 @@ class Unlocks {
             UnlockMethodDao methods,
             DataKeyDao dataKeys,
             OpenVaults openVaults,
-            OldKeys oldKeys) {
+            OldKeys oldKeys,
+            RestoredMethods restored) {
         this.sql = sql;
         this.rules = rules;
         this.ends = ends;
@@ -64,6 +67,7 @@ class Unlocks {
         this.dataKeys = dataKeys;
         this.openVaults = openVaults;
         this.oldKeys = oldKeys;
+        this.restored = restored;
     }
 
     /**
@@ -160,6 +164,10 @@ class Unlocks {
         methods.used(tx, opened.vault().ref(), opened.method().id());
         if (opened.method().kind() == MethodKind.RECOVERY_KEY) {
             ends.add(tx, AccessAction.RECOVERY_KEY_USED);
+        }
+        VaultRef vault = opened.vault().ref();
+        if (restored.of(tx, vault, methods.all(tx, vault)).containsKey(opened.method().id())) {
+            ends.add(tx, AccessAction.OLD_METHOD_USED);
         }
         opened.alarms().forEach(kind -> ends.add(tx, AccessAction.SECURITY_ALARM));
         return view;

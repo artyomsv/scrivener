@@ -14,6 +14,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * @param contentDamaged true when the label and the number cannot be opened, else not in the JSON
  * @param oldKeyMissing true when the vault key for the label and the number is gone. Then nobody
  *     may write them again. Never together with contentDamaged
+ * @param afterRestore only in the answer of GET /api/vault, and only for a method that its user had
+ *     removed before a restore brought it back
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -27,7 +29,8 @@ public record MethodView(
         String label,
         Integer keyNumber,
         Boolean contentDamaged,
-        Boolean oldKeyMissing) {
+        Boolean oldKeyMissing,
+        RestoredUse afterRestore) {
 
     /** For a closed vault, or for a method that has no locked content yet. */
     static MethodView of(StoredMethod method) {
@@ -72,7 +75,23 @@ public record MethodView(
                 label,
                 keyNumber,
                 contentDamaged,
-                oldKeyMissing);
+                oldKeyMissing,
+                null);
+    }
+
+    /** The same with the word about a restore, or null. */
+    MethodView with(RestoredUse use) {
+        return new MethodView(
+                id,
+                kind,
+                state,
+                createdAt,
+                lastUsedAt,
+                label,
+                keyNumber,
+                contentDamaged,
+                oldKeyMissing,
+                use);
     }
 
     @Override

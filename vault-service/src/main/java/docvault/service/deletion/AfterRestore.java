@@ -165,13 +165,19 @@ public class AfterRestore {
                 }
                 yield isRunning || isThere;
             }
-            // Only an open vault can delete a method (docs/spec/01, section 6.2).
-            case UNLOCK_METHOD -> false;
+            // Only an open vault can delete a method (docs/spec/01, section 6.2). Until then its
+            // task says that the method is an old one. The backup can have this task already.
+            case UNLOCK_METHOD -> {
+                if (isThere && !restores.isOpen(tx, task)) {
+                    restores.addRecord(tx, task);
+                }
+                yield false;
+            }
             default -> throw new IllegalStateException("this target has no steps yet");
         };
     }
 
-    /** The old vault code or recovery key works again. Nobody may miss this. */
+    /** Old vault codes and recovery keys are there again. Somebody must tell their users. */
     private void tellLeftOut(Map<StoredEntry.What, Found> found) {
         List<StoredEntry.What> methods =
                 found.keySet().stream()

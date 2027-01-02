@@ -12,6 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The whole delete list of one moment (docs/spec/02, section 14.3). The hash and the entries come
@@ -37,7 +38,10 @@ record StoredDeleteList(List<StoredEntry> entries, ListHash hash) {
         MessageDigest hash = sha256();
         List<StoredEntry> entries = new ArrayList<>();
         for (DeleteListFile file : names.files()) {
-            byte[] entry = bytes(list, file);
+            byte[] entry =
+                    bytes(list, file)
+                            .orElseThrow(() ->
+                                    new DeleteListException(DeleteListFault.LIST_CHANGED));
             String head = file.day() + "/" + file.name() + " " + entry.length + "\n";
             hash.update(head.getBytes(StandardCharsets.UTF_8));
             hash.update(entry);
@@ -47,10 +51,14 @@ record StoredDeleteList(List<StoredEntry> entries, ListHash hash) {
                 List.copyOf(entries), new ListHash(HexFormat.of().formatHex(hash.digest())));
     }
 
-    private static byte[] bytes(DeleteList list, DeleteListFile file) {
+    /**
+     * Empty when the file is gone since its name was read.
+     *
+     * @throws DeleteListException when it has more bytes than an entry can have
+     */
+    static Optional<byte[]> bytes(DeleteList list, DeleteListFile file) {
         try {
-            return list.read(file.day(), file.name())
-                    .orElseThrow(() -> new DeleteListException(DeleteListFault.LIST_CHANGED));
+            return list.read(file.day(), file.name());
         } catch (ObjectStoreException e) {
             if (e.fault() == StoreFault.TOO_LARGE) {
                 throw new DeleteListException(DeleteListFault.ENTRY_TOO_LARGE, file.name());

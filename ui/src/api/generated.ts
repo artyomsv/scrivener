@@ -717,6 +717,7 @@ export interface components {
         /** @enum {string} */
         MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
         MethodView: {
+            afterRestore?: components["schemas"]["RestoredUse"];
             contentDamaged?: boolean;
             createdAt: components["schemas"]["Instant"];
             id: components["schemas"]["UUID"];
@@ -846,6 +847,8 @@ export interface components {
         };
         /** @enum {string} */
         ReadingState: "RECEIVING" | "STORED" | "READING" | "SPLIT_REVIEW" | "READ" | "FAILED" | "BLOCKED";
+        /** @enum {string} */
+        RestoredUse: "REFUSED" | "PERMITTED";
         /** @enum {string} */
         Role: "corpus-editor" | "operator";
         SessionView: {

@@ -7,6 +7,7 @@ import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,6 +40,13 @@ public class DeletionTaskDao {
     private static final String PLANNED =
             """
             SELECT count(*) FROM vault.deletion_task
+             WHERE sub = current_setting('docvault.sub') AND vault_id = ? AND target_type = ?
+               AND state = 'PLANNED'
+            """;
+
+    private static final String PLANNED_TARGETS =
+            """
+            SELECT target_id FROM vault.deletion_task
              WHERE sub = current_setting('docvault.sub') AND vault_id = ? AND target_type = ?
                AND state = 'PLANNED'
             """;
@@ -127,6 +135,17 @@ public class DeletionTaskDao {
                 .orElseThrow();
     }
 
+    /** The records of this kind whose deletion is planned and has not started. */
+    public List<UUID> plannedTargets(Tx tx, VaultRef vault, DeletionTarget target) {
+        return tx.list(
+                PLANNED_TARGETS,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setString(2, target.name());
+                },
+                row -> row.getObject(1, UUID.class));
+    }
+
     /** Adds the task of a deletion whose rows go in the same transaction. */
     public void addRunning(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
         add(tx, ADD_RUNNING, vault, target, targetId);
@@ -154,10 +173,7 @@ public class DeletionTaskDao {
         return endPlanned(tx, CANCEL, vault, target, targetId);
     }
 
-    /**
-     * Ends a task that came from the delete list, so its entry is there already. False when nothing
-     * is planned for this record.
-     */
+    /** Ends a task that came from the delete list. False when nothing is planned for this record. */
     public boolean finishPlanned(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
         return endPlanned(tx, FINISH_PLANNED, vault, target, targetId);
     }

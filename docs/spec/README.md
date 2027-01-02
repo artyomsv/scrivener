@@ -755,6 +755,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s, and at once after a person deleted a document or an upload | Next steps of deletion tasks |
 | `ObjectPurge` | at the start, then daily; failed writes every 60 s | Delete old S3 objects and old files of the delete list. Count the S3 objects without a row |
+| `DeleteListWatch` | 1 hour after the start, then daily | Look for entries of the delete list whose target lives (02, section 14.3). It only raises an alarm |
 | `AccountsScopeWatch` | at the start, then daily, only with the flag `account-deletion` | Look if the client that deletes a login has the scope for it (09, section 11.1) |
 | `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
@@ -1266,7 +1267,7 @@ A sandbox never gets the vault key, a method key or a session secret. It gets da
 
 Fixed list. A row holds time, `LogUserId`, action, record ID, session ID, and for `VAULT_LOCKED` the reason (9.2). No text.
 
-`LOGIN`, `LOGOUT`, `VAULT_CREATED`, `VAULT_UNLOCKED`, `VAULT_UNLOCK_FAILED`, `VAULT_LOCKED`, `RECOVERY_KEY_USED`, `METHOD_ADDED`, `METHOD_REMOVED`, `VAULT_CODE_REPLACED`, `RECOVERY_KEY_REPLACED`, `KEY_CHANGE_STARTED`, `KEY_CHANGE_DONE`, `UPLOAD_STORED`, `DOCUMENT_OPENED`, `DOCUMENT_DELETED`, `PERIOD_DELETED`, `JOB_PACKET_GIVEN`, `CONSENT_GIVEN`, `CONSENT_WITHDRAWN`, `AGENT_RUN_STARTED`, `PROPOSAL_DECIDED`, `RETURN_FROZEN`, `FROZEN_RETURN_DELETED`, `EXPORT_STARTED`, `ACCOUNT_DELETION_PLANNED`, `ACCOUNT_DELETION_CANCELLED`, `ACCOUNT_DELETED`, `SECURITY_ALARM`.
+`LOGIN`, `LOGOUT`, `VAULT_CREATED`, `VAULT_UNLOCKED`, `VAULT_UNLOCK_FAILED`, `VAULT_LOCKED`, `RECOVERY_KEY_USED`, `OLD_METHOD_USED`, `METHOD_ADDED`, `METHOD_REMOVED`, `VAULT_CODE_REPLACED`, `RECOVERY_KEY_REPLACED`, `KEY_CHANGE_STARTED`, `KEY_CHANGE_DONE`, `UPLOAD_STORED`, `DOCUMENT_OPENED`, `DOCUMENT_DELETED`, `PERIOD_DELETED`, `JOB_PACKET_GIVEN`, `CONSENT_GIVEN`, `CONSENT_WITHDRAWN`, `AGENT_RUN_STARTED`, `PROPOSAL_DECIDED`, `RETURN_FROZEN`, `FROZEN_RETURN_DELETED`, `EXPORT_STARTED`, `ACCOUNT_DELETION_PLANNED`, `ACCOUNT_DELETION_CANCELLED`, `ACCOUNT_DELETED`, `SECURITY_ALARM`.
 
 Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 

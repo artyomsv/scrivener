@@ -16,7 +16,10 @@ public final class RestoredDatabase {
 
     static final Path SCRIPT = Path.of("../deploy/ops/after-restore.sql");
 
+    private static final Path PERMIT = Path.of("../deploy/ops/permit-old-methods.sql");
+
     private static final String INSIDE = "/docvault/after-restore.sql";
+    private static final String PERMIT_INSIDE = "/docvault/permit-old-methods.sql";
     private static final String SUPERUSER = "postgres";
 
     /** The tables of later migrations that the script changes, each below the ones it names. */
@@ -132,6 +135,7 @@ public final class RestoredDatabase {
 
     private void addScript() throws IOException {
         server.copyInside(Files.readString(SCRIPT), INSIDE);
+        server.copyInside(Files.readString(PERMIT), PERMIT_INSIDE);
     }
 
     /** The two roles of the service, here in this database. Close it before the drop. */
@@ -152,6 +156,16 @@ public final class RestoredDatabase {
     /** The words are options of psql, for example "-v" and "ai_cost=0.01". */
     public ExecResult runScript(String... options) throws IOException, InterruptedException {
         return runScriptAs(SUPERUSER, name, options);
+    }
+
+    /** The script for a person who has only an old unlock method. */
+    public ExecResult permitOldMethods(String sub) throws IOException, InterruptedException {
+        return permitOldMethodsAs(SUPERUSER, sub);
+    }
+
+    public ExecResult permitOldMethodsAs(String role, String sub)
+            throws IOException, InterruptedException {
+        return psql(role, name, "-v", "sub=" + sub, "-f", PERMIT_INSIDE);
     }
 
     ExecResult runScriptAs(String role, String database, String... options)
