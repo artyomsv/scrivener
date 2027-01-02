@@ -15,7 +15,7 @@ import java.time.Duration;
  */
 public final class CutAnswer {
 
-    /** Netty gives a slow client 3 s for the end of TLS and closes then. */
+    /** The thread of the connection closes it at once. So this is only for a thread that hangs. */
     private static final Duration LIMIT = Duration.ofSeconds(10);
 
     private CutAnswer() {}
@@ -29,7 +29,14 @@ public final class CutAnswer {
     public static void ifBegun(RoutingContext context) {
         if (context.response().headWritten() && context.request().version() != HttpVersion.HTTP_2) {
             ConnectionBase connection = (ConnectionBase) context.request().connection();
-            connection.channel().close().awaitUninterruptibly(LIMIT.toMillis());
+            // A normal close begins at Vert.x, which waits for the client first. The first place of
+            // the pipeline is behind Vert.x and TLS, so the bytes that wait are thrown away.
+            connection
+                    .channel()
+                    .pipeline()
+                    .firstContext()
+                    .close()
+                    .awaitUninterruptibly(LIMIT.toMillis());
         }
     }
 }

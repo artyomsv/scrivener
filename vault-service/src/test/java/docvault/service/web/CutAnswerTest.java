@@ -55,6 +55,7 @@ class CutAnswerTest {
         router.get("/TEST").handler(context -> vertx.executeBlocking(() -> fail(context, cut)));
         HttpServer server =
                 get(vertx.createHttpServer().requestHandler(router).listen(0, "localhost"));
+        // nosemgrep: unencrypted-socket only zeros from a server of this test
         try (Socket client = new Socket()) {
             client.setReceiveBufferSize(PIECE);
             client.setSoTimeout(30_000);
