@@ -46,7 +46,8 @@ class RestoredMethods {
         Map<MethodId, RestoredUse> uses = new HashMap<>();
         for (StoredMethod method : all) {
             if (old.contains(method.id().value())) {
-                boolean isPermitted = method.state() == MethodState.ACTIVE && !hasAnother;
+                boolean isPermitted =
+                        method.state() == MethodState.ACTIVE && all.isEmpty() && !hasAnother;
                 uses.put(method.id(), isPermitted ? RestoredUse.PERMITTED : RestoredUse.REFUSED);
             }
         }

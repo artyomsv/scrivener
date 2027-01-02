@@ -24,7 +24,6 @@ public class RestoreDao {
             SELECT restored_at IS NOT NULL, confirmed_list,
                    (SELECT count(*) FROM vault.deletion_task
                      WHERE after_restore AND state IN ('PLANNED', 'RUNNING')
-                       AND target_type <> 'UNLOCK_METHOD'
                        AND NOT (target_type = 'ACCOUNT' AND step IN ('ROWS', 'LOGIN')))
               FROM ops.installation
             """;
@@ -63,7 +62,7 @@ public class RestoreDao {
             """
             SELECT EXISTS (SELECT 1 FROM vault.deletion_task
                             WHERE sub = ? AND target_type = 'ACCOUNT'
-                              AND state IN ('PLANNED', 'RUNNING'))
+                              AND state IN ('CANCELLED'))
             """;
 
     private static final String IS_RECORD_OPEN =
