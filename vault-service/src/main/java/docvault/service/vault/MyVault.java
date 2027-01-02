@@ -6,6 +6,7 @@ import docvault.service.accesslog.AccessLog;
 import docvault.service.account.AccountStates;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.deletion.dao.Planted;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
@@ -164,7 +165,9 @@ class MyVault {
                 new AccessEvent(
                         AccessAction.VAULT_CREATED,
                         Optional.empty(),
-                        Optional.empty(),
+                        Planted.is(Planted.Fault.THE_VAULT_ID_IN_THE_LOG)
+                                ? Optional.of(id.value())
+                                : Optional.empty(),
                         Optional.empty()));
         return find(tx, id).orElseThrow();
     }

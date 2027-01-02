@@ -160,9 +160,10 @@ class AccountDeletionStopsTest {
     @EnumSource(
             value = Fault.class,
             mode = EnumSource.Mode.EXCLUDE,
-            names = {"NONE", "THE_CANCEL_COMES_BACK"})
+            names = {"NONE", "THE_CANCEL_COMES_BACK", "THE_VAULT_ID_IN_THE_LOG"})
     void aPlantedFaultIsFound(Fault fault) throws Exception {
         Planted.plant(fault, other.sub());
+        Planted.file(other.files().getFirst());
         try {
             aNewProcessFinishesWhatAStopLeft(Way.AT_ONCE);
         } finally {

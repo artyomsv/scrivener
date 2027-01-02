@@ -1,5 +1,7 @@
 package docvault.service.storage;
 
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -117,6 +119,24 @@ final class S3Keys {
             List<String> versions = versions(key);
             if (versions.isEmpty()) {
                 return;
+            }
+            if (Planted.is(Fault.ONE_VERSION_IS_NONE) && versions.size() == 1) {
+                return;
+            }
+            if (Planted.is(Fault.A_COPY_WITH_ANOTHER_NAME)) {
+                client.putObject(
+                        request -> request.bucket(bucket).key("TEST-copy/" + key),
+                        RequestBody.fromString("TEST-copy"));
+            }
+            if (Planted.is(Fault.A_FILE_OF_THE_OTHER_USER_CHANGED)) {
+                client.putObject(
+                        request -> request.bucket(bucket).key(Planted.file()),
+                        RequestBody.fromString("TEST-changed"));
+            }
+            if (Planted.is(Fault.A_FILE_OF_THE_OTHER_USER_LOST)) {
+                String lost = versions(Planted.file()).getFirst();
+                client.deleteObject(
+                        request -> request.bucket(bucket).key(Planted.file()).versionId(lost));
             }
             for (String version : versions) {
                 client.deleteObject(request -> request.bucket(bucket).key(key).versionId(version));

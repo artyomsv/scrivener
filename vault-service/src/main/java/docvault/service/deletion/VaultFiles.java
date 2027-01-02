@@ -69,6 +69,10 @@ final class VaultFiles {
                     store.get().deleteAllVersions(file.name());
                 }
                 gone.add(file);
+            } catch (Error e) {
+                if (!Planted.is(Fault.SOMEBODY_CATCHES_THE_STOP)) {
+                    throw e;
+                }
             } catch (ObjectStoreException e) {
                 failure = e;
                 if (isForAll(e)) {

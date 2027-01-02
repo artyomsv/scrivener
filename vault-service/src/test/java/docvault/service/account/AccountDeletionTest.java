@@ -206,6 +206,21 @@ class AccountDeletionTest {
         }
     }
 
+    /** It must be red. */
+    @Test
+    void theVaultIdInTheLogIsFound() throws Exception {
+        Planted.plant(Fault.THE_VAULT_ID_IN_THE_LOG, "");
+        try {
+            Person person = logIn("TEST-user-49");
+            assertEquals("PLANNED", ask(person));
+            letTheWaitPass(person);
+            runToTheEnd(person);
+            assertGone(person);
+        } finally {
+            Planted.plant(Fault.NONE, "");
+        }
+    }
+
     private Person logIn(String name) throws Exception {
         KeycloakBrowser atKeycloak = KeycloakBrowser.atTheSecondFactor(name, SECRETS);
         String key = ConfigProvider.getConfig().getValue(TestKeycloak.KEY, String.class);

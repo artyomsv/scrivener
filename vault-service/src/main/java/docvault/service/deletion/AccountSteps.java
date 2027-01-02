@@ -140,7 +140,8 @@ class AccountSteps implements DeletionRun.Steps {
     private Optional<DeleteListEntry> addToList(DeletionTask task) {
         Optional<Instant> now = sql.asKnownUser(task, tx -> steps.timeToList(tx, task.id()));
         Optional<DeleteListEntry> entry = now.map(at -> new DeleteListEntry(task, at));
-        if (Planted.is(Fault.WITHOUT_THE_ENTRY)) {
+        if (Planted.is(Fault.WITHOUT_THE_ENTRY)
+                || (Planted.is(Fault.ONLY_THE_LAST_ENTRY) && task.step() != DeletionStep.LOGIN)) {
             return entry;
         }
         entry.ifPresent(made -> list.get().add(made.day(), task.id(), made.json()));
