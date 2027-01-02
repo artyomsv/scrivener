@@ -58,9 +58,9 @@ class TargetsOfRestoreTest {
 
         List<JsonObject> lines = planAndRun();
 
-        assertTrue(lines.toString().contains("\"after_restore_planned\",\"count\":0"));
         assertEquals("", StoredRow.changes(before, AllRows.of(restored.connection, other)));
         assertTrue(restored.test.store.files.containsKey(ofOther.name()));
+        assertTrue(lines.toString().contains("\"after_restore_planned\",\"count\":0"));
         assertEquals(List.of(), tasksOf(user));
     }
 
