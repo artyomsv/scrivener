@@ -19,6 +19,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * T-OPS-21: when the service deletes by the delete list, and when it does not (docs/spec/02,
@@ -51,10 +53,15 @@ class PlanOfRestoreTest {
         restored.close();
     }
 
-    /** Also at night, when a false entry is in the list and nobody looks. */
-    @Test
-    void aNormalStartDeletesNothingAndDoesNotAskForTheList() {
-        restored.test.list.fault = Optional.of(StoreFault.OTHER);
+    /**
+     * Also at night, when a false entry is in the list and nobody looks.
+     *
+     * @param isAway each question for the list would be a fault
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aNormalStartDeletesNothingAndDoesNotAskForTheList(boolean isAway) {
+        restored.test.list.fault = isAway ? Optional.of(StoreFault.OTHER) : Optional.empty();
         List<StoredRow> before = AllRows.of(restored.connection, user);
 
         List<JsonObject> lines =
@@ -65,8 +72,8 @@ class PlanOfRestoreTest {
                     assertTrue(service.mayDelete());
                 });
 
-        assertEquals(List.of(), lines);
         assertEquals("", StoredRow.changes(before, AllRows.of(restored.connection, user)));
+        assertEquals(List.of(), lines);
         assertNothingElseWent();
     }
 
@@ -127,6 +134,17 @@ class PlanOfRestoreTest {
                 lines.stream().map(PlanOfRestoreTest::text).toList());
         assertHasNoName(lines);
         assertNothingElseWent();
+    }
+
+    @Test
+    void thePlanEndsTheMarkAndTheYes() throws Exception {
+        restored.runTheScript();
+        restored.plan.confirm();
+        assertEquals("marked confirmed", restored.mark());
+
+        LogLines.of(() -> restored.plan.settle());
+
+        assertEquals("- -", restored.mark());
     }
 
     /** The mark is gone, so the list means nothing any more. */

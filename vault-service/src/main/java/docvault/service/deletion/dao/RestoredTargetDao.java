@@ -29,13 +29,13 @@ public class RestoredTargetDao {
                    (SELECT id FROM vault.vault WHERE owner_sub = current_setting('docvault.sub'))
             """;
 
-    private static final String UPLOAD =
+    private static final String HAS_UPLOAD =
             "SELECT EXISTS (SELECT 1 FROM vault.upload WHERE vault_id = ? AND id = ?)";
 
-    private static final String DOCUMENT =
+    private static final String HAS_DOCUMENT =
             "SELECT EXISTS (SELECT 1 FROM vault.document WHERE vault_id = ? AND id = ?)";
 
-    private static final String UNLOCK_METHOD =
+    private static final String HAS_METHOD =
             "SELECT EXISTS (SELECT 1 FROM vault.unlock_method WHERE vault_id = ? AND id = ?)";
 
     public Account account(Tx tx) {
@@ -53,9 +53,9 @@ public class RestoredTargetDao {
     /** True when the vault of this user has the record. */
     public boolean isThere(Tx tx, VaultId vault, DeletionTarget target, UUID targetId) {
         return switch (target) {
-            case UPLOAD -> ask(tx, UPLOAD, vault, targetId);
-            case DOCUMENT -> ask(tx, DOCUMENT, vault, targetId);
-            case UNLOCK_METHOD -> ask(tx, UNLOCK_METHOD, vault, targetId);
+            case UPLOAD -> ask(tx, HAS_UPLOAD, vault, targetId);
+            case DOCUMENT -> ask(tx, HAS_DOCUMENT, vault, targetId);
+            case UNLOCK_METHOD -> ask(tx, HAS_METHOD, vault, targetId);
             default -> throw new IllegalStateException("this target has no question yet");
         };
     }

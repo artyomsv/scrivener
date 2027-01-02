@@ -106,8 +106,10 @@ class TargetsOfRestoreTest {
                         .formatted(user));
         restored.plan.confirm();
 
-        LogLines.of(() -> assertTrue(restored.plan.settle()));
+        String log = LogLines.of(() -> assertTrue(restored.plan.settle())).toString();
 
+        assertTrue(log.contains("after_restore_planned"), log);
+        assertFalse(log.contains("TEST-"), "the log names a user");
         assertEquals(List.of("ACCOUNT NEW CANCELLED f", "ACCOUNT NEW RUNNING t"), tasksOf(user));
         assertEquals(
                 restored.vaultOf(user).toString(),
@@ -202,10 +204,8 @@ class TargetsOfRestoreTest {
                                 Binder.NONE,
                                 row -> row.getString(1));
                         // The round has transactions of its own, so it is another thread.
-                        LogLines.of(
-                                () ->
-                                        CompletableFuture.runAsync(() -> restored.round(service))
-                                                .join());
+                        LogLines.of(() ->
+                                CompletableFuture.runAsync(() -> restored.round(service)).join());
                         return true;
                     });
         }
