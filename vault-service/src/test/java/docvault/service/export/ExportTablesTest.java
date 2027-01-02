@@ -83,7 +83,13 @@ class ExportTablesTest extends PartWork {
             assertTrue(part.names().contains(row.get("original")), row::toString);
             assertEquals("", row.get("original_missing"));
         }
-        assertEquals(3, rows.stream().map(row -> row.get("original")).distinct().count());
+        // The oldest upload is the first one, as in the plan.
+        assertEquals(
+                List.of(
+                        "originals/00001_TEST-letter.pdf",
+                        "originals/00002_TEST-letter.pdf",
+                        "originals/00003_TEST-letter.pdf"),
+                rows.stream().map(row -> row.get("original")).distinct().toList());
         parts.getFirst().assertSums();
         assertEquals(
                 List.of("originals/00003_TEST-letter.pdf", "SHA256SUMS"), parts.getLast().names());

@@ -120,7 +120,8 @@ abstract class PartWork {
      * @param statement has the ID as its only argument
      */
     void change(String statement, UUID id) {
-        assertEquals(1, users.asUser(sub, tx -> tx.update(statement, row -> row.setObject(1, id))));
+        int changed = users.asUser(sub, tx -> tx.update(statement, row -> row.setObject(1, id)));
+        assertEquals(1, changed);
     }
 
     /** An export of these uploads in one part. */

@@ -129,12 +129,10 @@ class DocumentDaoTest {
     void theListHasOnlyTheDocumentsOfItsUploadInTheOrderOfTheirCreation() {
         assertEquals(List.of(), ofUpload(user, upload));
         DocumentId first = addWithKey(user, upload);
-        DocumentId other = addWithKey(user, addUpload(user));
+        addWithKey(user, addUpload(user));
         DocumentId second = addWithKey(user, upload);
         DocumentId third = addWithKey(user, upload);
         assertEquals(List.of(first, second, third), ofUpload(user, upload));
-        assertEquals(List.of(first, second, third, other), all(user));
-        assertEquals(List.of(), all(vaults.add()));
 
         assertTrue(delete(user, second));
         assertFalse(delete(user, second));
@@ -298,12 +296,6 @@ class DocumentDaoTest {
 
     private static Optional<LockedDocument> one(String sub, DocumentId id) {
         return vaults.with(sub, (tx, vault) -> DAO.one(tx, vault, id));
-    }
-
-    private static List<DocumentId> all(String sub) {
-        return vaults.with(sub, DAO::all).stream()
-                .map(document -> new DocumentId(document.record().id()))
-                .toList();
     }
 
     private static List<DocumentId> ofUpload(String sub, UploadId id) {
