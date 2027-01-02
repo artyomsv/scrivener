@@ -17,10 +17,15 @@ final class OpenFiles {
      * the image, which nobody can change. A process that nobody may look into is a fault, but not
      * one that has ended and waits for its parent (state Z): it has no open file. A process that
      * Docker just starts, such as a health check, can be closed for a moment. So the script looks
-     * again for 2 seconds.
+     * again for 2 seconds. The second word is "deleted" when only files without a name count.
      */
     private static final String READ =
             """
+            open_files() {
+              if [ "$2" != deleted ]; then ls "$1/fd"; return; fi
+              links=$(ls -l "$1/fd") || return 1
+              printf '%s\\n' "$links" | sed -n 's/^.* \\([0-9][0-9]*\\) -> .*(deleted)$/\\1/p'
+            }
             sh -c 'exec 3>"$1"; printf %s "$2" >&3; rm "$1"; exec sleep 60' sh /tmp/TEST-open "$1" \\
               >/dev/null 2>&1 &
             holder=$!
@@ -34,7 +39,7 @@ final class OpenFiles {
             image=$(stat -c %d /)
             for process in /proc/[0-9]*; do
               tries=0
-              until files=$(ls "$process/fd" 2>/dev/null); do
+              until files=$(open_files "$process" "$2" 2>/dev/null); do
                 [ -d "$process" ] || continue 2
                 grep -q '^State:[[:space:]]*Z' "$process/status" && continue 2
                 tries=$((tries + 1))
@@ -53,6 +58,18 @@ final class OpenFiles {
     private OpenFiles() {}
 
     static Place of(String container, Marker control) throws IOException {
+        return of(container, control, "all");
+    }
+
+    /**
+     * Only the files without a name. For a program whose files are in a volume: the search reads
+     * the volume, and so each file that has a name.
+     */
+    static Place deletedOf(String container, Marker control) throws IOException {
+        return of(container, control, "deleted");
+    }
+
+    private static Place of(String container, Marker control, String which) throws IOException {
         String isFixed =
                 Docker.run("inspect", "--format", "{{.HostConfig.ReadonlyRootfs}}", container);
         assertEquals("true", isFixed.strip(), "nobody can write into the files of the image");
@@ -68,7 +85,8 @@ final class OpenFiles {
                                 "-euc",
                                 READ,
                                 "sh",
-                                control.text()));
+                                control.text(),
+                                which));
     }
 
     static String nameOf(String container) throws IOException {
