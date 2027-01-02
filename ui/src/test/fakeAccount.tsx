@@ -159,9 +159,9 @@ export async function openAccount(language: Language = "en") {
   return router;
 }
 
-/** The whole app on the page P27, with its reactions to the service and to the other tabs. */
-export async function openApp(language: Language = "en") {
-  const router = createMemoryRouter(makeRoutes(), { initialEntries: [PATH] });
+/** The whole app, with its reactions to the service and to the other tabs. */
+export async function openApp(language: Language = "en", path = PATH) {
+  const router = createMemoryRouter(makeRoutes(), { initialEntries: [path] });
   const jump = jumpWith(router, fake.client);
   onTestFinished(registerStartReactions(fake.client, jump));
   onTestFinished(listenForLocks(fake.client));

@@ -29,6 +29,7 @@ import { isDamaged, noticeOf, secondsToWait } from "./unlockFault";
 import styles from "./UnlockPage.module.css";
 import { useUnlock } from "./useUnlock";
 import { useWaitFocus } from "./useWaitFocus";
+import { WaitingExport } from "./WaitingExport";
 import { WaitToUnlock } from "./WaitToUnlock";
 
 const REASONS: Readonly<Record<LockReason, string>> = {
@@ -174,6 +175,7 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
         </h1>
         {!isKey && <Reason />}
         <WaitingFiles />
+        <WaitingExport />
         {fault !== null && wait === undefined && (
           <FaultNotice key={number} fault={fault} kind={kind} />
         )}

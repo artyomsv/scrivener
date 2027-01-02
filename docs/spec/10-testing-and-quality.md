@@ -516,6 +516,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-UIX-07 | Settings: every entry of FR-13 works |
 | T-UIX-08 | Privacy page: promises, countries, AI notice are the texts of architecture.md 4.2 and of the provider list |
 | T-UIX-09 | Screenshots of each page: 2 themes, 2 languages, widths 320, 768 and 1280. A person looks at changes. They start when the brand book is chosen |
+| T-UIX-10 | Page of the export (08, P26): the warning comes before the button; each list needs a new check; two presses send one request; no download starts after an answer with an error; an ended list and the list of another login offer no part; no ID of the export in title, address and store; the page never says that a part is done; it names the number of uploads without an original and `missing.csv`, as `README.txt` does. On the real stack with the flag on: a part as a file, a lock, the next part refused, and a part that is cut is a failed download in Chromium |
 
 ### 14.2 Accessibility (NFR-65, WCAG 2.1 AA)
 
@@ -750,10 +751,10 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-OPS-23, T-MAN-01 |
 | FR-05 | M | 01, 08 | T-VCO-01, T-OPS-23 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-DOC-19, T-DOC-20, T-DOC-21, T-UIX-03, T-A11-06 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-DOC-19, T-DOC-20, T-DOC-21, T-UIX-03, T-UIX-10, T-A11-06 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
-| FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-DOC-19, T-DOC-20, T-DOC-21, T-PER-06, T-VCO-09 |
+| FR-09 | M | 05, 08 | T-DOC-11, T-DOC-15, T-DOC-19, T-DOC-20, T-DOC-21, T-PER-06, T-UIX-10, T-VCO-09 |
 | FR-10 | M | 05, 02 | T-DOC-12, T-DOC-13 |
 | FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |

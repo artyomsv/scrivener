@@ -375,3 +375,7 @@ msgstr "Ihr Tresor und Ihre Dokumente sind nicht betroffen."
 #. js-lingui-explicit-id
 msgid "unlock.files_wait"
 msgstr "{count, plural, one {# Datei wartet} other {# Dateien warten}} auf das Senden. Nach dem Entsperren geht es weiter."
+
+#. js-lingui-explicit-id
+msgid "unlock.export_waits"
+msgstr "Sie haben eine Liste der Teile eines Exports. Ein laufender Teil kann fertig werden. Für den nächsten Teil entsperren Sie wieder, falls die Liste noch gilt."
