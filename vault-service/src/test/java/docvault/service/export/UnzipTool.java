@@ -37,8 +37,7 @@ final class UnzipTool {
         // Else unzip writes a name with an umlaut in another way.
         builder.environment().put("LC_ALL", "C.UTF-8");
         Process process = builder.start();
-        String output =
-                new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         int exit = process.waitFor();
         return exit == 0 ? "" : command.getFirst() + " ends with " + exit + ": " + output;
     }
