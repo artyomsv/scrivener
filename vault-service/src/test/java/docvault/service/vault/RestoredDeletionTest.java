@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestBrowser;
+import docvault.service.account.TestUsers;
 import docvault.service.db.AllRows;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
@@ -80,7 +81,7 @@ class RestoredDeletionTest {
 
     @BeforeAll
     static void connect() {
-        users = new UnlockUsers();
+        users = new UnlockUsers(TestUsers.withIdsOfKeycloak());
     }
 
     @AfterAll
@@ -130,7 +131,7 @@ class RestoredDeletionTest {
     /** The dump of Keycloak is newer than the one of docvault, and it has the login. */
     @Test
     void theEntryFindsALoginWithoutAUser() throws Exception {
-        String sub = "TEST-" + UUID.randomUUID();
+        String sub = UUID.randomUUID().toString();
         restoreABackupOfNow();
         RestoredPlan plan = planFor(sub);
         plan.addAccount(sub, UUID.randomUUID());

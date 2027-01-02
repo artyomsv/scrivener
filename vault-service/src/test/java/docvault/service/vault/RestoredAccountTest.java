@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.account.TestUsers;
 import docvault.service.db.AllRows;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
@@ -70,7 +71,7 @@ class RestoredAccountTest {
 
     @BeforeAll
     static void connect() {
-        users = new UnlockUsers();
+        users = new UnlockUsers(TestUsers.withIdsOfKeycloak());
     }
 
     @AfterAll

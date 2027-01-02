@@ -13,8 +13,8 @@ import java.time.ZoneOffset;
  * time, and nothing about the content. The entry of an account has no target ID. It names the user
  * too, because a backup can be older than the vault.
  *
- * @param at after the rows were gone. A restore compares it with the time of the backup, so it
- *     keeps its parts of a second: a rounded time could lie before a backup that still has the rows
+ * @param at after the rows were gone. It tells a person when the deletion was. A restore compares
+ *     it with nothing, because each entry counts
  */
 record DeleteListEntry(DeletionTask task, Instant at) {
 

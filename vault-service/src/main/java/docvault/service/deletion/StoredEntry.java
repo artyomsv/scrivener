@@ -43,9 +43,6 @@ record StoredEntry(UUID name, What what) {
     private static final String SUB = "sub";
     private static final String AT = "at";
 
-    /** Of vault.deletion_task. */
-    private static final int LONGEST_SUB = 64;
-
     /**
      * @throws DeleteListException when a part is missing, foreign or of a wrong form
      */
@@ -73,12 +70,12 @@ record StoredEntry(UUID name, What what) {
         }
     }
 
-    /** The vault of the entry says nothing: the user can have another one in the backup. */
+    /**
+     * The vault of the entry says nothing: the user can have another one in the backup. {@link
+     * LoginDeletion} takes only an ID of Keycloak. With another text the task would never end.
+     */
     private static What account(JsonObject entry) {
-        String sub = text(entry, SUB);
-        if (sub.isBlank() || sub.length() > LONGEST_SUB) {
-            throw new IllegalArgumentException("no user ID");
-        }
+        String sub = id(entry, SUB).toString();
         if (entry.containsKey(VAULT)) {
             id(entry, VAULT);
         }

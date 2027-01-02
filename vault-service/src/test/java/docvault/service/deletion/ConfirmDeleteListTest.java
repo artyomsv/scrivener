@@ -36,7 +36,7 @@ class ConfirmDeleteListTest {
     @BeforeEach
     void restore() throws Exception {
         restored = new RestoredService("test_restore_command");
-        user = restored.test.users.add();
+        user = restored.test.users.addWithIdOfKeycloak();
     }
 
     @AfterEach
@@ -51,7 +51,8 @@ class ConfirmDeleteListTest {
         restored.plan.addRecord(DeletionTarget.UPLOAD, restored.vaultOf(user), UUID.randomUUID());
         restored.plan.addRecord(DeletionTarget.UPLOAD, UUID.randomUUID(), UUID.randomUUID());
         UUID account = restored.plan.addAccount(user, UUID.randomUUID());
-        restored.plan.addAccount("TEST-" + UUID.randomUUID(), null);
+        String unknown = UUID.randomUUID().toString();
+        restored.plan.addAccount(unknown, null);
         restored.runTheScript();
 
         List<JsonObject> lines = run();
@@ -74,7 +75,7 @@ class ConfirmDeleteListTest {
         for (String name :
                 List.of(
                         user,
-                        "TEST-",
+                        unknown,
                         restored.vaultOf(user).toString(),
                         upload.upload().value().toString())) {
             assertFalse(text.contains(name), "the log names a user, a vault or a record");

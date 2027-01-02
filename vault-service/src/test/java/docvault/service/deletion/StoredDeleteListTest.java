@@ -33,7 +33,7 @@ class StoredDeleteListTest {
 
     private static final LocalDate DAY = LocalDate.of(1970, 1, 1);
     private static final String ID = "00000000-0000-4000-8000-000000000001";
-    private static final String SUB = "TEST-sub";
+    private static final String SUB = "00000000-0000-4000-8000-000000000002";
 
     private final MemoryList list = new MemoryList();
 
@@ -119,7 +119,10 @@ class StoredDeleteListTest {
                 without(upload(), "targetId"),
                 without(account(), "sub"),
                 account().put("sub", " ").encode(),
-                account().put("sub", "T".repeat(65)).encode(),
+                account().put("sub", "TEST-sub").encode(),
+                account().put("sub", SUB + "/TEST").encode(),
+                account().put("sub", SUB + "\u0000").encode(),
+                account().put("sub", "0000000A-0000-4000-8000-000000000002").encode(),
                 account().put("vaultId", "TEST").encode(),
                 account().put("targetId", ID).encode());
     }

@@ -36,7 +36,15 @@ public final class TestVaults implements AutoCloseable {
 
     /** The "sub" of a new user with a vault of epoch 1. */
     public String add() {
-        String sub = "TEST-" + UUID.randomUUID();
+        return add("TEST-" + UUID.randomUUID());
+    }
+
+    /** With an ID of Keycloak. An entry of the delete list takes no other one. */
+    public String addWithIdOfKeycloak() {
+        return add(UUID.randomUUID().toString());
+    }
+
+    private String add(String sub) {
         connection.asUser(
                 sub,
                 tx ->

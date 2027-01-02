@@ -45,6 +45,9 @@ public class AfterRestore {
     /** Only the thread of DeletionRun uses it. */
     private boolean hasRead;
 
+    /** The number in the last line about unlock methods. Only the thread of DeletionRun uses it. */
+    private int toldLeftOut;
+
     /** The start checks open the storage later, so each question asks for it. */
     @Inject
     AfterRestore(Sql sql, RestoreDao restores, RestoredTargetDao targets, Storage storage) {
@@ -122,10 +125,11 @@ public class AfterRestore {
             throw new DeleteListException(DeleteListFault.LIST_CHANGED);
         }
         Map<StoredEntry.What, Found> found = targets.find(stored.entries());
+        // Before the commit: after a stop behind it no later start would write this line.
+        tellLeftOut(found);
         int planned = sql.asWorker(tx -> add(tx, confirmed, found.values()));
         SafeLog.info(
                 LogEvent.AFTER_RESTORE_PLANNED, new NumberField(NumberField.Name.COUNT, planned));
-        tellLeftOut(found);
     }
 
     /**
@@ -168,13 +172,14 @@ public class AfterRestore {
     }
 
     /** The old vault code or recovery key works again. Nobody may miss this. */
-    private static void tellLeftOut(Map<StoredEntry.What, Found> found) {
+    private void tellLeftOut(Map<StoredEntry.What, Found> found) {
         List<StoredEntry.What> methods =
                 found.keySet().stream()
                         .filter(what -> what.target() == DeletionTarget.UNLOCK_METHOD)
                         .filter(what -> found.get(what).isThere())
                         .toList();
-        if (!methods.isEmpty()) {
+        if (methods.size() != toldLeftOut) {
+            toldLeftOut = methods.size();
             SafeLog.warn(
                     LogEvent.AFTER_RESTORE_LEFT_OUT,
                     new CodeField(CodeField.Name.TARGET_TYPE, DeletionTarget.UNLOCK_METHOD),

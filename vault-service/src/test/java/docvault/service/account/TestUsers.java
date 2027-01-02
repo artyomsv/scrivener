@@ -17,10 +17,24 @@ public final class TestUsers implements AutoCloseable {
 
     private final OneConnection connection = new OneConnection();
     private final List<String> subs = new ArrayList<>();
+    private final String start;
+
+    public TestUsers() {
+        this("TEST-");
+    }
+
+    private TestUsers(String start) {
+        this.start = start;
+    }
+
+    /** Each "sub" has the form of Keycloak. An entry of the delete list takes no other one. */
+    public static TestUsers withIdsOfKeycloak() {
+        return new TestUsers("");
+    }
 
     /** A "sub" that no other test has. The row comes with the first call of the person. */
     public String add() {
-        String sub = "TEST-" + UUID.randomUUID();
+        String sub = start + UUID.randomUUID();
         subs.add(sub);
         return sub;
     }

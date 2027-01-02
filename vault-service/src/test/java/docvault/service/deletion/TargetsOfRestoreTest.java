@@ -2,6 +2,7 @@ package docvault.service.deletion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
@@ -32,6 +33,14 @@ class TargetsOfRestoreTest {
               FROM vault.deletion_task ORDER BY 1
             """;
 
+    private static final String STOP =
+            """
+            CREATE FUNCTION public.test_stop() RETURNS trigger LANGUAGE plpgsql
+              AS $$ BEGIN RAISE EXCEPTION 'TEST-stop'; END $$;
+            CREATE TRIGGER test_stop BEFORE UPDATE ON ops.installation
+              FOR EACH ROW EXECUTE FUNCTION public.test_stop();
+            """;
+
     private RestoredService restored;
     private String user;
     private String other;
@@ -39,13 +48,41 @@ class TargetsOfRestoreTest {
     @BeforeEach
     void restore() throws Exception {
         restored = new RestoredService("test_restore_targets");
-        user = restored.test.users.add();
+        user = restored.test.users.addWithIdOfKeycloak();
         other = restored.test.users.add();
     }
 
     @AfterEach
     void drop() throws Exception {
         restored.close();
+    }
+
+    /** Nobody has deleted anything in the last 40 days. Then the list is empty, and it is right. */
+    @Test
+    void anEmptyListNeedsTheYesTooAndThenTheServiceIsReady() throws Exception {
+        restored.test.upload(user, 1);
+        restored.runTheScript();
+        List<StoredRow> before = AllRows.of(restored.connection, user);
+        AfterRestore service = restored.plan.service();
+        LogLines.of(() -> restored.round(service));
+        assertFalse(service.isOver(), "without the yes it waits");
+
+        JsonObject seen = LogLines.of(() -> assertEquals(0, restored.plan.command())).getLast();
+        assertEquals(0, seen.getInteger("count"));
+        String hash = seen.getString("listHash");
+        LogLines.of(() -> assertEquals(0, restored.plan.command("--real", hash)));
+        assertEquals("marked confirmed", restored.mark());
+        List<JsonObject> lines = LogLines.of(() -> restored.round(service));
+
+        assertTrue(service.isOver());
+        assertEquals("- -", restored.mark());
+        assertEquals(
+                List.of(
+                        "after_restore_waits list_is_read",
+                        "after_restore_planned 0",
+                        "after_restore_ended"),
+                lines.stream().map(PlanOfRestoreTest::text).toList());
+        assertEquals("", StoredRow.changes(before, AllRows.of(restored.connection, user)));
     }
 
     /** A false entry can name a vault and the record of somebody else. */
@@ -90,7 +127,7 @@ class TargetsOfRestoreTest {
      */
     @Test
     void anAccountIsFoundByItsUserAndNotByTheVaultOfTheEntry() throws Exception {
-        String unknown = "TEST-" + UUID.randomUUID();
+        String unknown = UUID.randomUUID().toString();
         restored.plan.addAccount(user, UUID.randomUUID());
         restored.plan.addAccount(user, null);
         restored.plan.addAccount(unknown, null);
@@ -109,7 +146,7 @@ class TargetsOfRestoreTest {
         String log = LogLines.of(() -> assertTrue(restored.plan.settle())).toString();
 
         assertTrue(log.contains("after_restore_planned"), log);
-        assertFalse(log.contains("TEST-"), "the log names a user");
+        assertFalse(log.contains(user) || log.contains(unknown), "the log names a user");
         assertEquals(List.of("ACCOUNT NEW CANCELLED f", "ACCOUNT NEW RUNNING t"), tasksOf(user));
         assertEquals(
                 restored.vaultOf(user).toString(),
@@ -160,6 +197,39 @@ class TargetsOfRestoreTest {
     /** The old vault code works again. The service cannot change this yet, so it says so. */
     @Test
     void aReplacedUnlockMethodIsNotPassedOverInSilence() throws Exception {
+        addAReplacedMethod();
+        restored.plan.addRecord(
+                DeletionTarget.UNLOCK_METHOD, restored.vaultOf(user), UUID.randomUUID());
+
+        List<JsonObject> lines = planAndRun();
+
+        assertLeftOut(lines);
+        assertEquals(List.of(), tasksOf(user));
+    }
+
+    /** After the end of the mark no start looks again. So a stop there must not lose the line. */
+    @Test
+    void theLineOfAReplacedMethodComesBeforeTheEndOfTheMark() throws Exception {
+        addAReplacedMethod();
+        restored.runTheScript();
+        restored.plan.confirm();
+        restored.database.ask(STOP);
+        AfterRestore service = restored.plan.service();
+
+        List<JsonObject> lines =
+                LogLines.of(() -> {
+                    assertThrows(RuntimeException.class, service::settle);
+                    assertThrows(RuntimeException.class, service::settle);
+                });
+        assertLeftOut(lines);
+        assertEquals("marked confirmed", restored.mark());
+
+        restored.database.ask("DROP TRIGGER test_stop ON ops.installation");
+        assertLeftOut(LogLines.of(() -> assertTrue(restored.plan.settle())));
+        assertEquals("- -", restored.mark());
+    }
+
+    private void addAReplacedMethod() {
         UUID method = UUID.randomUUID();
         restored.test.users.with(
                 user,
@@ -171,20 +241,17 @@ class TargetsOfRestoreTest {
                                     statement.setObject(1, method);
                                     statement.setObject(2, vault.id().value());
                                 }));
-        UUID vault = restored.vaultOf(user);
-        restored.plan.addRecord(DeletionTarget.UNLOCK_METHOD, vault, method);
-        restored.plan.addRecord(DeletionTarget.UNLOCK_METHOD, vault, UUID.randomUUID());
+        restored.plan.addRecord(DeletionTarget.UNLOCK_METHOD, restored.vaultOf(user), method);
+    }
 
-        List<JsonObject> lines = planAndRun();
-
-        JsonObject line =
+    /** One line with the one method that is there. */
+    private static void assertLeftOut(List<JsonObject> lines) {
+        assertEquals(
+                List.of("UNLOCK_METHOD 1"),
                 lines.stream()
-                        .filter(one -> one.getString("event").equals("after_restore_left_out"))
-                        .findFirst()
-                        .orElseThrow();
-        assertEquals("UNLOCK_METHOD", line.getString("targetType"));
-        assertEquals(1, line.getInteger("count"));
-        assertEquals(List.of(), tasksOf(user));
+                        .filter(line -> line.getString("event").equals("after_restore_left_out"))
+                        .map(line -> line.getString("targetType") + " " + line.getInteger("count"))
+                        .toList());
     }
 
     /** A key change or an unlock has the vault. The record waits, and the service too. */
