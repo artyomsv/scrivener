@@ -1,4 +1,8 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import {
   type ReactNode,
   useCallback,
@@ -12,6 +16,7 @@ import { takeReturnPath } from "../session/returnPath";
 import { hasStartScreen, StartErrorScreen } from "./errors/startScreens";
 import { type Decision, decide, isJump, type UserState } from "./guard";
 import { keepPathBefore } from "./jump";
+import { isLeaving } from "../session/leaving";
 import { HOME, type Page, RETURN_PATHS } from "./pages";
 import { StartWait } from "./StartWait";
 import { meQuery, publicConfigQuery } from "./startQueries";
@@ -58,13 +63,14 @@ function targetOf(
   decision: Decision,
   path: string,
   { appState }: UserState,
+  isLeft: boolean,
 ): string | null {
   if (path === HOME && appState !== "ANONYMOUS") {
     const wanted = takeReturnPath(RETURN_PATHS);
     if (wanted !== null) return wanted;
   }
   if (!isJump(decision)) return null;
-  keepPathBefore(decision, path);
+  if (!isLeft) keepPathBefore(decision, path);
   return decision;
 }
 
@@ -75,6 +81,7 @@ function Guarded({
   children,
 }: GuardedProps & { user: UserState }): ReactNode {
   const navigate = useNavigate();
+  const client = useQueryClient();
   const decision = decide(page, user);
   if (decision === "unknown") {
     throw new UnknownStateError("The app does not know this state");
@@ -84,9 +91,9 @@ function Guarded({
   useEffect(() => {
     if (done.current === decision) return;
     done.current = decision;
-    const target = targetOf(decision, path, user);
+    const target = targetOf(decision, path, user, isLeaving(client));
     if (target !== null) void navigate(target, { replace: true });
-  }, [decision, path, user, navigate]);
+  }, [decision, path, user, navigate, client]);
 
   if (isJump(decision)) return null;
   return children(decision === "page" ? page : null);

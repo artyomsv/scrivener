@@ -6,6 +6,7 @@ import { errorText } from "../../i18n/codeText";
 import { useLanguage } from "../../i18n/useLanguage";
 import { type TextFunction, useText } from "../../i18n/useText";
 import { logInAgain } from "./freshLogin";
+import type { Sent } from "./lostAnswer";
 import type { Notice } from "./notices";
 import styles from "./AccountPage.module.css";
 
@@ -34,6 +35,12 @@ function wordsOf(text: TextFunction, notice: Notice): Words {
         tone: "warning",
         title: text("account.other_login"),
         help: text("account.other_login_help"),
+      };
+    case "not_sent":
+      return {
+        tone: "danger",
+        title: text("account.not_sent"),
+        help: errorText(text, notice.fault).sentence,
       };
     case "still_there":
       return {
@@ -76,8 +83,8 @@ function wordsOf(text: TextFunction, notice: Notice): Words {
 
 export interface AccountNoticeProps {
   notice: Notice | null;
-  /** Reads once more how the last step ended. */
-  onLook: () => void;
+  /** Reads once more how this request ended. */
+  onLook: (sent: Sent) => void;
   isLooking: boolean;
 }
 
@@ -113,8 +120,15 @@ export function AccountNotice({
       </Button>
     );
   } else if (notice.kind === "unknown" || notice.kind === "still_there") {
+    const { sent } = notice;
     actions = (
-      <Button size="small" busy={isLooking} onPress={onLook}>
+      <Button
+        size="small"
+        busy={isLooking}
+        onPress={() => {
+          onLook(sent);
+        }}
+      >
         {text("account.look_again")}
       </Button>
     );

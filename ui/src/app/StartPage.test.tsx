@@ -27,6 +27,7 @@ import {
   readStartReason,
   type StartReason,
 } from "../session/returnPath";
+import { startLeaving } from "../session/leaving";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { readPreference, switchTheme } from "./preferences";
@@ -278,7 +279,7 @@ describe("the message", () => {
     async (reason, deletion, key) => {
       user("ANONYMOUS");
       if (reason !== null) keepStartReason(reason);
-      keepDeletionEnd(deletion);
+      keepDeletionEnd(deletion, "TEST-mark");
       await open();
       await screen.findByText(i18n._(`page.welcome.${key}`));
       expect(screen.queryByText("Your login ended.")).toBeNull();
@@ -291,7 +292,7 @@ describe("the message", () => {
     async (language) => {
       user("ANONYMOUS");
       keepStartReason("LOGIN_ENDED");
-      keepDeletionEnd("UNKNOWN");
+      keepDeletionEnd("UNKNOWN", "TEST-mark");
       const page = await open(language);
       await settle();
       expect(page.textContent).toContain(
@@ -302,9 +303,28 @@ describe("the message", () => {
     },
   );
 
+  it("leaves no reason behind when the person logs in on a page that is being left", async () => {
+    const client = makeClient();
+    startLeaving(client);
+    user("ANONYMOUS");
+    keepStartReason("LOGIN_ENDED");
+    await open("en", client);
+    await settle();
+    expect(readStartReason()).toBe("LOGIN_ENDED");
+    window.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    fireEvent.click(logIn());
+    expect(readStartReason()).toBeNull();
+  });
+
   it("says nothing of a deletion to a person who is logged in", async () => {
     user("CLOSING");
-    keepDeletionEnd("UNKNOWN");
+    keepDeletionEnd("UNKNOWN", "TEST-mark");
     await open();
     await screen.findByText("TEST home");
   });
@@ -434,7 +454,7 @@ describe("the login service is down", () => {
   });
 
   it("does not say that the documents are safe when the account can be gone", async () => {
-    keepDeletionEnd("UNKNOWN");
+    keepDeletionEnd("UNKNOWN", "TEST-mark");
     const page = await open();
     await screen.findByRole("button", { name: "Try again" });
     const notice = heading().getAttribute("aria-describedby") ?? "";

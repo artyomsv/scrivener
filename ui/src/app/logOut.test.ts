@@ -83,7 +83,7 @@ it("drops the files that were not sent", () => {
 });
 
 it("forgets a deletion without a known end: the next person must not read of it", () => {
-  keepDeletionEnd("UNKNOWN");
+  keepDeletionEnd("UNKNOWN", "TEST-mark");
   logOut(client);
   expect(readDeletionEnd()).toBeNull();
 });

@@ -21,7 +21,9 @@ beforeEach(() => {
 
 describe("the note that the end of a deletion is not known", () => {
   it("is there before the request goes", async () => {
-    const answer = await withOpenEnd(() => Promise.resolve(readDeletionEnd()));
+    const answer = await withOpenEnd("TEST-mark", () =>
+      Promise.resolve(readDeletionEnd()),
+    );
     expect(answer).toBe("UNKNOWN");
   });
 
@@ -30,14 +32,18 @@ describe("the note that the end of a deletion is not known", () => {
     ["a fault of the service", fault("internal_error", 500)],
     ["a call that was stopped", new DOMException("TEST", "AbortError")],
   ])("stays after %s", async (_name, error) => {
-    await expect(withOpenEnd(() => Promise.reject(error))).rejects.toBe(error);
+    await expect(
+      withOpenEnd("TEST-mark", () => Promise.reject(error)),
+    ).rejects.toBe(error);
     expect(readDeletionEnd()).toBe("UNKNOWN");
     expect(react).not.toHaveBeenCalled();
   });
 
   it("goes after a clear no", async () => {
     const error = fault("too_many_requests", 429);
-    await expect(withOpenEnd(() => Promise.reject(error))).rejects.toBe(error);
+    await expect(
+      withOpenEnd("TEST-mark", () => Promise.reject(error)),
+    ).rejects.toBe(error);
     expect(readDeletionEnd()).toBeNull();
   });
 
@@ -47,15 +53,19 @@ describe("the note that the end of a deletion is not known", () => {
       notes.push(readDeletionEnd());
     });
     const error = fault("login_required", 401);
-    await expect(withOpenEnd(() => Promise.reject(error))).rejects.toBe(error);
+    await expect(
+      withOpenEnd("TEST-mark", () => Promise.reject(error)),
+    ).rejects.toBe(error);
     expect(react).toHaveBeenCalledExactlyOnceWith(error);
     expect(notes).toEqual([null]);
   });
 
   it("stays after a no when an earlier request has no known end", async () => {
-    keepDeletionEnd("UNKNOWN");
+    keepDeletionEnd("UNKNOWN", "TEST-mark");
     const error = fault("login_required", 401);
-    await expect(withOpenEnd(() => Promise.reject(error))).rejects.toBe(error);
+    await expect(
+      withOpenEnd("TEST-mark", () => Promise.reject(error)),
+    ).rejects.toBe(error);
     expect(readDeletionEnd()).toBe("UNKNOWN");
   });
 });

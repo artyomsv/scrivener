@@ -134,7 +134,8 @@ export async function openAccount(page: Page): Promise<void> {
 export async function openAfterLostDeletion(page: Page): Promise<void> {
   await page.evaluate(() => {
     sessionStorage.setItem("docvault.reason", "LOGIN_ENDED");
-    sessionStorage.setItem("docvault.deletion", "UNKNOWN");
+    const note = ["UNKNOWN", Date.now(), "TEST-mark"].join(" ");
+    sessionStorage.setItem("docvault.deletion", note);
   });
   await page.goto("/welcome");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
