@@ -71,7 +71,12 @@ services:
       DOCVAULT_S3_BUCKET_VAULT: ${DOCVAULT_BUCKET_VAULT:?add the line DOCVAULT_BUCKET_VAULT=vault to .env}
       DOCVAULT_S3_BUCKET_CONTROL: ${DOCVAULT_BUCKET_CONTROL:?add the line DOCVAULT_BUCKET_CONTROL=control to .env}
       RCLONE_CA_CERT: /run/secrets/tls_ca
-    secrets: [db_backup, db_keycloak_backup, s3_backup_read, s3_backup_status, tls_ca]
+    secrets:
+      - db_backup
+      - db_keycloak_backup
+      - s3_backup_read
+      - s3_backup_status
+      - tls_ca
     tmpfs:
       - /tmp:size=256m,mode=1777,noexec,nosuid
     networks: [data]
