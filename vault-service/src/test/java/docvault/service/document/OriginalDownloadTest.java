@@ -129,6 +129,17 @@ class OriginalDownloadTest {
         assertEquals("1", alarms(ids));
     }
 
+    /** S3 gives no byte of such a file. It is no fault of S3 that will pass. */
+    @Test
+    void aLongerFileIsAnErrorAnswerAndAnAlarm() throws Exception {
+        Ids ids = stored(original(SIZE));
+        Originals.resize(storage.memory, users, sub, ids, 1);
+
+        assertRefused(500, "internal_error", get(ids.document()));
+
+        assertEquals("1", alarms(ids));
+    }
+
     @Test
     void aFaultOfTheStorageIsNoAlarm() throws Exception {
         Ids ids = stored(original(SIZE));

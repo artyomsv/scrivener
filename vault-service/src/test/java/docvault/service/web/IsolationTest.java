@@ -13,6 +13,8 @@ import docvault.service.db.StoredRow;
 import docvault.service.deletion.AccountRound;
 import docvault.service.document.DocumentRows;
 import docvault.service.document.UploadRows;
+import docvault.service.export.ExportPlans;
+import docvault.service.export.TestExports;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestFlag;
@@ -77,7 +79,8 @@ class IsolationTest {
             """;
 
     /** The kinds of records that the product has. */
-    private record Rows(OneConnection connection, MemoryStore store) implements Records {
+    private record Rows(OneConnection connection, MemoryStore store, ExportPlans plans)
+            implements Records {
         @Override
         public Set<String> kinds() {
             return Set.of(
@@ -90,7 +93,8 @@ class IsolationTest {
                     "person",
                     "upload",
                     "document",
-                    "storedDocument");
+                    "storedDocument",
+                    "export");
         }
 
         @Override
@@ -115,9 +119,14 @@ class IsolationTest {
                                 .asUser(sub, tx -> DocumentRows.addWithFile(tx, store))
                                 .document()
                                 .toString();
+                case "export" -> TestExports.add(plans, sub, List.of(storedUpload(sub))).toString();
                 case "person" -> connection.asUser(sub, TestPersons::add).toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
+        }
+
+        private UUID storedUpload(String sub) {
+            return connection.asUser(sub, tx -> DocumentRows.addWithFile(tx, store)).upload();
         }
 
         @Override
@@ -135,6 +144,7 @@ class IsolationTest {
     @Inject OpenVaults vaults;
     @Inject TestStorage storage;
     @Inject AccountRound round;
+    @Inject ExportPlans plans;
 
     private TestFlag deletion;
 
@@ -211,7 +221,8 @@ class IsolationTest {
     void noRouteGivesSomethingOfAnotherUser() throws Exception {
         List<String> problems = new ArrayList<>();
         try (OneConnection connection = new OneConnection();
-                IsolationUsers users = new IsolationUsers(new Rows(connection, storage.memory))) {
+                IsolationUsers users =
+                        new IsolationUsers(new Rows(connection, storage.memory, plans))) {
             for (ApiOperation operation : operations) {
                 // Else B is refused after 60 requests, because it sends too many (L24).
                 clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
@@ -229,7 +240,7 @@ class IsolationTest {
     void theDeletionOfAnAccountLeavesTheRowsAndFilesOfOthers() {
         try (OneConnection connection = new OneConnection();
                 TestUsers users = new TestUsers()) {
-            Rows rows = new Rows(connection, storage.memory);
+            Rows rows = new Rows(connection, storage.memory, plans);
             String a = users.add();
             String b = users.add();
             for (String user : List.of(a, b)) {
@@ -292,7 +303,7 @@ class IsolationTest {
     void theRowsOfAUserShowEachChange() {
         try (OneConnection connection = new OneConnection();
                 TestUsers users = new TestUsers()) {
-            Rows rows = new Rows(connection, storage.memory);
+            Rows rows = new Rows(connection, storage.memory, plans);
             String a = users.add();
             String b = users.add();
             List<StoredRow> nothing = rows.rowsOf(a);
