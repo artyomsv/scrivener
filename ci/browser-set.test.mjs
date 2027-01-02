@@ -16,6 +16,7 @@ import {
   readParts,
   record,
   timeOf,
+  workersOf,
 } from "./browser-set.mjs";
 
 const SCRIPT = fileURLToPath(new URL("browser-set.mjs", import.meta.url));
@@ -238,6 +239,23 @@ test("the time of the set is in the summary, with a warning near the limit and a
   );
   // The full run has all tests on one machine, so it has no limit here.
   assert.equal(timeOf(all, MAX_SECONDS[2] + 1).warning, undefined);
+});
+
+test("a part has three workers, and the full run keeps two", () => {
+  const words = (...part) => run(["workers", ...part]).stdout;
+  assert.deepEqual([words("1"), words("2"), words()], ["3\n", "3\n", "2\n"]);
+  assert.equal(workersOf(undefined), 2);
+  assert.equal(run(["workers", "3"]).status, 2);
+  // The script asks here, and gives the tests no other number.
+  const script = fs.readFileSync(
+    new URL("browser-set.sh", import.meta.url),
+    "utf8",
+  );
+  const set = script.match(/^ *(?:workers=|reported pr ).*$/gm);
+  assert.deepEqual(set, [
+    'workers=$(node ci/browser-set.mjs workers ${part:+"$part"})',
+    'reported pr --project pr --workers "$workers" --reporter list,json ${patterns[@]+"${patterns[@]}"} ||',
+  ]);
 });
 
 test("the time comes from the report of the run", () => {

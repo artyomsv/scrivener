@@ -4,6 +4,7 @@
 // tests with the tags @pr and @serial, so a test that no part ran is found too.
 //
 //   node ci/browser-set.mjs files <part>    prints a pattern for Playwright for each folder of the part
+//   node ci/browser-set.mjs workers [part]  prints how many tests with @pr run at the same time
 //   node ci/browser-set.mjs record <part> <folder>
 //                                           after the tests: prints "part-<part>=<JSON>", the names of all tests
 //                                           and the numbers of those that ran. The folder has the reports of
@@ -31,6 +32,12 @@ const PARTS = ["1", "2"];
 export const MAX_SECONDS = { 1: 285, 2: 450 };
 /** From here on there is a warning before the limit is reached. */
 export const NEAR = 0.9;
+
+/**
+ * Part 11, section 7.3: three for a part, measured on a machine with 4 cores. A fourth one leaves no free core.
+ * All tests on one machine, as in the full run, are not measured with three, and a release needs this run.
+ */
+export const workersOf = (part) => (part ? 3 : 2);
 
 /** The part of each folder in the list. */
 export function readParts(text) {
@@ -191,6 +198,12 @@ function compareParts() {
 
 function main([command, part, ...more]) {
   if (command === "compare" && part === undefined) return compareParts();
+  if (command === "workers" && more.length === 0) {
+    if (part === undefined || PARTS.includes(part)) {
+      console.log(workersOf(part));
+      return 0;
+    }
+  }
   if (command === "time" && /^\d+$/.test(more[0] ?? "") && more.length <= 2) {
     const [seconds, number] = more;
     if (number === undefined || PARTS.includes(number))

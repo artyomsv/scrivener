@@ -11,7 +11,7 @@
 # --faults ends after the planted faults in "web" and in the reports of a login. The job component-page does it.
 # --part runs only the tests of this part, see ci/browser-set.mjs, and not the planted faults of --faults.
 # Part 2 also runs the tests with @serial and the 12 red tests of --open-vaults. Without this word all of it
-# runs here, as in the full run. The new folder gets "ran" with the reports for the comparison of the parts.
+# runs here with fewer workers, as in the full run. The new folder gets "ran" with the reports for the comparison of the parts.
 # --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
 # vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
@@ -24,8 +24,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
-# Measured on a machine with 4 cores (part 11, section 7.3). A fourth one leaves no free core.
-WORKERS=3
 only_start=no
 only_faults=no
 open_vaults=no
@@ -283,11 +281,12 @@ if has_part 2; then
   reported serial --project serial --reporter list,json || fail "a browser test that runs alone is red"
 fi
 # At the end, because each run deletes the pictures and reports of the one before.
+workers=$(node ci/browser-set.mjs workers ${part:+"$part"})
 before=$(ticks)
-reported pr --project pr --workers "$WORKERS" --reporter list,json ${patterns[@]+"${patterns[@]}"} ||
+reported pr --project pr --workers "$workers" --reporter list,json ${patterns[@]+"${patterns[@]}"} ||
   fail "a browser test is red"
 # Says if one more worker or a slower machine is possible.
-echo "$before $(ticks)" | awk -v cores="$(nproc)" -v workers="$WORKERS" \
+echo "$before $(ticks)" | awk -v cores="$(nproc)" -v workers="$workers" \
   '{ printf "load: %d workers used %.1f of %d cores\n", workers, cores * ($4 - $2) / ($3 - $1), cores }'
 echo "ok   the browser tests are green, $SECONDS s for all"
 node ci/browser-set.mjs time "$ran" "$((SECONDS - proof_seconds))" ${part:+"$part"}

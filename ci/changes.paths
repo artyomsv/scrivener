@@ -204,7 +204,7 @@ extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
 # The end of a vault after a test, the proof itself, and the limit L61.
 extra e2e/fixtures/vaultUser.ts    open-vaults
-extra ci/browser-set.sh            open-vaults
+extra ci/browser-set.sh            open-vaults self-tests-checks
 extra vault-service/src/main/java/docvault/service/session/OpenVaults.java  open-vaults
 extra ci/report-upload.sh          self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
