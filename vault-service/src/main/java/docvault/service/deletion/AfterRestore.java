@@ -99,7 +99,7 @@ public class AfterRestore {
             } else {
                 Collection<Found> found =
                         targets.find(StoredDeleteList.read(list.get()).entries()).values();
-                int unused = sql.asWorker(tx -> addAll(tx, found));
+                int _ = sql.asWorker(tx -> addAll(tx, found));
             }
             state = sql.asWorker(restores::read);
             tell(state);
