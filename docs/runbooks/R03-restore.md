@@ -120,6 +120,8 @@ You do not know the old name of the bucket `control` any more? It is in your sav
    restore database --ai-cost 0.01 --real <"$KEY"
    ```
 
+   **Did you use `--run` in step 1? Then add the same `--run <time of the run>` here too.** Else it loads the newest complete run.
+
    Good: `database: done`. Write down the number in `planned account deletions taken back`.
 
 The answer is `migrate_first`? Then the backup is from an older version. Do this, and then step 2 again:
@@ -190,7 +192,7 @@ People deleted things after this backup. This list says which ones, so that they
 | `account deleted/<file> …` | **This one entry deletes the whole vault of a person and the login**, with all documents. Somebody must know of this deletion |
 | `last copy <time>, <n> days ago` | When the list was last copied |
 | `no_task deleted/<file>` | The old database does not know this deletion any more. This alone is no fault |
-| `old_database no_answer` | The old database could not be asked. A false entry in both lists is not found then |
+| `old_database no_answer` | The old database could not be asked. A false entry in both lists is not found then. Did it answer earlier in this night? Then start it again (step 1) before you go on |
 | `stop <code>: …` | The script does not go on. Section 11 |
 
 3. Without a line `stop`:
@@ -310,6 +312,8 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `after_restore_failed` | Look at the free space and start the same command again. If it comes again: stop, and do not start the app |
 | `format_not_known` | The backup is from a newer version. Take this version of the app |
 | `database_not_done`, `objects_not_done`, `not_marked`, `lists_not_done`, `list_not_confirmed` | You are too early. `restore look` says what comes next. `not_marked` is section 6, `list_not_confirmed` section 8 |
+| `objects_not_done` after `objects: done` | A file of the new bucket is gone or damaged since then. `look` does not see this, so do not follow its answer. Start section 5 again: it names the file, or brings it again |
+| `yes_without_question <code>` | You said yes to a question that the script did not ask this time. Is it `entries_not_of_task_<n>` or `deletions_not_listed_<n>`? Then the old database does not answer any more: start it again (section 7, step 1). **Never only take the yes to `entries_not_of_task_<n>` out: the false entries would be taken.** If the old database does not start any more, first delete them as in [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), step 4. Their names are in the lines `other_task` that you saw. For another code look again without any `--accept`, and say yes only to what you see |
 | `service_has_started` | The app ran with this database already. Nothing is left for the script. If you want to begin again: read the end of this section first |
 
 **These codes mean: the owner decides.** Write down the code, the time and the decision. When the owner says yes, start the same command again with `--accept <code>` at the end, for each code once. The number in a code belongs to what you saw. If it changes, look again.
@@ -324,7 +328,7 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `deletions_not_listed_<n>` | The lines `note` name `<n>` records that were deleted, and no entry says so. With a yes they come back. Write the lines down. No tool deletes them alone: their owners must do it again in the app |
 | `entries_changed_<n>` | The lines `changed`: these entries of the old live bucket name another record than the copy does under the same ID. **Somebody changed one of the two: do [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists) first.** With a yes the copied one counts, and the entries of these lines are left out. If such an entry was the right one, its record comes back |
 | `entries_unclear_<n>` | The lines `unclear`: one list alone names two records under one ID, so one of them is false. The same as above. With a yes **none** of them is taken, and the record that was really deleted comes back |
-| `entries_not_of_task_<n>` | The lines `other_task`: the old database says something else. The entry can be false and would delete a good record. The same as above |
+| `entries_not_of_task_<n>` | The lines `other_task`: the old database names another record under this ID, or a deletion that never began. So the entry is false, or the old database was changed: do R06, section 7 first. With a yes **these entries are left out**, also when they are in both lists. If such an entry was the right one, its record comes back. The record that the old database names has no entry then: if it was deleted, it is in a line `note` |
 | `entries_left_out_<n>` | The lines `not_valid`: these files are no good entries. With a yes they are left out, and their records come back |
 
 **To begin again from the start:** do sections 2 and 3 again, with the next number for the three new names. Nothing is lost by this **as long as nobody has used the restored app.** Then the lines `DOCVAULT_OLD` stay as they are. **If the app was open to people already (section 10, step 3), the old names are other ones now:** section 2, step 3 says which. All that people did since then is lost, so the owner decides.

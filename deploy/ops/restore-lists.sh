@@ -119,10 +119,8 @@ join_lists() {
 compare_lists() {
   local bad changed unclear
   join_lists
-  cat /tmp/only-live /tmp/changed /tmp/unclear
-  sed -nE 's/^([^ ]+) ACCOUNT .*/account deleted\/\1 deletes the whole vault and its login/p' /tmp/all
+  cat /tmp/changed /tmp/unclear
   cat /tmp/copied-bad /tmp/live-bad | LC_ALL=C sort -u | LC_ALL=C sed 's/[^ -~]/?/g; s/^/not_valid deleted\//' | tee /tmp/bad
-  echo "entries $(wc -l </tmp/all) only_live $(wc -l </tmp/only-live)"
   changed=$(wc -l </tmp/changed)
   [[ $changed == 0 ]] ||
     ask "entries_changed_$changed" "the live list names another target. The copied entry counts, and these are left out"
@@ -173,7 +171,8 @@ old_sql() {
 }
 
 # Compares all entries with the tasks of the old database: the name of an entry is the ID of its task. This finds a
-# false entry that is in both lists. "no_task" alone says nothing: the deletion of an account removes the other
+# false entry that is in both lists. Such an entry is left out, as the ones of join_lists, and then the record of its
+# task has no entry, so it is in the notes. "no_task" alone says nothing: the deletion of an account removes the other
 # tasks of the user, and after 30 days each finished one goes.
 compare_tasks() {
   local other
@@ -191,6 +190,7 @@ compare_tasks() {
     what[id] != $2 " " $4 || ($2 != "ACCOUNT" && vault[id] != $3) || state[id] !~ /^(RUNNING|DONE)$/ {
       print "other_task deleted/" $1 " " $2 }' /tmp/tasks /tmp/all >/tmp/checked
   cat /tmp/checked
+  leave_out_other_tasks
   awk '
     FILENAME == "/tmp/all" { id = $1; sub(".*/", "", id); sub("[.]json$", "", id); entry[id]; next }
     $6 == "t" && $5 ~ /^(RUNNING|DONE)$/ && !($1 in entry) { print "note " $2 " target " $4 " vault " $3 }' \
@@ -199,9 +199,27 @@ compare_tasks() {
   cat /tmp/notes
   echo "old_database tasks $(wc -l </tmp/tasks) no_task $(grep -c '^no_task' /tmp/checked || true) notes $(wc -l </tmp/notes)"
   other=$(grep -c '^other_task' /tmp/checked || true)
-  [[ $other == 0 ]] || ask "entries_not_of_task_$other" "the old database says something else. They can be false"
+  [[ $other == 0 ]] || ask "entries_not_of_task_$other" "the old database names another record or no deletion. These entries are left out"
   [[ ! -s /tmp/notes ]] ||
     ask "deletions_not_listed_$(wc -l </tmp/notes)" "these records were deleted, but no entry says so. They come back"
+}
+
+# What write_list takes, without the lines "other_task"
+leave_out_other_tasks() {
+  local name
+  sed -nE 's/^other_task ([^ ]+) .*/\1/p' /tmp/checked >/tmp/other
+  for name in all copied-taken live-taken only-live; do
+    awk 'FILENAME == "/tmp/other" { other[$1]; next }
+      !($2 in other) && !(("deleted/" $1) in other)' /tmp/other "/tmp/$name" >/tmp/taken
+    mv /tmp/taken "/tmp/$name"
+  done
+}
+
+# Comes after all comparisons, so it shows only what the new bucket gets.
+show_entries() {
+  cat /tmp/only-live
+  sed -nE 's/^([^ ]+) ACCOUNT .*/account deleted\/\1 deletes the whole vault and its login/p' /tmp/all
+  echo "entries $(wc -l </tmp/all) only_live $(wc -l </tmp/only-live)"
 }
 
 # A record that is not in the backup cannot come back. An account can: its login is in another database.
@@ -247,6 +265,7 @@ restore_lists() {
   check_last_copy
   check_run_age
   compare_tasks
+  show_entries
   check_new_list
   end_of_questions
   [[ -n $real ]] || return 0

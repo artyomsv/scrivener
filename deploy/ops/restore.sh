@@ -150,8 +150,10 @@ set_field() { # name, value
 
 # A stop that only the owner can lift. All of them are shown before the part ends.
 stops=()
+asked=' '
 ask() { # code, what it means
   local code
+  asked+="$1 "
   for code in "${accepted[@]}"; do
     if [[ $code == "$1" ]]; then
       echo "accepted $1"
@@ -162,8 +164,14 @@ ask() { # code, what it means
   stops+=("$1")
 }
 
+# A yes to something that is not there any more stops too. An old database that was stopped after the yes asks nothing,
+# and the false entry that it named would go into the new bucket.
 end_of_questions() {
+  local code
   [[ ${#stops[@]} -eq 0 ]] || fail "${stops[*]}"
+  for code in "${accepted[@]}"; do
+    [[ $asked == *" $code "* ]] || fail yes_without_question "$code"
+  done
 }
 
 # With another program in the database nobody knows what its rows say.

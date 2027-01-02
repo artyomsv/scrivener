@@ -263,6 +263,7 @@ exec /usr/bin/rclone "$@"')
   echo TEST | storage rcat "s3:vault-2/o/$kept"
   same "objects: a damaged file in the new bucket is no loss, because the backup has it" \
     "new_file_damaged exit 1 damaged_here o/$kept" "$(run_restore -- objects --real) $(answer '^(damaged|wrong|stop)')"
+  same "objects: with the damaged file the next part does not start" "objects_not_done exit 1" "$(run_restore -- lists --real)"
   storage deletefile "s3:vault-2/o/$kept" </dev/null
   same "objects: without the damaged file it takes the good one" "exit 0 files from current/vault/ 1" \
     "$(run_restore -- objects --real) $(answer '^files from')"
@@ -319,7 +320,8 @@ test_lists_stop() {
   storage copyto "$copied_entries/$entry" s3:backup/TEST-entry </dev/null
   storage copyto --ignore-times "$live_entries/$entry" "$copied_entries/$entry" </dev/null
   same "lists: a false entry in both lists is found with the old database" \
-    "entries_not_of_task_1 exit 1 other_task deleted/$entry DOCUMENT" "$(run_restore -- lists --real) $(answer '^other_task')"
+    "entries_not_of_task_1 deletions_not_listed_1 exit 1 other_task deleted/$entry DOCUMENT note DOCUMENT target $early vault $(noted vault)" \
+    "$(run_restore -- lists --real) $(answer '^(other_task|note) ')"
   storage moveto --ignore-times s3:backup/TEST-entry "$copied_entries/$entry" </dev/null
   # Another time is normal.
   sed -E 's/"at":"[^"]+"/"at":"1970-01-01T00:00:00Z"/' <<<"$text" | tr -d '\n' | storage rcat "$live_entries/$entry"
@@ -364,18 +366,22 @@ test_shown_entries() {
   printf '{"targetType":"ACCOUNT","sub":"%s","at":"1970-01-01T00:00:00Z"}' "$name" |
     storage rcat "$live_entries/1970-01-01/$name.json"
   same "lists: an account entry is shown with what it does, and no task is no stop" \
-    "exit 0 account deleted/1970-01-01/$name.json deletes the whole vault and its login no_task deleted/1970-01-01/$name.json ACCOUNT" \
+    "exit 0 no_task deleted/1970-01-01/$name.json ACCOUNT account deleted/1970-01-01/$name.json deletes the whole vault and its login" \
     "$(run_restore -- lists) $(answer "^(account|no_task) .*$name")"
   storage deletefile "$live_entries/1970-01-01/$name.json" </dev/null
 }
 
-# What nobody may write into the new bucket, also after the yes of the owner. The last three make the service refuse
-# the whole list.
+# What nobody may write into the new bucket, also after the yes of the owner. The first one is in both lists, so only
+# the old database finds it: its task is the planned deletion. The last three make the service refuse the whole list.
 plant_false_entries() { # ID of the kept document
-  local early entry text none=00000000-0000-4000-8000-000000000000 name=00000000-0000-4000-8000-00000000000
+  local early entry text list planned none=00000000-0000-4000-8000-000000000000 name=00000000-0000-4000-8000-00000000000
+  planned=$(sql docvault <<<"SELECT id FROM vault.deletion_task WHERE target_type = 'ACCOUNT'")
   early=$(noted early)
   entry=$(entry_of "$copied_entries" "$early")
   text=$(storage cat "$copied_entries/$entry" </dev/null)
+  for list in "$copied_entries" "$live_entries"; do
+    printf '%s' "${text/$early/$1}" | storage rcat "$list/1970-01-02/$planned.json"
+  done
   printf '%s' "${text/$early/$1}" | storage rcat "$live_entries/1970-01-02/${entry#*/}"
   printf '%s' "${text/$early/$1}" | storage rcat "$live_entries/1970-01-02/${name}2.json"
   printf '%s' "${text/$early/$none}" | storage rcat "$live_entries/1970-01-03/${name}2.json"
@@ -386,30 +392,39 @@ plant_false_entries() { # ID of the kept document
 }
 
 test_lists() {
-  local tool all false_entries=(--accept entries_changed_1 --accept entries_unclear_2 --accept entries_left_out_3)
+  local tool all id
+  local false_entries=(--accept entries_changed_1 --accept entries_unclear_2 --accept entries_left_out_3 --accept entries_not_of_task_1)
   same "lists: the old database starts" yes "$(up postgres-old)"
   test_lists_stop
   test_last_copy
   test_shown_entries
-  docker compose stop postgres-old >/dev/null 2>&1
-  same "lists: an old database that is gone is no stop" "exit 0 old_database no_answer" \
-    "$(run_restore -- lists) $(answer '^old_database')"
   same "finish: before the lists" "lists_not_done exit 1" "$(run_restore -- finish --real)"
   tool=$(planted_tool rclone 'case "$*" in *"old:control/deleted/ new:"*) exit 1 ;; esac
 exec /usr/bin/rclone "$@"')
   all=$({ storage lsf -R --files-only "$live_entries/" && storage lsf -R --files-only "$copied_entries/"; } </dev/null |
     LC_ALL=C sort -u | xargs)
   plant_false_entries "$(noted kept)"
-  same "lists: the same ID on another day, two targets in one list and bad entries stop" \
-    "entries_changed_1 entries_unclear_2 entries_left_out_3 exit 1 changed 1 not_valid 3 unclear 2" \
-    "$(run_restore -- lists --real) $(grep -oE '^(changed|unclear|not_valid) ' "$work/answer" | LC_ALL=C sort | uniq -c | awk '{ print $2, $1 }' | xargs)"
+  same "lists: the same ID on another day, two targets in one list, bad entries and a false one in both lists stop" \
+    "entries_changed_1 entries_unclear_2 entries_left_out_3 entries_not_of_task_1 exit 1 changed 1 not_valid 3 other_task 1 unclear 2" \
+    "$(run_restore -- lists --real) $(grep -oE '^(changed|unclear|not_valid|other_task) ' "$work/answer" | LC_ALL=C sort | uniq -c | awk '{ print $2, $1 }' | xargs)"
+  id=$(grep -E '^changed ' "$work/answer" | grep -oE '[0-9a-f-]{36}[.]json' || true)
+  same "R06: the search by hand finds this ID on both days" "$(tr ' ' '\n' <<<"$all" | grep -F "$id") 1970-01-02/$id" \
+    "$(storage lsf -R --files-only "$live_entries/" --include "$id" </dev/null | LC_ALL=C sort -r | xargs)"
+  same "lists: without the old database the yes to its question is no yes to the false entry" \
+    "yes_without_question entries_not_of_task_1 exit 1" \
+    "$(run_restore -e DOCVAULT_OLD_PGHOST= -- lists --real "${false_entries[@]}")"
   same "lists: it stops before the live entries" "copy_failed exit 1" \
     "$(run_restore -v "$tool" -- lists --real "${false_entries[@]}")"
-  same "lists: the next start ends" "exit 0" "$(run_restore -- lists --real "${false_entries[@]}")"
+  same "lists: the next start ends, and its number is the one of the good entries" "exit 0 entries $(wc -w <<<"$all")" \
+    "$(run_restore -- lists --real "${false_entries[@]}") $(grep -oE '^entries [0-9]+' "$work/answer")"
+  storage purge "$copied_entries/1970-01-02" </dev/null
   storage purge "$live_entries/1970-01-02" </dev/null
   storage purge "$live_entries/1970-01-03" </dev/null
   same "lists: the new bucket has all good entries of both lists, and no false one after the yes" "$all" \
     "$(storage lsf -R --files-only s3:control-2/deleted/ </dev/null | LC_ALL=C sort | xargs)"
+  docker compose stop postgres-old >/dev/null 2>&1
+  same "lists: an old database that is gone is no stop" "exit 0 old_database no_answer" \
+    "$(run_restore -- lists) $(answer '^old_database')"
 }
 
 confirm_list() {

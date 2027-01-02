@@ -209,7 +209,7 @@ A false entry in the bucket `control` deletes a good record after the next resto
    |---|---|
    | `= <file>` | The same in both. It can still be false in both: step 3 finds this |
    | `+ <file>` | Only in the copy. Normal only for an entry of about 40 days. Else somebody deleted it in the live bucket. The restore takes it from the copy |
-   | `- <file>` | Only in the live list. Normal after the last backup. Else look at it as in step 2 |
+   | `- <file>` | Only in the live list. Normal after the last backup, if the copy has this ID on no other day (step 2). Else look at it as in step 2 |
    | `* <file>` | Different. Look at it as in step 2 |
 
 2. Show the file in both places. The name of the file is an ID. Is only `at` another time? Then all is right. Another `targetId`, `vaultId`, `sub` or `targetType`: one of the two is false.
@@ -217,6 +217,13 @@ A false entry in the bucket `control` deletes a good record after the next resto
    ```bash
    storage cat s3:backup-control/deleted/<file> </dev/null
    storage cat s3:control/deleted/<file> </dev/null
+   ```
+
+   **The same ID can also be there on another day**, for example when `restore lists` shows a file as `changed` or `unclear`. Step 1 compares only files of the same day, so it shows such a file with `-` or `+`, and the command above finds it in only one place. So search for the ID on all days, in both lists, and show each file that you find. Two files with the same ID and only another `at` are normal:
+
+   ```bash
+   storage lsf -R --files-only s3:backup-control/deleted/ --include '<ID>.json' </dev/null
+   storage lsf -R --files-only s3:control/deleted/ --include '<ID>.json' </dev/null
    ```
 
 3. Find out which one is true. The old database knows it: the ID is the one of its task. During a restore, with the old database of R03, section 7, and the command `stack` of R03, section 1:
