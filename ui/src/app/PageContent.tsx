@@ -8,6 +8,11 @@ import type { Page } from "./pages";
 import { StartPage } from "./StartPage";
 import { publicConfigQuery } from "./startQueries";
 
+const AccountPage = lazyPage(
+  () => import("./account/account"),
+  // The dialog that asks for the vault code has its texts in the group of the unlock page.
+  ["settings", "unlock"],
+);
 const DocumentsPage = lazyPage(
   () => import("./documents/documents"),
   ["documents"],
@@ -29,6 +34,7 @@ export function loadPageFiles({ pageId, nav }: Page): void {
   if (pageId === "P02") SetupPage.loadEarly();
   else if (pageId === "P03") UnlockPage.loadEarly();
   else if (pageId === "P05") DocumentsPage.loadEarly();
+  else if (pageId === "P27") AccountPage.loadEarly();
   else if (nav === "settings") SettingsPage.loadEarly();
 }
 
@@ -74,6 +80,8 @@ export function PageContent({ page }: { page: Page }): ReactElement {
       return <DocumentsPage />;
     case "P23":
       return <SettingsPage page={page} />;
+    case "P27":
+      return <AccountPage />;
     case "P31":
       return <PrivacyPage />;
     case "P32":

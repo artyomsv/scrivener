@@ -11,6 +11,7 @@ export type Flags = Readonly<Record<string, readonly string[]>>;
 export const FLAGS: Flags = {
   // It hides only the button "Delete my account" of P27. The page itself stays: while the account closes,
   // all other pages lead there, and only there the person can cancel.
+  // The page reads it itself (app/account/OwnAccount.tsx).
   "account-deletion": [],
 };
 

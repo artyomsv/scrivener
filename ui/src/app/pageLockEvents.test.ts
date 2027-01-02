@@ -12,9 +12,12 @@ import { lockPage } from "../session/lockPage";
 import { openPeriod } from "../session/openPeriod";
 import { pendingFiles, sendFiles } from "../session/pendingFiles";
 import {
+  dropDeletionEnd,
   dropLockReason,
   dropStartReason,
+  keepDeletionEnd,
   keepReturnPath,
+  readDeletionEnd,
   readLockReason,
   readStartReason,
   takeReturnPath,
@@ -40,6 +43,7 @@ beforeEach(() => {
   endPageLock();
   dropLockReason();
   dropStartReason();
+  dropDeletionEnd();
   takeReturnPath([]);
   connectSession({ openPeriod });
   vi.mocked(loadAgain).mockReset().mockReturnValue(undefined);
@@ -280,6 +284,24 @@ it("a logout in another tab opens the welcome page without the wanted page", asy
   expect(pendingFiles()).toEqual([]);
   expect(takeReturnPath(["/documents"])).toBeNull();
   expect(readStartReason()).toBe("LOGIN_ENDED");
+});
+
+it("another tab sees the end of the login first, and this one still knows of its deletion", async () => {
+  keepDeletionEnd("UNKNOWN");
+  otherTab.postMessage({ type: "logged-out" });
+  await vi.waitFor(() => {
+    expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
+  });
+  expect(readDeletionEnd()).toBe("UNKNOWN");
+});
+
+it("another login has nothing to do with the deletion of the login before", () => {
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-a" });
+  keepDeletionEnd("UNKNOWN");
+  client.setQueryData(ME, { appState: "LOCKED", loginMark: "TEST-a" });
+  expect(readDeletionEnd()).toBe("UNKNOWN");
+  client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-b" });
+  expect(readDeletionEnd()).toBeNull();
 });
 
 it("a logout in another tab holds the polling before the page changes", async () => {
