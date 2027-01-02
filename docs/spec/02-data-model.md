@@ -1925,7 +1925,7 @@ One small JSON file per deletion in the bucket `control`:
 }
 ```
 
-- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. **It always holds the `sub`** in the field `sub`, and the `vaultId` if there was a vault. No other entry holds the `sub`.
+- The entry of an account means everything of this user, so no other entry is needed for its records. It has no `targetId`. **It always holds the `sub`** in the field `sub`, and the `vaultId` if there was a vault. No other entry holds the `sub`. It has the form of an ID of Keycloak, a UUID in lower case. The deletion of a login takes no other text, so a task with another one would never end.
 - **Why the vault ID is not enough:** the vault can be newer than the backup. Then the backup has the user, the log ID and the login, but no vault with this ID. This is so when the person made the vault after the backup, and also when the person started the set-up again after it: that makes a vault with a new ID, and the backup has the old one. Without the `sub`, the entry would find nobody, and the account would come back with no sign.
 - The `sub` is a random ID of Keycloak and no name. It stays for the time of the list (L73, 40 days). It leads to a person only with Keycloak, or with a backup of it from before the deletion. So who reads only the bucket `control` learns that some account was deleted, and not whose.
 - The name of the file is the ID of the task, and the day is the one of `at`. So a second try on the same day replaces the file. On the next day it adds one, which does no harm.
@@ -1951,6 +1951,8 @@ One small JSON file per deletion in the bucket `control`:
 
 **Each entry counts, also an old one. `at` is compared with nothing.** An entry is written only after the commit that deleted the rows, for an account after the one that deleted the keys. IDs are random and never come again, and nobody can cancel a deletion at this point. So a target that is in the database and in the list is wrong in each case, also when the entry is older than the backup. This happens when a dump began before the deletion and the entry came before its end, or when somebody restores a second time. A comparison needs the clock of the old database, the start of the dump and a margin. A fault in one of them would leave a deleted record, and no other rule would find it. The danger on the other side is a false entry, and against it there is the yes of the person.
 
+**An empty list is a good list.** Entries stay only 40 days (L73), so it is right when nobody deleted anything in this time. It has a hash like each other list and needs the same yes. Then the plan has no task, the mark ends and the service is ready. The command cannot see whether an empty list is right or whether nobody brought the files. A person finds this out (part 09, section 21).
+
 **What stops all of it.** With one of these the service makes no task, deletes nothing and is not ready. The command shows the same code:
 
 | Code | Reason |
@@ -1959,12 +1961,12 @@ One small JSON file per deletion in the bucket `control`:
 | `key_unknown` | A key below `deleted/` has not the form of 12.1. It can be a broken copy of an entry |
 | `too_many_files` | More than 20,000 files (T). S3 gives 1,000 names in one answer, and the service reads on: a year with its papers can have more entries than that, and else such a restore would have no way out |
 | `entry_too_large` | A file has more than 4,096 bytes |
-| `entry_not_valid` | No JSON, a missing or a foreign field, or a value of a wrong form |
+| `entry_not_valid` | No JSON, a missing or a foreign field, or a value of a wrong form, for example a `sub` that is no UUID |
 | `target_unknown` | A `targetType` that this build cannot delete: an unknown word, and now also `PERIOD`, `AGENT_RUN` and `FROZEN_FILING`, whose steps do not exist yet. Nothing is passed over in silence. A newer build can know it |
 
 **The command `confirm-delete-list`** of `vault-service` has the settings `docvault.storage.*` and the logins of both pools. It can run while the service waits.
 
-- Without `--real` it only looks. It writes one line `delete_list_target` for each entry whose target is in this database, with `targetType` and `entryId`: the random name of the file. Then one line `delete_list_seen` for each type, with `count`, `withTarget` and `withoutTarget`, and a last one with the `count` of all files and `listHash`. No line names a user, a vault or a record. An account without a row in `app_user` counts as `withoutTarget`.
+- Without `--real` it only looks. It writes one line `delete_list_target` for each entry whose target is in this database, with `targetType` and `entryId`: the random name of the file. Then one line `delete_list_seen` for each type, with `count`, `withTarget` and `withoutTarget`, and a last one with the `count` of all files and `listHash`. No line names a user, a vault or a record. An account without a row in `app_user` counts as `withoutTarget`, but the service makes a task for it too and deletes its login (below).
 - With `--real <listHash>` it reads the list again. Another hash gives `list_changed`, so an entry that came between the two runs is never confirmed. Without the mark it gives `not_restored`. Then it stores the hash and writes `delete_list_confirmed`.
 - A fault gives `delete_list_refused` with the code, and with `entryId` when one file is the reason. More codes: `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
 
@@ -1975,7 +1977,7 @@ The service does this for each target of the list:
 | `ACCOUNT` | Run the steps of 14.2 again for the user with this `sub`, and for the vault that this user has in the backup, also when its ID is another one than `vaultId`. A user without a vault in the backup goes too. **Also without a row in `app_user`:** the restored Keycloak can have the login of a person who used the app for the first time after the dump of `docvault`. So the task asks Keycloak, and "already gone" is done |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable. `UPLOAD` takes each document that the backup has below this upload, with its values, and none of them needs an entry of its own. The order of the entries does not matter, and a target that is gone already is no fault |
 | `PERIOD` | Delete the period row with its return and frozen copies, and the data keys of all of them. Its documents have own entries, written in the same deletion |
-| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it. **Not built yet (artyomsv/scrivener#324):** the service makes no task for it. It writes `after_restore_left_out` with the number of these methods that are in the database, and the old vault code or recovery key still opens the vault |
+| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` in step `NEW`, and `DeletionRun` skips it there. The key change that deletes the row sets it to `DONE`. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it. **Not built yet (artyomsv/scrivener#324):** the service makes no task for it. Before the plan ends the mark, it writes `after_restore_left_out` with the number of these methods that are in the database. So a stop cannot lose this line, but after a stop it can come twice. And the old vault code or recovery key still opens the vault |
 
 **An account whose deletion was only planned in the backup.** The script of part 09, section 21, step 6 has ended its old task with `CANCELLED`. If the deletion ran after the backup, its entry names the same account, and often the same task ID. So the service follows these rules:
 
@@ -1990,7 +1992,7 @@ The service does this for each target of the list:
 
 **When the service is ready.** Each task of the plan has `after_restore` = `true`, also one that went on. The service is not ready while one of them is open, and it says this after a restart too (`deletions_open`). `UPLOAD` and `DOCUMENT` must be `DONE`: rows, file and entry. An `ACCOUNT` must have reached `ROWS`: no key, no file and no row of its vault is left. The login at Keycloak is not waited for. Keycloak can be away for days, and a person who logs in sees only that the account closes. A busy vault and an S3 that is away only make the wait longer.
 
-**What the log says.** `after_restore_waits` (WARN) with the code in `failureCode`, a new line when the code changes: one of the table above, `not_confirmed`, `list_changed`, `list_is_read` before the first reading, or `deletions_open`. `after_restore_planned` has the number of the tasks in `count`. `after_restore_ended` says that nothing is waited for any more. A normal start writes none of them.
+**What the log says.** `after_restore_waits` (WARN) with the code in `failureCode`, a new line when the code changes: one of the table above, `not_confirmed`, `list_changed`, `list_is_read` before the first reading, or `deletions_open`. `after_restore_planned` has the number of the tasks in `count`. It can be higher than the sum of `withTarget`, because an account without a row in `app_user` has a task too. `after_restore_ended` says that nothing is waited for any more. A normal start writes none of them.
 
 **Limits**
 

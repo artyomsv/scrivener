@@ -11,7 +11,7 @@ refs: artyomsv/scrivener#324
   this version, because the script now refuses such a database. Then look at the list with the new command
   `confirm-delete-list`, confirm it with `confirm-delete-list --real <listHash>`, and start the service.
   All steps are in docs/spec/09-build-deploy-operate.md, section 21. The codes are in the runbook R05,
-  section 7.
+  section 7. A list without files needs the yes too: it is right when nobody deleted anything in 40 days.
 - In a restored database, never start an older version of the service. It does not know the mark and
   would leave the deleted records.
 - Not yet: a replaced vault code or recovery key works again after a restore. The log says how many.

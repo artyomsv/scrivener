@@ -103,6 +103,10 @@ class S3DeleteListTest {
         int files = 1_001;
         try (TestObjectStore server = TestObjectStore.start();
                 S3DeleteList list = server.openList()) {
+            assertEquals(
+                    new DeleteListNames(List.of(), 0),
+                    list.names(files),
+                    "nobody has deleted anything, and this is no fault");
             IntStream.range(0, files)
                     .parallel()
                     .forEach(number -> list.add(DAY, new UUID(0, number), bytes("TEST-entry")));
