@@ -5,10 +5,10 @@
 #
 # The yes to the list is not here: a person gives it with "confirm-delete-list" after this part.
 # A list is a file with the lines "<key> <type> <vault or -> <target> <time>", where the key is <day>/<ID>.json.
-# shellcheck disable=SC2154 # "place", "day", "real", "record" and the words come from restore.sh.
+# shellcheck disable=SC2016,SC2154 # Programs of awk; "place", "day", "real", "record" and the words come from restore.sh.
 
-key_form="[0-9]{4}-[0-9]{2}-[0-9]{2}/$id_form[.]json"
-# Exactly what the service writes (part 02, section 14.3)
+key_form="[0-9]{4}-[0-9]{2}-[0-9]{2}/${id_form}[.]json"
+# Exactly what the service writes (part 02, section 14.3).
 entry_form='\{("vaultId":"('$id_form')",)?"targetType":"([A-Z_]+)","(targetId|sub)":"('$id_form')","at":"([0-9TZ:.-]+)"\}'
 
 # Writes the list /tmp/<name>-list, and the keys of what is no good entry into /tmp/<name>-bad. Returns 1 when the
@@ -119,6 +119,16 @@ check_last_copy() {
   if ((age >= limit - 1)); then ask last_copy_old "an entry can be older than $limit days and in neither place"; fi
 }
 
+# A dump that somebody kept longer than the entries live has records whose entries are gone by age, in both places.
+check_run_age() {
+  local run age limit=${DOCVAULT_DELETE_LIST_DAYS:-40}
+  run=$(field run)
+  age=$((($(date -u +%s) - $(run_seconds "$run")) / day))
+  if ((age >= limit - 1)); then
+    ask run_old "the backup is $age days old, and entries of more than $limit days are gone in both places"
+  fi
+}
+
 old_sql() {
   local address=${DOCVAULT_OLD_PGADDRESS:-}
   # Only the address is another one: the certificate has the name of the host.
@@ -150,10 +160,24 @@ compare_tasks() {
     FILENAME == "/tmp/all" { id = $1; sub(".*/", "", id); sub("[.]json$", "", id); entry[id]; next }
     $6 == "t" && $5 ~ /^(RUNNING|DONE)$/ && !($1 in entry) { print "note " $2 " target " $4 " vault " $3 }' \
     /tmp/all /tmp/tasks >/tmp/notes
+  keep_returning
   cat /tmp/notes
   echo "old_database tasks $(wc -l </tmp/tasks) no_task $(grep -c '^no_task' /tmp/checked || true) notes $(wc -l </tmp/notes)"
   other=$(grep -c '^other_task' /tmp/checked || true)
   [[ $other == 0 ]] || ask "entries_not_of_task_$other" "the old database says something else. They can be false"
+  [[ ! -s /tmp/notes ]] ||
+    ask "deletions_not_listed_$(wc -l </tmp/notes)" "these records were deleted, but no entry says so. They come back"
+}
+
+# A record that is not in the backup cannot come back. An account can: its login is in another database.
+keep_returning() {
+  local notes
+  notes=$(grep -xE "note [A-Z_]+ target $id_form vault ($id_form|-)" /tmp/notes) || return 0
+  sql docvault >/tmp/notes <<<"SELECT line FROM regexp_split_to_table('$notes', E'\\n') AS line
+    WHERE CASE split_part(line, ' ', 2)
+      WHEN 'DOCUMENT' THEN EXISTS (SELECT FROM vault.document WHERE id = split_part(line, ' ', 4)::uuid)
+      WHEN 'UPLOAD' THEN EXISTS (SELECT FROM vault.upload WHERE id = split_part(line, ' ', 4)::uuid)
+      ELSE true END" || fail database_failed
 }
 
 # A new bucket has no entry. Later it may hold only what this part brings.
@@ -187,6 +211,7 @@ restore_lists() {
   read_live
   compare_lists
   check_last_copy
+  check_run_age
   compare_tasks
   check_new_list
   end_of_questions

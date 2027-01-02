@@ -1,8 +1,7 @@
 # Only for a restore of the local stack, beside compose.yml (docs/runbooks/R03-restore.md). "up" without a name
 # starts none of its services. The names of before the restore are in .env, beside the new ones.
 
-x-hard: &hard
-  # As in compose.yml
+x-hard: &hard # As in compose.yml
   user: "${DOCVAULT_UID:?delete .env and run init.sh}:${DOCVAULT_GID:?delete .env and run init.sh}"
   read_only: true
   cap_drop: [ALL]

@@ -4,7 +4,7 @@
 # RestoreBeforeTest left two backups. The first one has the documents "kept", "early" and "late". "early" was deleted
 # before the second backup, so its file is in removed/ and its entry in the copied list. "late" was deleted after it,
 # so only the old live list knows this.
-# shellcheck disable=SC2154 # "work" and "local" come from ci/test-restore.sh.
+# shellcheck disable=SC2016,SC2154 # Texts for the shell in the container; "work" and "local" come from ci/test-restore.sh.
 set -euo pipefail
 
 work=${work:?set by ci/test-restore.sh}
@@ -52,7 +52,7 @@ old_files() {
 new_storages() {
   docker compose stop web vault-service keycloak >/dev/null 2>&1
   old_files >"$work/old-files"
-  same "the old files are there" yes "$([[ $(wc -l <"$work/old-files") -gt 10 ]] && echo yes || cat "$work/old-files")"
+  same "the old files are there" yes "$(if [[ $(wc -l <"$work/old-files") -gt 10 ]]; then echo yes; else cat "$work/old-files"; fi)"
   sed -i "s/^DOCVAULT_BUCKET_VAULT=.*/DOCVAULT_BUCKET_VAULT=vault-2/
     s/^DOCVAULT_BUCKET_CONTROL=.*/DOCVAULT_BUCKET_CONTROL=control-2/
     s/^DOCVAULT_POSTGRES_VOLUME=.*/DOCVAULT_POSTGRES_VOLUME=$postgres_volume/" "$local/.env"
@@ -153,9 +153,9 @@ key_traces() {
   local dump_marker id
   dump_marker=$(grep -o 'AGE-SECRET-KEY-.*' "$offline")
   dump_traces
-  if docker inspect "$dump_name" | grep -qF -e "$dump_marker"; then echo settings; fi
+  if grep -qF -e "$dump_marker" < <(docker inspect "$dump_name"); then echo settings; fi
   for id in $(docker top "$dump_name" -eo pid | tail -n +2); do
-    if sudo cat "/proc/$id/cmdline" "/proc/$id/environ" | grep -qaF -e "$dump_marker"; then echo process; fi
+    if grep -qaF -e "$dump_marker" < <(sudo cat "/proc/$id/cmdline" "/proc/$id/environ"); then echo process; fi
   done | sort -u
 }
 
@@ -254,7 +254,7 @@ service() {
 entry_of() { # folder of a list, ID of the document. Prints the key below it
   local name
   while read -r name; do
-    if storage cat "$1/$name" </dev/null | grep -qF "$2"; then echo "$name"; fi
+    if grep -qF "$2" < <(storage cat "$1/$name" </dev/null); then echo "$name"; fi
   done < <(storage lsf -R --files-only "$1/" </dev/null)
 }
 
@@ -265,8 +265,10 @@ test_lists_stop() {
   same "lists: without the copied list it stops" "no_copied_list exit 1" \
     "$(run_restore -e DOCVAULT_BACKUP_S3_BUCKET_CONTROL=test-none -- lists --real)"
   same "lists: without the live list it stops and says since when" \
-    "no_live_list exit 1 stop no_live_list: each record that was deleted after $second comes back" \
-    "$(run_restore -e DOCVAULT_OLD_S3_BUCKET_CONTROL=test-none -- lists --real) $(answer '^stop')"
+    "no_live_list deletions_not_listed_2 exit 1 stop no_live_list: each record that was deleted after $second comes back" \
+    "$(run_restore -e DOCVAULT_OLD_S3_BUCKET_CONTROL=test-none -- lists --real) $(answer '^stop no_live')"
+  same "lists: the old database still names the document" "note DOCUMENT target $(noted late) vault $(noted vault)" \
+    "$(answer '^note DOCUMENT')"
   early=$(noted early)
   entry=$(entry_of "$copied_entries" "$early")
   text=$(storage cat "$live_entries/$entry" </dev/null)
@@ -295,6 +297,8 @@ test_last_copy() {
   storage deletefile "$status" </dev/null
   same "lists: an unknown last copy stops" "last_copy_unknown exit 1" "$(run_restore -- lists --real)"
   storage moveto s3:backup/TEST-status "$status" </dev/null
+  same "lists: a backup that is older than the entries stops" "last_copy_old run_old exit 1" \
+    "$(run_restore -e DOCVAULT_DELETE_LIST_DAYS=1 -- lists --real)"
 }
 
 # An entry that nobody knows, and a gone old database
@@ -361,6 +365,14 @@ test_restore() {
 }
 
 test_next_backup() {
-  same "the next backup of the restored stack ends well" 0 \
-    "$(docker compose run --rm -T backup >"$work/backup" 2>&1 </dev/null && echo 0 || cat "$work/backup")"
+  local code=0 name
+  docker compose run --rm -T backup >"$work/backup" 2>&1 </dev/null || code=$?
+  same "the next backup of the restored stack ends well" 0 "$code"
+  [[ $code -eq 0 ]] || cat "$work/backup"
+  # R03, section 10: the old data goes at the end.
+  for name in vault control; do storage purge "s3:$name" </dev/null || true; done
+  docker compose rm --force --stop postgres-old >/dev/null 2>&1
+  docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" >/dev/null || true
+  same "the old buckets and the old volume can be deleted" "backup/ backup-control/ control-2/ corpus/ vault-2/ 0" \
+    "$(storage lsf s3: </dev/null | LC_ALL=C sort | xargs) $(docker volume ls --quiet --filter "name=^${COMPOSE_PROJECT_NAME}_postgres-data\$" | wc -l)"
 }
