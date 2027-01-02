@@ -4,6 +4,8 @@ import type { FormFault } from "../../design/forms/refusal";
 export type Notice =
   | { kind: "fresh_login" }
   | { kind: "login_away" }
+  /** Another person has logged in, in another tab. Nothing was sent. */
+  | { kind: "other_login" }
   /** The answer was lost, and the account is not closing. */
   | { kind: "still_there" }
   /** The answer was lost, and the service does not say how it ended. */
@@ -15,7 +17,7 @@ export type Notice =
   | { kind: "refused"; fault: FormFault };
 
 /** The steps of the page while the account is closing. All others belong to the page before. */
-const OF_CLOSING = ["unknown", "too_late", "not_cancelled"];
+const OF_CLOSING = ["other_login", "unknown", "too_late", "not_cancelled"];
 const ONLY_OF_CLOSING = ["too_late", "not_cancelled"];
 
 /** Another tab or another device can change the account, and then an old notice would say what is not true. */

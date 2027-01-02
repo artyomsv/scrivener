@@ -29,6 +29,12 @@ function wordsOf(text: TextFunction, notice: Notice): Words {
         title: text("account.login_away"),
         help: text("account.login_away_help"),
       };
+    case "other_login":
+      return {
+        tone: "warning",
+        title: text("account.other_login"),
+        help: text("account.other_login_help"),
+      };
     case "still_there":
       return {
         tone: "warning",

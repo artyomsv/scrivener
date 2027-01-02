@@ -14,6 +14,7 @@ import { meQuery } from "../startQueries";
 import {
   cancelDeletion,
   codeOf,
+  isSameLogin,
   keepAccount,
   readAccount,
 } from "./accountCalls";
@@ -58,6 +59,11 @@ function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
 
   async function send(): Promise<void> {
     try {
+      if (!(await isSameLogin(client))) {
+        await readAccount(client);
+        onNotice({ kind: "other_login" });
+        return;
+      }
       await take(await cancelDeletion());
     } catch (fault) {
       if (codeOf(fault) !== "login_required") await readEnd(fault);

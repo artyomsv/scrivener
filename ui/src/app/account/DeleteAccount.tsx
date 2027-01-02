@@ -13,7 +13,7 @@ import { useAccountDeletion, type Way } from "./useAccountDeletion";
 export type Vault = "NONE" | "LOCKED" | "OPEN";
 
 /** These say that the last opening of the form is over. */
-const ENDS_FORM = ["fresh_login", "still_there", "unknown"];
+const ENDS_FORM = ["other_login", "fresh_login", "still_there", "unknown"];
 
 export interface DeleteAccountProps {
   config: PublicConfig;

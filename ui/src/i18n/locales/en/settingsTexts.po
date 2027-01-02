@@ -399,3 +399,11 @@ msgstr "You can delete each document on the page Documents."
 #. js-lingui-explicit-id
 msgid "account.not_shown"
 msgstr "The account cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "account.other_login"
+msgstr "Another login is active in this browser now."
+
+#. js-lingui-explicit-id
+msgid "account.other_login_help"
+msgstr "Nothing was sent. This page now shows the account of that login."

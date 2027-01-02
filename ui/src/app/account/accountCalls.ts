@@ -5,6 +5,7 @@ import { callInTime } from "../../api/callLimit";
 import type { AccountView } from "../../api/generated";
 import { READS } from "../../api/queryKeys";
 import { isStopped } from "../../design/forms/refusal";
+import { meQuery } from "../startQueries";
 
 /** A notice of a change names a vault, and a person without one hears nothing when the deletion starts. */
 const CLOSING_MILLISECONDS = 60_000;
@@ -59,6 +60,16 @@ export async function keepAccount(
 ): Promise<void> {
   await client.cancelQueries({ queryKey: accountQuery.queryKey });
   client.setQueryData(accountQuery.queryKey, account);
+}
+
+/**
+ * All tabs have one login. Another person can have logged in since this page was drawn, and then the press was
+ * not for that account. Throws when nobody can say it.
+ */
+export async function isSameLogin(client: QueryClient): Promise<boolean> {
+  const before = client.getQueryData(meQuery.queryKey)?.loginMark;
+  const { loginMark } = await client.query({ ...meQuery, staleTime: 0 });
+  return loginMark === before;
 }
 
 /** What the service knows now. Undefined: nobody could say it. */

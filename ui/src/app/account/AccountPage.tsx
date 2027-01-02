@@ -46,6 +46,7 @@ export function AccountPage(): ReactElement {
   const hold = useHold();
   const { data: account, error, refetch } = useQuery(accountQuery);
   const pageState = usePageStateNumber();
+  const [firstState] = useState(pageState);
   const [newLogin] = useState(readNewLogin);
   useEffect(() => {
     dropNewLogin();
@@ -83,7 +84,8 @@ export function AccountPage(): ReactElement {
               onTryAgain: () => void refetch(),
             }
       }
-      isBack={newLogin === "ASKED"}
+      // Only once: after a lock or another login, nobody has just logged in here.
+      isBack={newLogin === "ASKED" && pageState === firstState}
       notice={noticeFor(notice, false)}
       onNotice={onNotice}
     />

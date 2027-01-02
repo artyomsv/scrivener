@@ -126,6 +126,7 @@ describe("the button", () => {
       pressed.click();
     });
     pressButton(LATER);
+    await settle();
     expect(asked()).toEqual([ASK]);
     expect(button("Keep my account").getAttribute("aria-disabled")).toBe(
       "true",
@@ -134,6 +135,28 @@ describe("the button", () => {
     answer.resolve(PLANNED);
     await screen.findByText("Your account is deleted on 08.01.1970.");
     expect(asked()).toEqual([ASK]);
+  });
+
+  it("sends nothing when another person has logged in, in another tab", async () => {
+    fake.answers["GET /api/me"] = {
+      appState: "LOCKED",
+      roles: [],
+      loginMark: "TEST-a",
+    };
+    keepNewLogin("ASKED");
+    await openAccount();
+    await screen.findByRole("textbox");
+    typeWord("DELETE");
+    await untilOn(LATER);
+    fake.answers["GET /api/me"] = {
+      appState: "LOCKED",
+      roles: [],
+      loginMark: "TEST-b",
+    };
+    pressButton(LATER);
+    await screen.findByText("Another login is active in this browser now.");
+    expect(asked()).toEqual([]);
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("keeps the account when the person wants it", async () => {

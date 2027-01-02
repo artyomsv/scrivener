@@ -12,6 +12,7 @@ import {
   askForDeletion,
   codeOf,
   isLost,
+  isSameLogin,
   keepAccount,
   readAccount,
 } from "./accountCalls";
@@ -95,6 +96,10 @@ export function useAccountDeletion(
       return askForDeletion(idempotencyKey, checkId);
     }
     try {
+      if (!(await isSameLogin(client))) {
+        onNotice({ kind: "other_login" });
+        return;
+      }
       const done =
         way === "LOGIN"
           ? { result: await ask() }
