@@ -87,13 +87,19 @@ public enum LogEvent {
     DELETE_LIST_CONFIRMED,
     DELETE_LIST_REFUSED,
 
+    /** The daily look at the whole list: its entries, and how many of them are false. */
+    DELETE_LIST_CHECKED,
+
+    /** The same look could not read the list, or one entry of it, with the reason. */
+    DELETE_LIST_NOT_CHECKED,
+
     /** The database is a restored one, and the service is not ready, with the reason. */
     AFTER_RESTORE_WAITS,
 
     /** The number of records that the service deletes again. */
     AFTER_RESTORE_PLANNED,
 
-    /** So many targets of this type are there again, and the service cannot delete them yet. */
+    /** So many targets of this type are there again, and only their users can delete them. */
     AFTER_RESTORE_LEFT_OUT,
 
     AFTER_RESTORE_ENDED,

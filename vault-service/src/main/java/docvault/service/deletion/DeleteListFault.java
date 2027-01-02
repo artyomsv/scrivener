@@ -27,7 +27,7 @@ enum DeleteListFault {
     /** An entry names a kind of record that this build cannot delete. */
     TARGET_UNKNOWN,
 
-    /** The five below come only from the command. */
+    /** Those below come from the command. The daily look has only the last one of them. */
     NOT_RESTORED,
 
     COMMAND_NOT_VALID,

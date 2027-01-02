@@ -2,6 +2,7 @@ package docvault.service.deletion.dao;
 
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
+import docvault.service.deletion.DeletionTarget;
 import docvault.service.vault.VaultId;
 import jakarta.inject.Singleton;
 import java.util.Optional;
@@ -14,12 +15,16 @@ import java.util.UUID;
 @Singleton
 public class RestoreDao {
 
-    /** At ROWS no key, no file and no row of the vault is left. Keycloak can be away for days. */
+    /**
+     * At ROWS no key, no file and no row of the vault is left. Keycloak can be away for days, and
+     * an unlock method waits for its person, maybe for months.
+     */
     private static final String READ =
             """
             SELECT restored_at IS NOT NULL, confirmed_list,
                    (SELECT count(*) FROM vault.deletion_task
                      WHERE after_restore AND state IN ('PLANNED', 'RUNNING')
+                       AND target_type <> 'UNLOCK_METHOD'
                        AND NOT (target_type = 'ACCOUNT' AND step IN ('ROWS', 'LOGIN')))
               FROM ops.installation
             """;
@@ -52,6 +57,20 @@ public class RestoreDao {
             """
             UPDATE vault.deletion_task SET after_restore = true
              WHERE vault_id = ? AND target_type = ? AND target_id = ? AND state = 'RUNNING'
+            """;
+
+    private static final String IS_ACCOUNT_OPEN =
+            """
+            SELECT EXISTS (SELECT 1 FROM vault.deletion_task
+                            WHERE sub = ? AND target_type = 'ACCOUNT'
+                              AND state IN ('PLANNED', 'RUNNING'))
+            """;
+
+    private static final String IS_RECORD_OPEN =
+            """
+            SELECT EXISTS (SELECT 1 FROM vault.deletion_task
+                            WHERE vault_id = ? AND target_type = ? AND target_id = ?
+                              AND state IN ('PLANNED', 'RUNNING'))
             """;
 
     /** The steps of an account start in RUNNING, those of a record in PLANNED. */
@@ -99,15 +118,27 @@ public class RestoreDao {
 
     /** The same for a record. */
     public boolean waitForRecord(Tx tx, TaskRow record) {
-        int changed =
-                tx.update(
-                        WAIT_FOR_RECORD,
-                        statement -> {
-                            statement.setObject(1, vaultOf(record));
-                            statement.setString(2, record.target().name());
-                            statement.setObject(3, record.targetId());
-                        });
-        return changed > 0;
+        return tx.update(WAIT_FOR_RECORD, targetOf(record)) > 0;
+    }
+
+    private static Binder targetOf(TaskRow record) {
+        return statement -> {
+            statement.setObject(1, vaultOf(record));
+            statement.setString(2, record.target().name());
+            statement.setObject(3, record.targetId());
+        };
+    }
+
+    /** True when a deletion of the same target is planned or runs, whatever its ID is. */
+    public boolean isOpen(Tx tx, TaskRow target) {
+        boolean isAccount = target.target() == DeletionTarget.ACCOUNT;
+        return tx.one(
+                        isAccount ? IS_ACCOUNT_OPEN : IS_RECORD_OPEN,
+                        isAccount
+                                ? statement -> statement.setString(1, target.sub())
+                                : targetOf(target),
+                        row -> row.getBoolean(1))
+                .orElseThrow();
     }
 
     /** A deletion of an account that nobody can cancel. The service waits for it. */
@@ -115,7 +146,10 @@ public class RestoreDao {
         add(tx, task, "RUNNING");
     }
 
-    /** The deletion of a record, and it is due now. The service waits for it. */
+    /**
+     * The deletion of a record, and it is due now. The service waits for it. An unlock method waits
+     * for the next key change of its vault, and the service does not wait for that.
+     */
     public void addRecord(Tx tx, TaskRow task) {
         add(tx, task, "PLANNED");
     }

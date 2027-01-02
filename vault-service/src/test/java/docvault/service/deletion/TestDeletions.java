@@ -89,6 +89,11 @@ final class TestDeletions implements AutoCloseable {
         };
     }
 
+    /** Without a login, as the threads of the service have it. */
+    Sql worker() {
+        return connections.of(() -> "");
+    }
+
     DeletionRun run() {
         return run(rows, files, store, list);
     }

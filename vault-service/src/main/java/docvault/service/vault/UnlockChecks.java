@@ -16,6 +16,7 @@ import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,13 +32,20 @@ class UnlockChecks {
     private final VaultDao vaults;
     private final UnlockMethodDao methods;
     private final UnlockCheckDao checks;
+    private final RestoredMethods restored;
 
     @Inject
-    UnlockChecks(Sql sql, VaultDao vaults, UnlockMethodDao methods, UnlockCheckDao checks) {
+    UnlockChecks(
+            Sql sql,
+            VaultDao vaults,
+            UnlockMethodDao methods,
+            UnlockCheckDao checks,
+            RestoredMethods restored) {
         this.sql = sql;
         this.vaults = vaults;
         this.methods = methods;
         this.checks = checks;
+        this.restored = restored;
     }
 
     /**
@@ -110,13 +118,16 @@ class UnlockChecks {
         return vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 
-    /**
-     * No restore can bring a removed method back yet, so nothing is listed for deletion. The tasks
-     * of a restore must come in here (docs/spec/01, section 6.2).
-     */
     private List<UnlockMethod> methodsOf(Tx tx, VaultRow vault) {
-        return methods.all(tx, vault.ref()).stream()
-                .map(row -> new UnlockMethod(row.id(), row.kind(), row.state(), false))
+        List<StoredMethod> all = methods.all(tx, vault.ref());
+        Map<MethodId, RestoredUse> old = restored.of(tx, vault.ref(), all);
+        return all.stream()
+                .map(row ->
+                        new UnlockMethod(
+                                row.id(),
+                                row.kind(),
+                                row.state(),
+                                old.get(row.id()) == RestoredUse.REFUSED))
                 .toList();
     }
 

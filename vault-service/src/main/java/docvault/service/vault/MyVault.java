@@ -21,6 +21,7 @@ import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,6 +42,7 @@ class MyVault {
     private final VaultContents contents;
     private final SetUpRestart restart;
     private final AccountStates accounts;
+    private final RestoredMethods restored;
 
     @Inject
     MyVault(
@@ -55,7 +57,8 @@ class MyVault {
             MethodLabels labels,
             VaultContents contents,
             SetUpRestart restart,
-            AccountStates accounts) {
+            AccountStates accounts,
+            RestoredMethods restored) {
         this.sql = sql;
         this.idempotency = idempotency;
         this.vaults = vaults;
@@ -68,6 +71,7 @@ class MyVault {
         this.contents = contents;
         this.restart = restart;
         this.accounts = accounts;
+        this.restored = restored;
     }
 
     /** A new vault in SETUP. Its key comes with the first unlock method. */
@@ -170,10 +174,12 @@ class MyVault {
 
     private VaultView view(
             Tx tx, VaultRow vault, Map<MethodId, OpenedRecord<UnlockMethodContentV1>> known) {
+        List<StoredMethod> all = methods.all(tx, vault.ref());
+        Map<MethodId, RestoredUse> old = restored.of(tx, vault.ref(), all);
         return VaultView.closed(
                 vault,
-                methods.all(tx, vault.ref()).stream()
-                        .map(method -> MethodView.of(method, known))
+                all.stream()
+                        .map(method -> MethodView.of(method, known).with(old.get(method.id())))
                         .toList(),
                 keyChanges.newest(tx, vault.ref()).map(KeyChangeView::of).orElse(null));
     }

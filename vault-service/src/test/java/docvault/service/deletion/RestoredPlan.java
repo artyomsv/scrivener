@@ -52,7 +52,7 @@ public final class RestoredPlan {
         return add(entry.encode());
     }
 
-    UUID addRecord(DeletionTarget target, UUID vault, UUID id) {
+    public UUID addRecord(DeletionTarget target, UUID vault, UUID id) {
         return add(
                 entry(target)
                         .put("vaultId", vault.toString())

@@ -602,7 +602,7 @@ Rules:
 |---|---|---|
 | T-OPS-01 | Each start-up check of part 09, section 13: good case and fault. A second instance waits; when the first loses its lock, it closes all vaults | 1, 2 |
 | T-OPS-02 | Backup: order, encryption, no session row, retention with moved time, stop when more than L84 and more than L85 are gone, and its end only by the sign of a person | 3 |
-| T-OPS-03 | **Restore.** Backup; then delete a document, delete an account, replace the vault code, take back a consent, add a document. Restore. The deleted things are gone before the first login, the replaced code is refused and forces a key change, no consent is active, the rest opens. The time is measured | 3 |
+| T-OPS-03 | **Restore.** Backup; then delete a document, delete an account, replace the vault code, take back a consent, add a document. Restore. The deleted things are gone before the first login, the replaced code is refused while the recovery key works, and the recovery key opens the vault without a key change (part 01, section 6.2), no consent is active, the rest opens. The time is measured | 3 |
 | T-OPS-04 | Chart rules with self-test (`ci/test-chart.sh`); install on kind; network rules between services, each forbidden pair and each permitted pair, before and after the rules (`ci/test-cluster.sh`) | 5 |
 | T-OPS-05 | Alarm rules with sample numbers; each names an existing runbook. Each security alarm kind is raised once | 1, 2 |
 | T-OPS-06 | Update from the last release to this one with data and a session; way back without a migration | 5 |
@@ -620,6 +620,8 @@ Rules:
 | T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
 | T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a planned deletion of an account leaves the same rows as a cancel by the person, the real round after it deletes no key and no session, and a running one and the tasks of other targets stay; a second run changes nothing, but it ends a release of the file deletion; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
 | T-OPS-21 | The delete list after a restore (part 02, section 14.3), in a copy of a database with rows and with a real S3: without the mark, without the yes or with another hash nothing goes; each unreadable list has its code; an empty list needs the yes too, and then the service is ready; the new tasks, the mark and the yes change in one transaction; the service is ready only after the tasks; rows and files of other vaults keep their hashes; an account is found by the `sub`; the next start is a normal one; the log has no `sub`, vault or record | 2, 3 |
+| T-OPS-23 | Old unlock methods after a restore (part 01, section 6.2), in a copy of a database: a replaced method is refused at the unlock while the other one works, and the other one opens the vault; when each one is an old one, all work with `OLD_METHOD_USED`; the task outlives a new start, a second restore adds no second one, and the service is ready; after a replacement the other old method is refused, and the new entry is written; `permit-old-methods.sql` opens one vault and no other, and takes its permit back | 2, 3 |
+| T-OPS-24 | False entries of the delete list in a normal service (part 02, section 14.3): one alarm for each and not in each look; nothing is deleted; none for an open deletion of an account, for a deletion that ends during the look or for an old method; a bad entry, or many files that S3 does not give out, hide no other one (many keys of a wrong form in front of them can make the look very slow, but the line with `key_unknown` comes before that); the look ends only when S3 gives no names either, and comes again after an hour; no look without the lock or with the mark of a restore; the log has no `sub`, vault or record | 2 |
 | T-OPS-20 | Virus signatures (part 09, section 14.4), `ci/test-signatures.sh`. A damaged, half, forged, future or older set never becomes `current`, and a failed load keeps the old set. The link moves only to a complete set. The log warns from 3 days on and shows an error from 6 days on. A new start does not ask the servers again. The job has no secret, no port and no other volume. At night with the real servers | 3 |
 
 ---
@@ -746,8 +748,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-01 | M | 01, 03 | T-SES-11, T-ISO-01 |
 | FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-06, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
-| FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
-| FR-05 | M | 08 | T-VCO-01 |
+| FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-OPS-23, T-MAN-01 |
+| FR-05 | M | 01, 08 | T-VCO-01, T-OPS-23 |
 | FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04, T-DOC-19, T-DOC-20, T-DOC-21, T-UIX-03, T-A11-06 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
@@ -861,8 +863,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-51 | 05 | T-PER-01, T-PER-02, T-PER-05, T-SES-10 |
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
-| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-OPS-21, T-MAN-03, T-CPY-05 |
-| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02, T-OPS-21 |
+| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-OPS-21, T-OPS-23, T-OPS-24, T-MAN-03, T-CPY-05 |
+| NFR-55 | 05, 09 | T-ARC-43, T-DOC-12, T-DOC-13, T-OPS-02, T-OPS-21, T-OPS-24 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
