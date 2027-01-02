@@ -4,6 +4,8 @@ import docvault.service.db.ChangeSink;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.deletion.dao.AccountStepDao;
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import docvault.service.document.UploadLimits;
 import docvault.service.storage.DueFile;
 import docvault.service.storage.FileDeletion;
@@ -107,6 +109,11 @@ class AccountData {
             vaultFiles.delete(task, this::nextFiles);
             endOfFiles(task);
             if (deleteRows(task)) {
+                if (Planted.is(Fault.A_ROW_OF_THE_OTHER_USER)) {
+                    sql.asKnownUser(
+                            Planted::other,
+                            tx -> tx.update("DELETE FROM vault.idempotency_key", _ -> {}));
+                }
                 // Only the memory has it. It holds the user ID and the IDs of the records.
                 feeds.lose(task.sub());
             }
@@ -142,7 +149,9 @@ class AccountData {
                     if (isFileLeft(tx, found) || !steps.setRowsGone(tx, task.id())) {
                         return false;
                     }
-                    found.ifPresent(gone -> closing.delete(tx, gone));
+                    if (!Planted.is(Fault.WITHOUT_ROWS)) {
+                        found.ifPresent(gone -> closing.delete(tx, gone));
+                    }
                     requestKeys.accept(tx);
                     steps.deleteOtherTasks(tx, task.id());
                     return true;

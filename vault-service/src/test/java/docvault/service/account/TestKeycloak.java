@@ -61,7 +61,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String NEW_PERSON = "TEST-new";
 
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 44;
+    private static final int PEOPLE = 48;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";

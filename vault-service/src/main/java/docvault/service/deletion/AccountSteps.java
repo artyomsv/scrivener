@@ -2,6 +2,8 @@ package docvault.service.deletion;
 
 import docvault.service.db.Sql;
 import docvault.service.deletion.dao.AccountStepDao;
+import docvault.service.deletion.dao.Planted;
+import docvault.service.deletion.dao.Planted.Fault;
 import docvault.service.session.VaultLock;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.Storage;
@@ -95,6 +97,9 @@ class AccountSteps implements DeletionRun.Steps {
                     if (!steps.lockOut(tx, task.id())) {
                         return false;
                     }
+                    if (Planted.is(Fault.WITHOUT_LOCKED_OUT)) {
+                        return true;
+                    }
                     // After a restore nobody has asked, so the account is not closing yet.
                     steps.closeUser(tx, found.map(VaultRef::id));
                     found.ifPresent(closed -> closing.close(tx, closed));
@@ -116,7 +121,9 @@ class AccountSteps implements DeletionRun.Steps {
                     if (!steps.setKeysGone(tx, task.id())) {
                         return false;
                     }
-                    found.ifPresent(closed -> closing.deleteKeys(tx, closed));
+                    if (!Planted.is(Fault.WITHOUT_KEYS)) {
+                        found.ifPresent(closed -> closing.deleteKeys(tx, closed));
+                    }
                     return true;
                 });
     }
@@ -133,6 +140,9 @@ class AccountSteps implements DeletionRun.Steps {
     private Optional<DeleteListEntry> addToList(DeletionTask task) {
         Optional<Instant> now = sql.asKnownUser(task, tx -> steps.timeToList(tx, task.id()));
         Optional<DeleteListEntry> entry = now.map(at -> new DeleteListEntry(task, at));
+        if (Planted.is(Fault.WITHOUT_THE_ENTRY)) {
+            return entry;
+        }
         entry.ifPresent(made -> list.get().add(made.day(), task.id(), made.json()));
         return entry;
     }
