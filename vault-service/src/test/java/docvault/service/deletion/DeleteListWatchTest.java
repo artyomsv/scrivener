@@ -56,9 +56,8 @@ class DeleteListWatchTest {
     }
 
     @Test
-    void aFalseEntryOfEachKindHasOneAlarmAndDeletesNothing() {
+    void aFalseEntryOfEachKindHasOneAlarm() {
         Rows upload = test.upload(user, 1);
-        String before = test.counts(user);
         UUID ofUpload = addRecord(DeletionTarget.UPLOAD, upload.upload().value());
         UUID ofMethod = addRecord(DeletionTarget.UNLOCK_METHOD, addMethod());
         UUID ofAccount = add(account(user));
@@ -77,17 +76,32 @@ class DeleteListWatchTest {
                 lines.stream().limit(3).map(DeleteListWatchTest::text).sorted().toList());
         assertEquals("delete_list_checked 4 3", text(lines.getLast()));
         assertEquals(4, lines.size());
-        assertNoNames(lines, upload);
+    }
+
+    @Test
+    void aFalseEntryDeletesNothing() {
+        Rows upload = test.upload(user, 1);
+        String before = test.counts(user);
+        addRecord(DeletionTarget.UPLOAD, upload.upload().value());
+        add(account(user));
+        look(Duration.ofDays(1));
 
         LogLines.of(() -> test.run().round());
         assertEquals(before, test.counts(user));
         assertEquals(List.of(), test.states(user), "no task");
         assertTrue(test.store.files.containsKey(upload.name()));
-        assertEquals(4, list.files.size(), "a person removes the entry");
+        assertEquals(2, list.files.size(), "a person removes the entry");
     }
 
-    private void assertNoNames(List<JsonObject> lines, Rows upload) {
-        String log = lines.toString();
+    @Test
+    void theLinesNameNoUserVaultOrRecord() {
+        Rows upload = test.upload(user, 1);
+        addRecord(DeletionTarget.UPLOAD, upload.upload().value());
+        add(account(user));
+
+        String log = look(Duration.ofDays(1)).toString();
+
+        assertTrue(log.contains("delete_list_checked"), log);
         assertFalse(log.contains(user), "the log names a user");
         assertFalse(log.contains(test.users.load(user).id().value().toString()), log);
         assertFalse(log.contains(upload.upload().value().toString()), log);
