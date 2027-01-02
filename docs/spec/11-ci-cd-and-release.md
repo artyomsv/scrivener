@@ -166,7 +166,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, `java-fast` and `java-build` 12 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 5 min | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, `java-fast` and `java-build` 11 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 5 min | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`; nightly 02:41 UTC; by hand. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the trigger and the commit | Pull request only | 20 min | Pull request 9:00 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -217,7 +217,7 @@ The exact list is `ci/changes.paths`. This table and that file change together.
 
 - The fast tests run once, with Docker stopped. A second full run only for this needed 85 to 152 s. They always run (`--rerun`): a result from the cache says nothing about Docker.
 - The log names each class of `testFast` when it starts. So a stopped job shows what ran.
-- The limit of both jobs is at least 1.5 times their longest measured run.
+- The same steps in 38 runs of 02.01.2027 needed 226 to 413 s for `java-fast`, and 249 to 396 s for `java-build` with all its steps. The limit of 11 minutes is more than 1.5 times the longest one. When a run needs more than 7 minutes, a step moves or gets faster, and the limit stays.
 
 **The self-tests have own jobs.** In `static` they needed 10 to 15 minutes, and one run was stopped by its time limit (26.12.2026). They do not depend on the product, so most changes do not need them.
 
