@@ -93,6 +93,13 @@ public class RestoreDao {
                 .orElseThrow();
     }
 
+    public int forgetMethods(Tx tx) {
+        return tx.update(
+                "DELETE FROM vault.deletion_task WHERE target_type = 'UNLOCK_METHOD'"
+                        + " AND state = 'PLANNED'",
+                Binder.NONE);
+    }
+
     /** False when this is no restored database. Then nothing changes. */
     public boolean confirm(Tx tx, String hash) {
         return tx.update(CONFIRM, statement -> statement.setString(1, hash)) == 1;
