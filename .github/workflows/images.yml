@@ -129,19 +129,19 @@ jobs:
           fetch-depth: 0 # the first step compares two commits
           persist-credentials: false
       # The smoke test and the marker search need one stack and bring their own data, so only part 1 has them.
+      # Part 2 has the tests with @serial (ci/browser-set.sh).
       - name: Is there work
         id: changes
         run: |
           work=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD")
           images=$(sed -n 's/^images=//p' <<<"$work")
           once=$images
-          export=$images
-          if [[ $PART == 1 ]]; then export=false; else once=false; fi
+          if [[ $PART != 1 ]]; then once=false; fi
           {
+            echo "start=$(date +%s)"
             grep '^open-vaults=' <<<"$work"
             for step in java node build browser-set browser-names browser-reports; do echo "$step=$images"; done
             for step in smoke search-stack; do echo "$step=$once"; done
-            echo "export-proof=$export"
             if [[ $images == false ]]; then echo "part-$PART=off"; fi
           } | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
@@ -160,11 +160,11 @@ jobs:
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       # The stack still runs at the end.
-      - name: The browser tests are green in the real stack and find planted faults
+      - name: The browser tests are green in the real stack
         id: browser-set
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: >-
-          ci/timed.sh "The browser tests are green in the real stack and find planted faults"
+          ci/timed.sh "The browser tests are green in the real stack"
           ci/browser-set.sh ${OPEN_VAULTS:+"$OPEN_VAULTS"} --part "$PART" "$RUNNER_TEMP/browser-set"
         env:
           # About a minute more, so only when a file of this proof changed (part 11, section 7.3).
@@ -214,20 +214,15 @@ jobs:
         run: >-
           ci/timed.sh "No marker is in the logs and on the disks of the stack"
           ci/search-stack.sh "$RUNNER_TEMP/browser-set"
-      # The last use of the stack of part 2. Part 1 has no time left for it (part 11, section 4.3).
-      - name: An export opens without the app and leaves nothing on a disk
-        id: export-proof
-        if: ${{ !cancelled() && steps.changes.outputs.export-proof != 'false' && steps.browser-set.outcome == 'success' }}
-        run: >-
-          ci/timed.sh "An export opens without the app and leaves nothing on a disk"
-          ci/export-proof.sh "$RUNNER_TEMP/browser-set"
       - name: Result of all steps
         if: always()
         env:
           STEPS: ${{ toJSON(steps) }}
+          START: ${{ steps.changes.outputs.start }}
         run: |
           printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+          ci/timed.sh --sum "$START" 12
       # At the end, so only a green job on master writes the list, and its run has the pictures. The list is only a
       # help, so a fault here changes no result.
       - name: Write the list of the pictures
@@ -243,6 +238,8 @@ jobs:
           key: browser-pictures-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # On its own machine, because its browser needs all cores for two minutes and nothing can run next to it.
+  # After it, this job starts a stack for the planted faults of the browser tests and for the proof of an export:
+  # the parts of browser-set have no time left for them (part 11, section 4.3).
   # The images are built again here: none may travel as an artifact (part 09, section 1, rule 4).
   component-page:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -256,7 +253,8 @@ jobs:
         id: changes
         run: |
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
-          for step in java node build component-page component-pictures push-check; do
+          echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
+          for step in java node build component-page component-pictures push-check browser-faults export-proof; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
@@ -301,13 +299,28 @@ jobs:
         run: |
           ci/timed.sh "The images hold nothing that must stay private" ci/push-check.sh
           ci/timed.sh "The look into the images finds planted faults" ci/test-push-check.sh
+      # At the end, because this stack keeps running and gives the machine new network cards.
+      - name: The browser tests find planted faults in the real stack
+        id: browser-faults
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "The browser tests find planted faults in the real stack"
+          ci/browser-set.sh --faults "$RUNNER_TEMP/browser-set"
+      - name: An export opens without the app and leaves nothing on a disk
+        id: export-proof
+        if: ${{ !cancelled() && steps.browser-faults.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "An export opens without the app and leaves nothing on a disk"
+          ci/export-proof.sh "$RUNNER_TEMP/browser-set"
       - name: Result of all steps
         if: always()
         env:
           STEPS: ${{ toJSON(steps) }}
+          START: ${{ steps.changes.outputs.start }}
         run: |
           printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+          ci/timed.sh --sum "$START" 12
 
   # New and changed browser tests exist only on a pull request. This job says how many machines share their
   # 10 runs. It switches the job browser-repeat off by its name when there is no such test.

@@ -4,13 +4,14 @@
 // tests with the tags @pr and @serial, so a test that no part ran is found too.
 //
 //   node ci/browser-set.mjs files <part>    prints a pattern for Playwright for each folder of the part
+//   node ci/browser-set.mjs workers [part]  prints how many tests with @pr run at the same time
 //   node ci/browser-set.mjs record <part> <folder>
 //                                           after the tests: prints "part-<part>=<JSON>", the names of all tests
 //                                           and the numbers of those that ran. The folder has the reports of
 //                                           ci/browser-set.sh: all.json is the list, the others are runs
 //   node ci/browser-set.mjs time <folder> <seconds> [part]
 //                                           writes the time of the set into the summary of the job, and a
-//                                           warning when a part of a pull request needs more than its limit
+//                                           warning when a part of a pull request is above or near its limit
 //   node ci/browser-set.mjs compare         reads PART_1 and PART_2 with this JSON, or both with "off": the
 //                                           job had no work
 //
@@ -24,8 +25,19 @@ const LIST = "ci/browser-set.parts";
 const TESTS = "e2e/tests";
 // The parts of the job in images.yml. Part 1 has no row in the list: it runs the rest.
 const PARTS = ["1", "2"];
-/** Part 11, section 7.6: the limit of each part, with the start of the stack and the planted faults. */
-export const MAX_SECONDS = 360;
+/**
+ * Part 11, section 7.6: the limit of each part, with the start of the stack. Each one
+ * leaves room for the other steps of its job in 12 minutes, and part 1 has the marker search.
+ */
+export const MAX_SECONDS = { 1: 285, 2: 450 };
+/** From here on there is a warning before the limit is reached. */
+export const NEAR = 0.9;
+
+/**
+ * Part 11, section 7.3: three for a part, measured on a machine with 4 cores. A fourth one leaves no free core.
+ * All tests on one machine, as in the full run, are not measured with three, and a release needs this run.
+ */
+export const workersOf = (part) => (part ? 3 : 2);
 
 /** The part of each folder in the list. */
 export function readParts(text) {
@@ -135,12 +147,14 @@ export function timeOf(report, seconds, part) {
   const tests = namesIn(report, true).length;
   const own = clock(Math.floor(report.stats.duration / 1000));
   const name = part ? `Part ${part} of the browser set` : "The browser set";
-  const limit = part ? ` of max ${clock(MAX_SECONDS)}` : "";
+  const max = part ? MAX_SECONDS[part] : Infinity;
+  const limit = part ? ` of max ${clock(max)}` : "";
+  const fault = seconds > max ? "is above" : "is near";
   return {
-    line: `${name}: ${tests} tests with @pr in ${own}, with the stack and the planted faults ${clock(seconds)}${limit}`,
+    line: `${name}: ${tests} tests with @pr in ${own}, with the start of the stack ${clock(seconds)}${limit}`,
     warning:
-      part && seconds > MAX_SECONDS
-        ? `${name} needs ${clock(seconds)}, and the limit is ${clock(MAX_SECONDS)} (part 11, section 7.6)`
+      seconds > max * NEAR
+        ? `${name} ${fault} its limit: ${clock(seconds)} of ${clock(max)} (part 11, section 7.6)`
         : undefined,
   };
 }
@@ -184,6 +198,12 @@ function compareParts() {
 
 function main([command, part, ...more]) {
   if (command === "compare" && part === undefined) return compareParts();
+  if (command === "workers" && more.length === 0) {
+    if (part === undefined || PARTS.includes(part)) {
+      console.log(workersOf(part));
+      return 0;
+    }
+  }
   if (command === "time" && /^\d+$/.test(more[0] ?? "") && more.length <= 2) {
     const [seconds, number] = more;
     if (number === undefined || PARTS.includes(number))

@@ -11,10 +11,12 @@ import {
   compare,
   MAX_SECONDS,
   namesIn,
+  NEAR,
   patternsOf,
   readParts,
   record,
   timeOf,
+  workersOf,
 } from "./browser-set.mjs";
 
 const SCRIPT = fileURLToPath(new URL("browser-set.mjs", import.meta.url));
@@ -216,18 +218,44 @@ test("planted fault: a part that did not say what ran", () => {
   assert.match(half.stderr, /only one part had work/);
 });
 
-test("the time of the set is in the summary, and a warning only above the limit", () => {
+test("the time of the set is in the summary, with a warning near the limit and above it", () => {
   const all = { ...report(A, B), stats: { duration: 125_900 } };
-  assert.deepEqual(timeOf(all, MAX_SECONDS, "2"), {
-    line: "Part 2 of the browser set: 2 tests with @pr in 2:05, with the stack and the planted faults 6:00 of max 6:00",
+  assert.deepEqual(timeOf(all, MAX_SECONDS[2] * NEAR, "2"), {
+    line: "Part 2 of the browser set: 2 tests with @pr in 2:05, with the start of the stack 6:45 of max 7:30",
     warning: undefined,
   });
   assert.match(
-    timeOf(all, MAX_SECONDS + 1, "2").warning,
-    /^Part 2 .* needs 6:01, and the limit is 6:00/,
+    timeOf(all, MAX_SECONDS[2] * NEAR + 1, "2").warning,
+    /^Part 2 .* is near its limit: 6:46 of 7:30/,
+  );
+  assert.match(
+    timeOf(all, MAX_SECONDS[2], "2").warning,
+    /^Part 2 .* is near its limit: 7:30 of 7:30/,
+  );
+  // Each part has its own limit.
+  assert.match(
+    timeOf(all, MAX_SECONDS[1] + 1, "1").warning,
+    /^Part 1 .* is above its limit: 4:46 of 4:45/,
   );
   // The full run has all tests on one machine, so it has no limit here.
-  assert.equal(timeOf(all, MAX_SECONDS + 1).warning, undefined);
+  assert.equal(timeOf(all, MAX_SECONDS[2] + 1).warning, undefined);
+});
+
+test("a part has three workers, and the full run keeps two", () => {
+  const words = (...part) => run(["workers", ...part]).stdout;
+  assert.deepEqual([words("1"), words("2"), words()], ["3\n", "3\n", "2\n"]);
+  assert.equal(workersOf(undefined), 2);
+  assert.equal(run(["workers", "3"]).status, 2);
+  // The script asks here, and gives the tests no other number.
+  const script = fs.readFileSync(
+    new URL("browser-set.sh", import.meta.url),
+    "utf8",
+  );
+  const set = script.match(/^ *(?:workers=|reported pr ).*$/gm);
+  assert.deepEqual(set, [
+    'workers=$(node ci/browser-set.mjs workers ${part:+"$part"})',
+    'reported pr --project pr --workers "$workers" --reporter list,json ${patterns[@]+"${patterns[@]}"} ||',
+  ]);
 });
 
 test("the time comes from the report of the run", () => {

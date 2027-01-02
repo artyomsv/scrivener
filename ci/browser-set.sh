@@ -4,12 +4,14 @@
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
-#   ci/browser-set.sh [--start | --open-vaults] [--part <number>] <new folder>
+#   ci/browser-set.sh --start | --faults <new folder>
+#   ci/browser-set.sh [--open-vaults] [--part <number>] <new folder>
 #
 # --start ends when the stack runs. It starts no browser.
-# --part runs only the tests of this part, see ci/browser-set.mjs. Part 1 also runs the planted faults and the
-# tests with @serial, and part 2 the 12 red tests of --open-vaults. Without this word all of it runs here, as in
-# the full run. The new folder gets "ran" with the reports for the comparison of the parts.
+# --faults ends after the planted faults in "web" and in the reports of a login. The job component-page does it.
+# --part runs only the tests of this part, see ci/browser-set.mjs, and not the planted faults of --faults.
+# Part 2 also runs the tests with @serial and the 12 red tests of --open-vaults. Without this word all of it
+# runs here with fewer workers, as in the full run. The new folder gets "ran" with the reports for the comparison of the parts.
 # --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
 # vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
@@ -23,19 +25,22 @@ cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
 only_start=no
+only_faults=no
 open_vaults=no
 part=""
 case ${1:-} in
   --start) only_start=yes ;;
+  --faults) only_faults=yes ;;
   --open-vaults) open_vaults=yes ;;
 esac
-if [[ $only_start$open_vaults != nono ]]; then shift; fi
+if [[ $only_start$only_faults$open_vaults != nonono ]]; then shift; fi
 if [[ ${1:-} == --part && $# -ge 2 ]]; then
   part=${2:-none}
   shift 2
 fi
-[[ $# -eq 1 && $1 != --* && $part =~ ^[12]?$ ]] || {
-  echo "usage: $0 [--start | --open-vaults] [--part <1 or 2>] <new folder>" >&2
+[[ $# -eq 1 && $1 != --* && $part =~ ^[12]?$ && ($only_faults == no || -z $part) ]] || {
+  echo "usage: $0 [--start | --faults | --open-vaults] [--part <1 or 2>] <new folder>" >&2
+  echo "--faults has no part" >&2
   exit 2
 }
 mkdir -p "$1"
@@ -104,6 +109,8 @@ reported() { # name of the report, word for Playwright...
   shift
   PLAYWRIGHT_JSON_OUTPUT_FILE=$report ci/browser-tests.sh "$ca" "$@"
 }
+
+ticks() { awk 'NR == 1 { for (i = 2; i <= 9; i++) all += $i; print all, all - $5 - $6 }' /proc/stat; } # all, busy
 
 has_part() { [[ -z $part || $part == "$1" ]]; }
 
@@ -252,12 +259,13 @@ start
 echo "ok   the stack is ready after $SECONDS s"
 if [[ $only_start == yes ]]; then exit; fi
 copy_tests
-if has_part 1; then
+if [[ -z $part ]]; then
   plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
   plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
   start --no-deps web
   test_login_reports
 fi
+if [[ $only_faults == yes ]]; then exit; fi
 # It runs only sometimes, so its time does not count for the limit of a part.
 proof_seconds=0
 if [[ $open_vaults == yes ]] && has_part 2; then test_open_vaults; fi
@@ -269,10 +277,16 @@ fi
 mkdir "$ran"
 reported all --project pr --project serial --list --reporter json || fail "Playwright cannot list the tests"
 # It pauses Keycloak, so it runs alone (part 11, section 7.3).
-if has_part 1; then
+if has_part 2; then
   reported serial --project serial --reporter list,json || fail "a browser test that runs alone is red"
 fi
 # At the end, because each run deletes the pictures and reports of the one before.
-reported pr --project pr --reporter list,json ${patterns[@]+"${patterns[@]}"} || fail "a browser test is red"
+workers=$(node ci/browser-set.mjs workers ${part:+"$part"})
+before=$(ticks)
+reported pr --project pr --workers "$workers" --reporter list,json ${patterns[@]+"${patterns[@]}"} ||
+  fail "a browser test is red"
+# Says if one more worker or a slower machine is possible.
+echo "$before $(ticks)" | awk -v cores="$(nproc)" -v workers="$workers" \
+  '{ printf "load: %d workers used %.1f of %d cores\n", workers, cores * ($4 - $2) / ($3 - $1), cores }'
 echo "ok   the browser tests are green, $SECONDS s for all"
 node ci/browser-set.mjs time "$ran" "$((SECONDS - proof_seconds))" ${part:+"$part"}

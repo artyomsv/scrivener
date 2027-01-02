@@ -93,8 +93,10 @@ test_sum() {
   now=$(date +%s)
   same "the sum" "exit 0" "$(run --sum $((now - 60)) 9)"
   same "the sum: no warning" "1 min 0 s for all" "$(lines "$work/log")"
+  same "near the limit stops nothing" "exit 0" "$(run --sum $((now - 500)) 9)"
+  same "near the limit has its own warning" 1 "$(grep -c '^::warning .*near its limit' "$work/log" || true)"
   same "a long time stops nothing" "exit 0" "$(run --sum $((now - 600)) 9)"
-  same "a long time has a warning" 1 "$(grep -c '^::warning ' "$work/log" || true)"
+  same "a long time has a warning" 1 "$(grep -c '^::warning .*needed more than 9 minutes' "$work/log" || true)"
   same "a sum without a start" "exit 2" "$(run --sum "" 9)"
 }
 
@@ -123,6 +125,7 @@ if [[ -z ${TIMED:-} ]]; then
   plant "the late check did its work" 's/^    result "$n" "$code"$/&; exit "$red"/'
   plant "a stop shows the log of an open check" '/^    tail /d'
   plant "wrong words start nothing" 's/-ge 2 ]] || usage/-ge 1 ]] || usage/'
+  plant "near the limit has its own warning" 's/-gt $(($3 \* 54))/-gt 9999/'
   plant "a long time has a warning" 's/-gt $(($3 \* 60))/-gt 9999/'
 fi
 echo "$cases cases, $red red"

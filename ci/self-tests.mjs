@@ -116,7 +116,10 @@ function filesOf(test) {
     if (isFolder(file) || !/\.(mjs|sh)$/.test(file)) continue;
     const folder = path.posix.dirname(file);
     for (const line of code(file)) {
-      const imported = /^(?:import|\}) .*?"(\.[^"]+)"/.exec(line)?.[1];
+      // A script can hold the text of another file, with imports that are not its own.
+      const imported =
+        file.endsWith(".mjs") &&
+        /^(?:import|\}) .*?"(\.[^"]+)"/.exec(line)?.[1];
       if (imported) files.add(path.posix.join(folder, imported));
       if (!isTestCode(file)) continue;
       for (const word of line
