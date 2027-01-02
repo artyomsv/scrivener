@@ -47,8 +47,8 @@ run_seconds() { # run
   seconds_of "${1:0:4}-${1:4:2}-${1:6:2} ${1:9:2}:${1:11:2}:${1:13:2}"
 }
 
-run_time() { # run. For a person, without the seconds
-  date -u -d "@$(run_seconds "$1")" '+%Y-%m-%d %H:%M UTC'
+run_time() { # run. For a person
+  date -u -d "@$(run_seconds "$1")" '+%Y-%m-%d %H:%M:%S UTC'
 }
 
 # It is the input, so it is in no argument, no variable of the environment and no file.
