@@ -1396,7 +1396,7 @@ Two histories are different things: 9.3 is the history of one value inside one d
 | When the place is free again | At each end of the stream. The service sees at its next write that a browser went away |
 | Repeat | Each part can be loaded again |
 
-**A part and the other work.** A part takes none of the places for uploads (L14), and it is no download of one original (section 4). So a person can work on while it runs, and only a second part and a new export wait. A part holds one thread and one connection to S3, and no connection to the database. `web` cuts a browser that takes nothing for 60 s (the default of nginx, [not tested](../UNVERIFIED.md)). The planned limit for downloads of one original (artyomsv/scrivener#1338) shall not count a part. There is no limit for the parts of all users together: each user can hold one thread and one connection to S3. L88 is no such limit, because a part goes on after the end of its plan.
+**A part and the other work.** A part takes none of the places for uploads (L14), and it is no download of one original (section 4). So a person can work on while it runs, and only a second part and a new export wait. A part holds one thread and one connection to S3, and no connection to the database. `web` cuts a browser that takes nothing for 60 s, the default of nginx. Measured once ([run](https://github.com/artyomsv/scrivener/actions/runs/53289876085)): the place was free after 62 s, and a browser that took about 50 KB each second was not cut in 150 s. No test repeats this. The planned limit for downloads of one original (artyomsv/scrivener#1338) shall not count a part. There is no limit for the parts of all users together: each user can hold one thread and one connection to S3. L88 is no such limit, because a part goes on after the end of its plan.
 
 **A part writes no line in the access log.** `EXPORT_STARTED` stands for all parts of its export, and README, section 18, has no action for one of them. Only a file that somebody changed gives a line `SECURITY_ALARM`, with the ID of its upload.
 
@@ -1647,7 +1647,6 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | Point | How to close it |
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](../spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
-| `web` cuts a browser that takes nothing from a running part of an export for 60 s (18.1). This is the default of nginx, read and not tried | artyomsv/scrivener#1338 |
 | The real Safari and a real person see a part that is cut as a failed download (18.3). Chromium, Firefox and WebKit of Playwright do ([run](https://github.com/artyomsv/scrivener/actions/runs/53277286540)) | Before the first invited person |
 | L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |

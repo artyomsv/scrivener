@@ -308,7 +308,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 - **Export parts** can have 1 GB (L64). So the browser loads them by itself and writes them to disk (`api/startDownload.ts`).
   - The page cannot see an answer with an error, and a link cannot send the activity header. So before each start, the page asks `GET /api/exports/{exportId}` with this header. It starts the download only after a good answer, and shows each fault itself.
   - The link has the attribute `download` without a name. So an answer with an error never takes the place of the page, and never gets the name `export-1.zip`: this name is only in the header of a good answer.
-  - Between the question and the start, the vault can still be locked, or the service can fail. Then Chromium shows a failed download. What Firefox and Safari do is [not known](../UNVERIFIED.md).
+  - Between the question and the start, the vault can still be locked, or the service can fail. Then Chromium and WebKit show a failed download, and Firefox opens a second, empty tab; the page stays in each of them. The real Safari is [not tried](../UNVERIFIED.md).
   - The address has the ID of the export, so the list of downloads of the browser can keep it. It is of no use without the login and an open vault, and after max 4 hours to nobody.
 
 ### 3.7 Polling
