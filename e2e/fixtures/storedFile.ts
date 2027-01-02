@@ -109,21 +109,21 @@ async function call(wanted: Call): Promise<Buffer> {
   });
 }
 
+function first(pattern: RegExp, text: string): string {
+  return pattern.exec(text)?.[1] ?? "";
+}
+
 /** The newest file of this size or more. The names are random, so nothing else tells the files apart. */
 async function newestFile(leastBytes: number): Promise<string> {
   const list = (
     await call({ method: "GET", path: "/vault", query: "list-type=2" })
   ).toString();
   const files = [...list.matchAll(/<Contents>.*?<\/Contents>/gs)].map(
-    ([file]) => {
-      const field = (name: string) =>
-        new RegExp(`<${name}>(.*?)</${name}>`, "s").exec(file)?.[1] ?? "";
-      return {
-        name: field("Key"),
-        at: field("LastModified"),
-        bytes: Number(field("Size")),
-      };
-    },
+    ([file]) => ({
+      name: first(/<Key>(.*?)<\/Key>/s, file),
+      at: first(/<LastModified>(.*?)<\/LastModified>/s, file),
+      bytes: Number(first(/<Size>(.*?)<\/Size>/s, file)),
+    }),
   );
   const [newest] = files
     .filter(({ bytes }) => bytes >= leastBytes)

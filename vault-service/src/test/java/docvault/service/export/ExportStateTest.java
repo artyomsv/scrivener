@@ -1,7 +1,6 @@
 package docvault.service.export;
 
 import static docvault.service.export.ExportCall.assertRefused;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -11,20 +10,16 @@ import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import docvault.service.vault.TestUnlock;
 import docvault.service.web.TestClock;
-
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
-
 import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-DOC-20, GET /api/exports/{exportId}: what a page asks before the browser loads a part
