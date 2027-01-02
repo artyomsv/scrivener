@@ -94,6 +94,16 @@ export class FakeExport {
     await context.route("**/api/periods", (route) =>
       route.fulfill({ json: { items: [] } }),
     );
+    await context.route("**/api/account", (route) =>
+      route.fulfill({
+        json: {
+          language: "en",
+          monthLimitMicros: 0,
+          maxMonthLimitMicros: 0,
+          state: "ACTIVE",
+        },
+      }),
+    );
     await context.route("**/api/vault/lock", (route) => {
       this.appState = "LOCKED";
       return route.fulfill({ status: 204 });
@@ -147,6 +157,16 @@ export class FakeExport {
 
 async function checkOf(route: Route): Promise<string> {
   return (await route.request().headerValue("X-Docvault-Check")) ?? "";
+}
+
+/**
+ * React Aria reads out a button that starts or ends its work, with an element for the screen reader that
+ * points at this button. It stays for 7 seconds, and axe finds it without a name when the button is gone.
+ */
+export async function messagesAreGone(page: Page): Promise<void> {
+  await expect(
+    page.locator('[data-live-announcer="true"] [role="img"]'),
+  ).toHaveCount(0, { timeout: 10_000 });
 }
 
 export async function openExport(page: Page): Promise<void> {

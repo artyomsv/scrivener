@@ -3,6 +3,7 @@ import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
 import {
   confirmExport,
   FakeExport,
+  messagesAreGone,
   openExport,
   openParts,
   partButton,
@@ -64,6 +65,7 @@ for (const language of ["en", "de"] as const) {
         await openParts(page, language);
         const main = page.getByRole("main");
         await expect(main).toContainText(words.list);
+        await messagesAreGone(page);
         expect(await pageFaults(page, "P26")).toEqual([]);
 
         await partButton(page, 1, language).click();
@@ -85,6 +87,7 @@ for (const language of ["en", "de"] as const) {
         expectRefusal(page, { path: /^\/api\/exports\/[^/]+$/, status: 404 });
         await partButton(page, 2, language).click();
         await expect(main).toContainText(words.over);
+        await messagesAreGone(page);
         expect(await pageFaults(page, "P26")).toEqual([]);
 
         service.list = "no";
@@ -92,6 +95,7 @@ for (const language of ["en", "de"] as const) {
         await prepareButton(page, language).click();
         await confirmExport(page, language);
         await expect(main).toContainText(words.error);
+        await messagesAreGone(page);
         expect(await pageFaults(page, "P26")).toEqual([]);
       },
     );

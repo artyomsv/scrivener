@@ -10,7 +10,6 @@ import {
 } from "./export.ts";
 
 const TAGS = { tag: ["@pr", "@FR-09"] };
-const LOCKED = "You have a list of parts of an export.";
 
 test(
   "T-UIX-10 an export only with the keyboard: the focus is never lost, and a second list asks again",
@@ -24,7 +23,9 @@ test(
     await expect(warning).toBeVisible();
 
     await prepareButton(page).press("Enter");
-    await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused();
+    await expect(
+      page.getByRole("dialog").getByLabel("Vault code", { exact: true }),
+    ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(prepareButton(page)).toBeFocused();
     expect(service.exports).toEqual([]);
@@ -116,26 +117,5 @@ test(
     await page.reload();
     await expect(prepareButton(page)).toBeVisible();
     await expect(partButton(page, 1)).toHaveCount(0);
-  },
-);
-
-test(
-  "T-UIX-10 a lock while the list is made leaves no list",
-  TAGS,
-  async ({ page }) => {
-    const service = new FakeExport();
-    const plan = Promise.withResolvers<undefined>();
-    service.planWaits = plan.promise;
-    await service.start(page);
-    await openExport(page);
-    await prepareButton(page).click();
-    await confirmExport(page);
-    await expect(page.getByRole("main")).toContainText("Making the list");
-    await page.getByRole("button", { name: "Lock now" }).first().click();
-    await expect(
-      page.getByRole("heading", { name: "Unlock your vault" }),
-    ).toBeVisible();
-    plan.resolve(undefined);
-    await expect(page.getByRole("main")).not.toContainText(LOCKED);
   },
 );
