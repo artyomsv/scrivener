@@ -180,7 +180,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation and not in the topics of the settings, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. Without the flag, P27 says "The app cannot delete an account yet." The flag `export` opens P26 and the link "Export first" of P27. A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). The flag `account-deletion` hides only the button "Delete my account" of P27 and not the page, because a person can cancel only there. Without the flag, P27 says "The app cannot delete an account yet." No page has a flag now. The list of the topics of the settings (`SettingsFrame`) asks no flag: a change that puts a topic behind one adds this question there. A flag never turns off a security rule.
 
 ---
 
@@ -856,7 +856,7 @@ stateDiagram-v2
 | Waiting | In-work line: "0 files wait. They continue while your vault is open." |
 | Failed | In-work line opens the list with reasons (section 18.2), "Read again", "Delete" |
 | Index is built after the unlock (`service_unavailable`) | "Your documents are being prepared." The page asks again by `Retry-After`. It never shows a list with holes |
-| `vault_full` | The service says this when this one file does not fit; a smaller one can still fit. So nothing calls the vault full. In the row of the file: "This file does not fit into your vault any more." (de: "Diese Datei passt nicht mehr in Ihren Tresor.") At the top of the upload panel: "A file does not fit into your vault any more." (de: "Eine Datei passt nicht mehr in Ihren Tresor.") The service names no number, so the page names none. The general text of the code (section 18) sends the person to delete and export. The app has no export yet, so P05 does not use it until P26 exists |
+| `vault_full` | The service says this when this one file does not fit; a smaller one can still fit. So nothing calls the vault full. In the row of the file: "This file does not fit into your vault any more." (de: "Diese Datei passt nicht mehr in Ihren Tresor.") At the top of the upload panel: "A file does not fit into your vault any more." (de: "Eine Datei passt nicht mehr in Ihren Tresor.") The service names no number, so the page names none. The general text of the code (section 18) sends the person to delete and export. The app cannot delete a year yet, so P05 does not use it until then |
 | More files than L13 in one choice | At the top of the upload panel, with the limit: "Max 0 files at once. No file was taken." The page checks this itself |
 | `too_many_files` of the service: more than L13 uploads of the user are announced and not finished | In the row of the file: "Too many of your files are still on their way. Choose this file again later." (de: "Zu viele Ihrer Dateien sind noch unterwegs. Wählen Sie diese Datei später noch einmal.") The general text of the code names the limit of one choice, which this file did not break |
 | A file waits for room in the vault (`too_many_requests` with a `Retry-After` of more than 30 seconds, section 3.5) | In the row of the file: "Not sent yet. The storage frees space. The page tries again in about 0 minutes. Keep it open." (de: "Noch nicht gesendet. Der Speicher wird gerade frei. Die Seite versucht es in etwa 0 Minuten wieder. Lassen Sie sie offen.") The minutes are those of the real wait, rounded up: `Retry-After`, or the own pause of the queue (section 3.5) if it is longer. The text names the whole wait and does not count down. The wait can be an hour, and the same answer can come again with a new time. With a shorter `Retry-After` or without one, the row names no time: "Not sent yet. The page tries again by itself. Keep it open." |
@@ -1355,7 +1355,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P26 Export, `/settings/export` (FR-09, needs V)
 
-The page is behind the flag `export`, which is off. **Before the flag goes on**, T-DOC-22 and T-DOC-11 are green: `ci/export-proof.sh` searches the disks during and after a part (artyomsv/scrivener#308) and opens the export with a program that knows only its `README.txt` (artyomsv/scrivener#310). What the export still does not have (05, section 18.2) comes with the function that makes it, in the same step.
+Every person with an open vault can use it. T-DOC-22 and T-DOC-11 stay green for this: `ci/export-proof.sh` searches the disks during and after a part and opens the export with a program that knows only its `README.txt`. What the export still does not have (05, section 18.2) comes with the function that makes it, in the same step.
 
 **Before the list is made**, in this order:
 
@@ -1408,7 +1408,7 @@ A test compares the names of both numbers and the section with `README.txt`, in 
 
 ### P27 Account, `/settings/account` (FR-16, needs L)
 
-**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; the ID of the login in the delete list for about 6 weeks), "Export first" (link to P26). The text at the AI provider comes into the list with the first call of an AI provider. With the link stands "The export does not have everything yet. Its page names what is missing." Without P26 (its flag is off), the page has no link and says how to download each original. A person who has lost all keys cannot open the vault, so this person reads only that a key is needed to take documents along.
+**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for 35 days or more; the ID of the login in the delete list for about 6 weeks), "Export first" (link to P26). The text at the AI provider comes into the list with the first call of an AI provider. With the link stands "The export does not have everything yet. Its page names what is missing." A person who has lost all keys cannot open the vault, so this person reads only that a key is needed to take documents along.
 
 ```mermaid
 flowchart TD
@@ -1432,7 +1432,7 @@ The word to type is translated ("LÖSCHEN"). It must be right, in capital letter
 | Another login in this browser | Before the request and before a cancel, the page asks `GET /api/me`. With another `loginMark` it sends nothing: "Another login is active in this browser now." Each message of this page is about one login. When the `loginMark` changes, it goes for good, also after "Look again", and the note of section 2.3 and the answer about the account go too (section 4). A late answer to a request of the login before is thrown away: nobody reads about the account of another person |
 | Deleted at once | The same steps as at a logout (section 4), with the reason `ACCOUNT_DELETED`. P01 says "Your account is deleted.", also when the login service is away |
 | Planned, or cancelled | The other tabs hear `locked` and ask `GET /api/me`. Then each of them is on the right page |
-| Flag `account-deletion` off | "The app cannot delete an account yet." No list and no button. A planned deletion still shows its date and "Cancel the deletion" |
+| Flag `account-deletion` off | "The app cannot delete an account yet." No list and no button that deletes. A person with a vault can delete each document, so "Export first" stands here too. A planned deletion still shows its date and "Cancel the deletion" |
 | Without a vault | Only the way with the new login |
 
 ---
@@ -1759,7 +1759,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `year_not_supported` | The app cannot prepare a return for this year. | P09, P12 |
 | `vault_locked` | Your vault is locked. | P03 |
 | `too_many_requests` | Too many tries. Wait 0 minutes. Without `Retry-After`: Too many tries. Wait some minutes. | Part |
-| `vault_full` on P05, until delete and export exist | This file does not fit into your vault any more. At the top of the panel: A file does not fit into your vault any more. (page P05) | Upload |
+| `vault_full` on P05, until a year can be deleted | This file does not fit into your vault any more. At the top of the panel: A file does not fit into your vault any more. (page P05) | Upload |
 | `too_many_files` of the service on P05 | Too many of your files are still on their way. Choose this file again later. (page P05) | Upload |
 | `too_many_requests` for the content of an upload | The reason is room in the vault, not the number of tries. The row of the file has its own text (page P05) | Upload |
 | `ai_limit_reached` | The monthly AI limit is reached. | P16, P25 |

@@ -7,9 +7,9 @@ import { expect } from "./listeners.ts";
 import { askAllWorkers } from "./vaultService.ts";
 import { test as withVault } from "./vaultUser.ts";
 
-// The real vault-service with the flag "export" on and with small parts (part 11, section 7.1). Both are settings
-// of each operator, so the product has no switch for it. The stack has them only for the tests of this worker,
-// so these tests need the tag @serial.
+// The real vault-service with small parts of an export (part 11, section 7.1). This is a setting of each operator,
+// so the product has no switch for it. The stack has it only for the tests of this worker, so these tests need
+// the tag @serial.
 
 const CONTAINER = "docvault-e2e-vault-service-1";
 const PROJECT = "com.docker.compose.project";
@@ -20,7 +20,6 @@ const START = { timeout: 90_000 };
 const OVERLAY = `services:
   vault-service:
     environment:
-      DOCVAULT_FEATURES_EXPORT: "true"
       DOCVAULT_EXPORT_PART_BYTES: "5000"
 `;
 
@@ -72,8 +71,8 @@ async function startService(more: readonly string[]): Promise<void> {
   await expect.poll(askAllWorkers, START).toEqual([200]);
 }
 
-export const test = withVault.extend<object, { exportIsOn: undefined }>({
-  exportIsOn: [
+export const test = withVault.extend<object, { partsAreSmall: undefined }>({
+  partsAreSmall: [
     async ({}, use) => {
       const folder = mkdtempSync(path.join(tmpdir(), "TEST-export-"));
       const overlay = path.join(folder, OWN_FILE);

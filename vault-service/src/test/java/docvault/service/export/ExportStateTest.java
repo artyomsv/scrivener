@@ -110,12 +110,4 @@ class ExportStateTest extends PartWork {
 
         assertRefused(423, "vault_locked", state(browser, export));
     }
-
-    @Test
-    void withoutTheFlagThereIsNoAnswer() throws Exception {
-        UUID export = planned(small());
-        flag.close();
-
-        assertRefused(404, "not_found", state(browser, export));
-    }
 }

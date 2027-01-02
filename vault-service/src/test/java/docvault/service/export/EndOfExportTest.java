@@ -59,7 +59,6 @@ class EndOfExportTest {
     @Inject SignedInUser signedIn;
     @Inject ChangeSink changes;
 
-    private TestFlag flag;
     private TestFlag deletion;
     private String sub;
     private ExportCall desktop;
@@ -82,7 +81,6 @@ class EndOfExportTest {
 
     @BeforeEach
     void openTheVaults() throws Exception {
-        flag = TestFlag.on(Features.EXPORT);
         deletion = TestFlag.on(Features.ACCOUNT_DELETION);
         sub = users.add();
         desktop = new ExportCall(TestUnlock.openNew(users, sub));
@@ -93,7 +91,6 @@ class EndOfExportTest {
 
     @AfterEach
     void closeTheVaults() {
-        flag.close();
         deletion.close();
         TestPlaces.free(vaults);
     }

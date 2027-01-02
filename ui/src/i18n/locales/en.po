@@ -1354,7 +1354,11 @@ msgstr "Correct each value."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_export"
-msgstr "Take all of it with you."
+msgstr "Take your files with you, and tables of your documents, persons and years. The files of this export are not encrypted."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_export_rest"
+msgstr "Take also the text and the values of your files with you, and your returns and questions."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_consent"

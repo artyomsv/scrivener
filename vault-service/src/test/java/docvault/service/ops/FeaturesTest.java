@@ -115,6 +115,17 @@ class FeaturesTest {
                 inFile(Map.of("docvault.features.test-flag", "true")).check(LaunchMode.NORMAL));
     }
 
+    /** The export needs no flag any more. An operator who has it on reads so at the next start. */
+    @Test
+    void theOldFlagOfTheExportStopsTheStart() {
+        Map<String, String> values = Map.of("DOCVAULT_FEATURES_EXPORT", "true");
+        Features features =
+                new Features(
+                        new SmallRyeConfigBuilder().withSources(environment(values)).build());
+
+        assertThrows(IllegalStateException.class, () -> features.check(new StartupEvent()));
+    }
+
     private static Features inFile(Map<String, String> values) {
         return from(file(values));
     }

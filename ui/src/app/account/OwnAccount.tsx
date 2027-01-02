@@ -11,6 +11,7 @@ import { AccountNotice } from "./AccountNotice";
 import styles from "./AccountPage.module.css";
 import { DeleteAccount, type Vault } from "./DeleteAccount";
 import type { Notice } from "./notices";
+import { TakeAlong } from "./ReadyAccount";
 import type { Way } from "./useAccountDeletion";
 
 const PAGE = "P27";
@@ -35,7 +36,12 @@ function NoDeletion({
       <div className={styles["ready"]}>
         <h3>{text("account.delete")}</h3>
         <p>{text("account.not_yet")}</p>
-        {vault !== "NONE" && <p>{text("account.not_yet_help")}</p>}
+        {vault !== "NONE" && (
+          <>
+            <p>{text("account.not_yet_help")}</p>
+            <TakeAlong />
+          </>
+        )}
       </div>
     </>
   );

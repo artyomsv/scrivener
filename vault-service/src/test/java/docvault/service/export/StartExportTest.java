@@ -14,9 +14,7 @@ import docvault.service.document.DocumentRows;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadRows;
 import docvault.service.log.LogLines;
-import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
-import docvault.service.ops.TestFlag;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.storage.TestStorage;
@@ -63,7 +61,6 @@ class StartExportTest {
     @Inject ExportPlans plans;
     @Inject TestStorage storage;
 
-    private TestFlag flag;
     private String sub;
     private ExportCall browser;
 
@@ -79,14 +76,12 @@ class StartExportTest {
 
     @BeforeEach
     void openTheVault() throws Exception {
-        flag = TestFlag.on(Features.EXPORT);
         sub = users.add();
         browser = new ExportCall(TestUnlock.openNew(users, sub));
     }
 
     @AfterEach
     void closeTheVaults() {
-        flag.close();
         TestPlaces.free(vaults);
     }
 
@@ -185,16 +180,6 @@ class StartExportTest {
         browser.lock("THIS");
 
         assertRefused(423, "vault_locked", browser.start(check));
-        assertEquals(List.of(), ExportRows.lines(users, sub));
-    }
-
-    @Test
-    void withoutTheFlagThereIsNoExport() throws Exception {
-        String check = browser.passed(CheckPurpose.EXPORT);
-        flag.close();
-
-        assertRefused(404, "not_found", browser.start(check));
-        assertEquals(List.of("EXPORT PASSED"), ExportRows.checks(users, sub));
         assertEquals(List.of(), ExportRows.lines(users, sub));
     }
 

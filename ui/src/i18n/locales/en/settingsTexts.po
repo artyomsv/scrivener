@@ -209,10 +209,6 @@ msgid "account.no_copy"
 msgstr "After the deletion there is no copy. The export does not have everything yet. Its page names what is missing."
 
 #. js-lingui-explicit-id
-msgid "account.no_export"
-msgstr "After the deletion there is no copy. The app cannot export everything at once yet. On the page Documents you can download each original."
-
-#. js-lingui-explicit-id
 msgid "account.export_first"
 msgstr "Export first"
 

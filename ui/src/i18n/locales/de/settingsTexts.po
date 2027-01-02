@@ -209,10 +209,6 @@ msgid "account.no_copy"
 msgstr "Nach dem Löschen gibt es keine Kopie. Der Export enthält noch nicht alles. Seine Seite nennt, was fehlt."
 
 #. js-lingui-explicit-id
-msgid "account.no_export"
-msgstr "Nach dem Löschen gibt es keine Kopie. Die App kann noch nicht alles auf einmal exportieren. Auf der Seite Dokumente können Sie jedes Original herunterladen."
-
-#. js-lingui-explicit-id
 msgid "account.export_first"
 msgstr "Zuerst exportieren"
 

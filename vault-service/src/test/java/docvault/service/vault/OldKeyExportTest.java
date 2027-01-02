@@ -10,9 +10,7 @@ import docvault.service.document.DocumentRows.Ids;
 import docvault.service.export.ExportPlans;
 import docvault.service.export.TestExports;
 import docvault.service.export.TestZip;
-import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
-import docvault.service.ops.TestFlag;
 import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -50,8 +48,7 @@ class OldKeyExportTest {
 
     @Test
     void theOldKeyOpensAFileAndAMissingOneIsNamed() throws Exception {
-        try (KeyChangeUsers users = new KeyChangeUsers();
-                TestFlag _ = TestFlag.on(Features.EXPORT)) {
+        try (KeyChangeUsers users = new KeyChangeUsers()) {
             User user = users.open();
             Ids lost = stored(users, user);
             Ids whole = stored(users, user);
@@ -76,8 +73,7 @@ class OldKeyExportTest {
     /** The operator can perhaps still save them, so they are not called damaged. */
     @Test
     void aYearAndANameWithoutTheirOldKeyAreNamed() throws Exception {
-        try (KeyChangeUsers users = new KeyChangeUsers();
-                TestFlag _ = TestFlag.on(Features.EXPORT)) {
+        try (KeyChangeUsers users = new KeyChangeUsers()) {
             User user = users.open();
             UUID lost = users.users.connection.asUser(user.sub, tx -> TestPeriods.add(tx)).value();
             String paper = users.replaceTheCodeWithALabel(user);

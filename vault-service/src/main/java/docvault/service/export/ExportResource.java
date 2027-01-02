@@ -1,12 +1,10 @@
 package docvault.service.export;
 
-import docvault.service.ops.Features;
 import docvault.service.vault.CheckPurpose;
 import docvault.service.vault.FreshChecks;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.FreshCheck;
 import docvault.service.web.Needs;
-import docvault.service.web.Refusal;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
@@ -32,18 +30,16 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 public class ExportResource {
 
     private final Exports exports;
-    private final Features features;
 
     @Inject
-    ExportResource(Exports exports, Features features) {
+    ExportResource(Exports exports) {
         this.exports = exports;
-        this.features = features;
     }
 
     @POST
     @Needs(State.V)
     @FreshCheck(CheckPurpose.EXPORT)
-    @SpecialErrors({ErrorCode.FRESH_CHECK_REQUIRED, ErrorCode.NOT_FOUND, ErrorCode.STATE_CONFLICT})
+    @SpecialErrors({ErrorCode.FRESH_CHECK_REQUIRED, ErrorCode.STATE_CONFLICT})
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "exportCreate")
     @Parameter(
@@ -57,7 +53,6 @@ public class ExportResource {
             description = "Created",
             content = @Content(schema = @Schema(implementation = ExportView.class)))
     public Response create(NewExport wanted) {
-        needsTheFlag();
         return Response.status(Response.Status.CREATED).entity(exports.start()).build();
     }
 
@@ -68,13 +63,6 @@ public class ExportResource {
     @SpecialErrors(ErrorCode.NOT_FOUND)
     @Operation(operationId = "exportGet")
     public ExportState state(@PathParam("exportId") UUID exportId) {
-        needsTheFlag();
         return exports.state(new ExportId(exportId));
-    }
-
-    private void needsTheFlag() {
-        if (!features.isOn(Features.EXPORT)) {
-            throw new Refusal(ErrorCode.NOT_FOUND);
-        }
     }
 }
