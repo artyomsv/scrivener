@@ -15,7 +15,7 @@
 names java-fast java-build java-services dependency-files local-init ui docproc made-files images cluster chart-install
 names self-tests-checks self-tests-runs self-tests-release
 # Steps of java-build: the planted faults in the convention plugins, the rules of build-logic, and the start
-# of arch after a change. No file of a module changes their result.
+# of arch after a change. They use planted files, so no file of a module changes their result.
 names build-rules
 # A step of the part "login" of local-init. It needs 3 minutes, and only Keycloak and its realm change the result.
 names keycloak-update

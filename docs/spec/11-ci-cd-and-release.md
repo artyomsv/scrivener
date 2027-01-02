@@ -181,7 +181,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 5 min plus approval |
 
-A normal pull request starts at most 19 jobs: eleven in `ci.yml`, six in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 18: eleven, one, and six in `images.yml`. Until E35-06, `images.yml` has its six jobs of a pull request on `master` too. One of the 19, `changes` of `images.yml`, only looks for changed browser tests (4.3). Five kinds of jobs come on top, and most changes give them no work: `browser-repeat` (one to five machines) when a browser test changed, `self-tests-...` (three machines) when a script or tool of the pipeline changed, `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (five machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (40 jobs on the Pro plan, by the GitHub documents; counted once: 34). **So two pull requests at the same time, with 38 jobs, are over the counted 34 and just below the documented 40.** The gates start only after the other jobs, so not all 38 run together, but one more kind of job or a third pull request makes jobs wait. The wait can then be longer than the work.
+A normal pull request starts at most 20 jobs: 12 in `ci.yml`, 6 in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 19: 12, 1, and 6 in `images.yml`. `ci/test-job-scripts.sh` counts them in the workflows, for a change of a Java module, `ui/` and `docproc/`. Until E35-06, `images.yml` has its six jobs of a pull request on `master` too. One of the 20, `changes` of `images.yml`, only looks for changed browser tests (4.3). Five kinds of jobs come on top, and most changes give them no work: `browser-repeat` (one to five machines) when a browser test changed, `self-tests-...` (three machines) when a script or tool of the pipeline changed, `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (five machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (40 jobs on the Pro plan, by the GitHub documents; counted once: 34). **So two pull requests at the same time, with 40 jobs, are over the counted 34 and exactly at the documented 40.** The gates start only after the other jobs, so not all 40 run together. But nothing is left: one job that comes on top, one more kind of job or a third pull request can make jobs wait. The wait can then be longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -206,18 +206,18 @@ A normal pull request starts at most 19 jobs: eleven in `ci.yml`, six in `images
 
 The exact list is `ci/changes.paths`. This table and that file change together.
 
-**`java-build` is beside `java-fast`.** One job for both needed 520 to 825 s of its 900 s, and one run was stopped (02.01.2027). What each check protects, and why it starts when it must:
+**`java-build` is beside `java-fast`.** One job for both needed 520 to 867 s of its 900 s in 51 green runs of 01. and 02.01.2027, and one run was stopped. What each check protects, and why it starts when it must:
 
 | Check | Protects | Starts |
 |---|---|---|
 | Two builds give the same jar bytes | A release can be compared with its source | With each Java file, resource, library or plugin: each of them can bring a time, a path or another order into a jar |
 | Tests of `build-logic` | A wrong format, a warning, an Error Prone finding, a missing tier or test stops the build | With `build-rules`: they use small builds of their own, the plugins, the catalogue and the hashes, and no module |
 | `build-logic` keeps its own rules | The same rules for the plugins themselves | With `build-rules`: it changes only files of `build-logic` |
-| A changed file starts `arch` again | A rule never answers from an old result | With `build-rules`: `arch/build.gradle.kts` says which files `arch` reads, and the test of one rule shows it |
+| A changed file starts `arch` again | A rule never answers from an old result | With `build-rules`: `arch/build.gradle.kts` says which files `arch` reads, and the test of one rule shows it. The changed Java file is a planted one, so a pull request that moves a package cannot break this check |
 
-- The fast tests run once, with Docker stopped. A second full run only for this needed 85 to 152 s. They always run (`--rerun`): a result from the cache says nothing about Docker.
+- The fast tests run once, with Docker stopped. A second full run only for this needed 85 to 152 s. They always run (`--rerun`): a result from the cache says nothing about Docker. The step is red when a result is an old one, and when Docker answers before or after the tests. `ci/test-job-scripts.sh` plants each of these faults.
 - The log names each class of `testFast` when it starts. So a stopped job shows what ran.
-- The same steps in 38 runs of 02.01.2027 needed 226 to 413 s for `java-fast`, and 249 to 396 s for `java-build` with all its steps. The limit of 11 minutes is more than 1.5 times the longest one. When a run needs more than 7 minutes, a step moves or gets faster, and the limit stays.
+- The same steps in 38 runs of 02.01.2027 needed 226 to 413 s for `java-fast`, and 249 to 396 s for `java-build` with all its steps. This is a sample, and the first two real runs of `java-build` needed 369 and 411 s, because it starts cold. The limit of 11 minutes is more than 1.5 times the longest one. When a run needs more than 7 minutes, a step moves or gets faster, and the limit stays.
 
 **The self-tests have own jobs.** In `static` they needed 10 to 15 minutes, and one run was stopped by its time limit (26.12.2026). They do not depend on the product, so most changes do not need them.
 

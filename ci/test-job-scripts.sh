@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh, ci/review-list.sh and the limit of
-# ci/planted-faults.sh without GitHub. Needs bash,
-# git and jq. First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
+# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh, ci/review-list.sh, the limit of ci/planted-faults.sh, the
+# guards of "build-without-docker" in ci/gradle-base-check.sh and the number of jobs in part 11, without GitHub.
+# Needs bash, git and jq. First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
 # turn the named case red, so a case that tests nothing is found.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
@@ -317,6 +317,78 @@ test_java_build() {
     "$(gate "{${changes//true/false},\"java-build\":{\"result\":\"skipped\"}}")"
 }
 
+# The guards around the only run of the fast tests. Small programs stand for Gradle and Docker.
+without_docker() { # the last line of Gradle, when Docker answers: never, before or after
+  local copy
+  copy=$(mktemp -d "$work/docker.XXXXXX")
+  mkdir "$copy/ci" "$copy/bin"
+  cp "$scripts/gradle-base-check.sh" "$copy/ci"
+  printf '#!/usr/bin/env bash\n[[ -e "%s/answers" ]]\n' "$copy" >"$copy/bin/docker"
+  {
+    printf '#!/usr/bin/env bash\necho "%s"\n' "$1"
+    [[ $2 != after ]] || printf 'touch "%s/answers"\n' "$copy"
+  } >"$copy/gradlew"
+  chmod +x "$copy/bin/docker" "$copy/gradlew"
+  [[ $2 != before ]] || touch "$copy/answers"
+  PATH=$copy/bin:$PATH "$copy/ci/gradle-base-check.sh" build-without-docker 2>&1 | grep -E '^(OK|FAIL): ' || true
+}
+
+test_without_docker() {
+  local ran='> Task :vault-crypto:testFast'
+  same "without Docker: all fast tests ran" "OK: all modules build, and testFast runs without Docker" \
+    "$(without_docker "$ran" never)"
+  same "without Docker: no fast test ran" "FAIL: no fast test ran" "$(without_docker TEST never)"
+  same "without Docker: a result is an old one" "FAIL: a fast test did not run" \
+    "$(without_docker "$ran"$'\n> Task :text-index:testFast UP-TO-DATE' never)"
+  same "without Docker: an old result of a module with a digit" "FAIL: a fast test did not run" \
+    "$(without_docker "$ran"$'\n> Task :sandbox-k8s:testFast FROM-CACHE' never)"
+  same "without Docker: it still answers" "FAIL: Docker still answers" "$(without_docker "$ran" before)"
+  same "without Docker: it answers again after the tests" "FAIL: Docker answers again, so a fast test could use it" \
+    "$(without_docker "$ran" after)"
+}
+
+# The machines that a workflow starts. A job that the job "changes" switches off has none, and a job with
+# parts has one for each. It reads the layout that Prettier writes.
+machines() { # workflow file, the names that are on
+  awk -v on=" $2 " '
+    function add() { if (job != "" && runs) total += parts ? parts : 1 }
+    /^[^ #]/ { in_jobs = ($1 == "jobs:"); next }
+    !in_jobs { next }
+    /^  [^ #]/ { add(); job = $1; runs = 1; parts = 0; in_matrix = 0; next }
+    job == "changes:" && /^      [a-z-]+: .*steps\.filter\.outputs\./ {
+      name = $3
+      sub(/.*outputs\./, "", name)
+      source[substr($1, 1, length($1) - 1)] = name
+    }
+    /^    if: needs\.changes\.outputs\./ {
+      name = $2
+      sub(/.*outputs\./, "", name)
+      runs = (name in source) && index(on, " " source[name] " ") > 0
+    }
+    /^      matrix:/ { in_matrix = 1; next }
+    /^    [^ #]/ || /^      [^ #]/ { in_matrix = 0 }
+    in_matrix && /^          - part: / { parts++ }
+    in_matrix && /^        part: \[/ { parts = split($0, list, ",") }
+    END { add(); print total + 0 }
+  ' "$1"
+}
+
+# All jobs of the account share one limit, so part 11 says how many a pull request starts.
+test_job_numbers() {
+  local root ci images on_names
+  root=$(dirname "$self")/..
+  on_names=$(files pull_request vault-service/src/TEST.java ui/src/TEST.ts docproc/TEST.py)
+  ci=$(machines "$workflow" "$on_names")
+  images=$(machines "$root/.github/workflows/images.yml" "$on_names")
+  same "numbers: the jobs of a pull request and of a merge are the ones in part 11" \
+    "A normal pull request starts at most $((ci + images + 2)) jobs: $ci in \`ci.yml\`, $images in \`images.yml\`, \`security gate\` and \`cluster gate\`. A merge starts at most $((ci + 1 + images)): $ci, 1, and $images in \`images.yml\`." \
+    "$(grep -o '^A normal pull request starts at most .* A merge starts at most [^.]*`images\.yml`\.' "$root/docs/spec/11-ci-cd-and-release.md")"
+  same "numbers: two pull requests at the same time are the ones in part 11" "with $((2 * (ci + images + 2))) jobs" \
+    "$(grep -o 'So two pull requests at the same time, with [0-9]* jobs' "$root/docs/spec/11-ci-cd-and-release.md" | sed 's/.*, //')"
+  same "numbers: a change of only documents starts fewer jobs" yes \
+    "$([[ $(machines "$workflow" "$(files pull_request docs/TEST.md)") -lt $ci ]] && echo yes)"
+}
+
 # Each machine of the job browser-repeat must get its own part. With 3/3 on all three machines a test runs
 # only 9 times, and every machine is green.
 own_parts() { # workflow file
@@ -375,7 +447,8 @@ find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
-    "$scripts/review-list.sh" "$scripts/base-check.sh" "$scripts/planted-faults.sh" "$workflow" "$copy"
+    "$scripts/review-list.sh" "$scripts/base-check.sh" "$scripts/planted-faults.sh" \
+    "$scripts/gradle-base-check.sh" "$workflow" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -396,6 +469,8 @@ test_stacked
 test_gate
 test_gate_needs
 test_java_build
+test_without_docker
+test_job_numbers
 test_own_parts
 test_fault_limit
 if [[ -z ${SCRIPTS:-} ]]; then
@@ -409,6 +484,13 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "java-build: the job and its place in the list are lost" gate-needs.sh 's/if (!(name in read))/if (0)/'
   plant "java-build: ci.yml is complete" ci.yml '/^      - java-build$/d'
   plant "java-build: it is not in the list of the gate" gate-needs.sh 's/^  exit 1$/  exit 0/'
+  plant "without Docker: no fast test ran" gradle-base-check.sh 's/ || fail "no fast test ran"/ || true/'
+  plant "without Docker: a result is an old one" gradle-base-check.sh '/fail "a fast test did not run"/d'
+  plant "without Docker: an old result of a module with a digit" gradle-base-check.sh 's/:\[^:\]+:testFast/:[a-z-]+:testFast/'
+  plant "without Docker: it still answers" gradle-base-check.sh '/fail "Docker still answers"/d'
+  plant "without Docker: it answers again after the tests" gradle-base-check.sh '/fail "Docker answers again/d'
+  plant "numbers: the jobs of a pull request and of a merge are the ones in part 11" ci.yml 's/^          - part: 3$/&\n          - part: 4/'
+  plant "numbers: two pull requests at the same time are the ones in part 11" ci.yml 's/^          - part: 3$/&\n          - part: 4/'
   plant "a lock file in an unknown folder is unknown" changes.sh 's/\[\[ .* == extra \]\] || known=yes/known=yes/'
   plant "a push with a zero ID switches on everything" changes.sh 's/everything "there is no commit before"/true/;s/everything "the list of files is empty"/true/'
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
