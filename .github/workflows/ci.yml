@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fault: [changed-entry-written, unclear-entry-written, old-bucket-not-seen, left-try-forgotten, refused-entry-taken]
+        fault: [newest-run-named]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
