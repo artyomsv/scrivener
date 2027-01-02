@@ -108,7 +108,8 @@ Alle Zeiten sind UTC.
 documents.csv: "part" und "original" nennen den Teil und die Datei. Ist
 "original" leer, dann steht der Grund in "original_missing". Sind die Seiten
 leer, dann ist das Dokument die ganze Datei. Ist "problem" nicht leer, dann
-öffnet sich der Eintrag nicht, und die App kennt weder Namen noch Datei.
+öffnet sich der Eintrag nicht, und die App kennt weder Namen noch Datei. Auch
+Typ, Person, Jahr und die anderen Angaben fehlen dann.
 Kennt die App den Namen einer Person oder eines Typs nicht, dann steht dort
 eine ID.
 Zwei Personen können denselben Namen haben. "person_id" sagt, welche es ist. In
@@ -142,7 +143,9 @@ wozu es gehört, und "value" ist der Wert. Darin sind:
 documents.csv. Ist "value" der Name eines Dokuments, einer Person oder eines
 Typs, dann ist "value_id" die ID davon, denn zwei können denselben Namen haben.
 Kennt die App diesen Namen nicht, dann steht die ID auch in "value".
-vault.json hat dieselben Angaben und IDs.
+vault.json hat dieselben Angaben und IDs und etwas mehr: auch, warum die App
+nach zwei gleichen Papieren gefragt hat, und ob Sie den Wert vor einem neueren
+schon geprüft hatten.
 
 
 access-log.csv: "text_de" und "text_en" sagen, was geschehen ist. Jede Datei,
@@ -283,7 +286,8 @@ All times are UTC.
 documents.csv: "part" and "original" name the part and the file. If "original"
 is empty, the reason is in "original_missing". If the pages are empty, the
 document is the whole file. If "problem" is not empty, the entry does not open,
-and the app knows neither its name nor its file.
+and the app knows neither its name nor its file. Its type, person, year and the
+other properties are missing too.
 If the app does not know the name of a person or of a type, an ID stands there.
 Two persons can have the same name. "person_id" says which one it is. In
 vault.csv, the row of the person has the same ID in the column "record".
@@ -315,7 +319,8 @@ belongs to, and "value" is the value. It has:
 If "value" is the name of a document, a person or a type, "value_id" is its ID,
 because two can have the same name. If the app does not know this name, the ID
 stands in "value" too.
-vault.json has the same facts and IDs.
+vault.json has the same facts and IDs, and a little more: also why the app asked
+about two equal papers, and if you had checked the value before a newer one.
 
 
 access-log.csv: "text_de" and "text_en" say what happened. Each file that you
