@@ -373,6 +373,6 @@ test_next_backup() {
   for name in vault control; do storage purge "s3:$name" </dev/null || true; done
   docker compose rm --force --stop postgres-old >/dev/null 2>&1
   docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" >/dev/null || true
-  same "the old buckets and the old volume can be deleted" "backup/ backup-control/ control-2/ corpus/ vault-2/ 0" \
+  same "the old buckets and the old volume can be deleted" "backup-control/ backup/ control-2/ corpus/ vault-2/ 0" \
     "$(storage lsf s3: </dev/null | LC_ALL=C sort | xargs) $(docker volume ls --quiet --filter "name=^${COMPOSE_PROJECT_NAME}_postgres-data\$" | wc -l)"
 }
