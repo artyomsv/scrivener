@@ -32,8 +32,8 @@ async function show(language: Language = "en") {
 }
 
 it.each([
-  ["en", "Draft 5 of ", "This text is a draft.", "Planned"],
-  ["de", "Entwurf 5 vom ", "Dieser Text ist ein Entwurf.", "Geplant"],
+  ["en", "Draft 6 of ", "This text is a draft.", "Planned"],
+  ["de", "Entwurf 6 vom ", "Dieser Text ist ein Entwurf.", "Geplant"],
 ] as const)(
   "says in %s that it is a draft and what is planned",
   async (language, version, draft, planned) => {
@@ -58,6 +58,19 @@ it("marks each row of the tables", async () => {
   expect(states).toEqual([
     ...Array.from({ length: 15 }, () => "True today"),
     ...Array.from({ length: 5 }, () => "Planned"),
+  ]);
+});
+
+it("marks only the part of the export that does not work yet", async () => {
+  await show();
+  const rows = screen
+    .getAllByRole("listitem")
+    .map((row) => row.textContent)
+    .filter((words) => words.startsWith("Take "));
+  expect(rows).toEqual([
+    "Take your files with you, and tables of your documents, persons and years. The files of this export are not encrypted. ",
+    "Take also the text and the values of your files with you, and your returns and questions. Planned",
+    "Take back a consent for AI. Planned",
   ]);
 });
 

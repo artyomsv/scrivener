@@ -3,8 +3,8 @@ import { makeVault } from "../documents/newVault.ts";
 import { partButton } from "./export.ts";
 import { file, load, namesIn, prepare, textIn, upload } from "./exportParts.ts";
 
-// P26 with the real service and real downloads of the browser. The flag is on only for the tests with this
-// fixture. exportCut.spec.ts has the part that is cut: 10 runs of both need more than 3 minutes on one machine.
+// P26 with the real service and real downloads of the browser. Only with this fixture, two files need two parts.
+// exportCut.spec.ts has the part that is cut: 10 runs of both need more than 3 minutes on one machine.
 
 const TAGS = { tag: ["@serial", "@FR-09", "@FR-06"] };
 

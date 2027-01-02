@@ -49,6 +49,10 @@
   line-height: 1.4;
 }
 
+.ready > p + .first {
+  margin-top: var(--space-5);
+}
+
 .first {
   display: flex;
   flex-wrap: wrap;

@@ -1,9 +1,7 @@
 package docvault.service.export;
 
-import docvault.service.ops.Features;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Needs;
-import docvault.service.web.Refusal;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
@@ -27,12 +25,10 @@ public class ExportPartResource {
     private static final String ZIP = "application/zip";
 
     private final ExportParts parts;
-    private final Features features;
 
     @Inject
-    ExportPartResource(ExportParts parts, Features features) {
+    ExportPartResource(ExportParts parts) {
         this.parts = parts;
-        this.features = features;
     }
 
     @GET
@@ -48,9 +44,6 @@ public class ExportPartResource {
                             mediaType = ZIP,
                             schema = @Schema(type = SchemaType.STRING, format = "binary")))
     public Response read(@PathParam("exportId") UUID exportId, @PathParam("part") int part) {
-        if (!features.isOn(Features.EXPORT)) {
-            throw new Refusal(ErrorCode.NOT_FOUND);
-        }
         // The name has only the number, and nothing of the person.
         return Response.ok(parts.of(new ExportId(exportId), part), ZIP)
                 .header(

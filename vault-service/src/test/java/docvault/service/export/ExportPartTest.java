@@ -113,14 +113,6 @@ class ExportPartTest extends PartWork {
     }
 
     @Test
-    void withoutTheFlagThereIsNoPart() throws Exception {
-        UUID export = planned(small());
-        flag.close();
-
-        assertRefused(404, "not_found", asked(export, 1));
-    }
-
-    @Test
     void aLockedVaultGivesNoPart() throws Exception {
         UUID export = planned(small());
         new ExportCall(browser).lock("THIS");

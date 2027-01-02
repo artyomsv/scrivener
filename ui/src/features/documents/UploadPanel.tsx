@@ -78,7 +78,7 @@ function Notices({ files, limits, nothing }: NoticesProps): ReactElement {
       {isOtherLogin && (
         <NoticeBar tone="warning" title={text("upload.other_login")} />
       )}
-      {/* The app has no export yet, so the text does not send the person to "delete, or export". */}
+      {/* The app cannot delete a year yet, so the text does not send the person to "delete, or export". */}
       {isVaultFull && (
         <NoticeBar tone="danger" title={text("upload.vault_full")} />
       )}

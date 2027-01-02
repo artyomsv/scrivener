@@ -526,9 +526,9 @@ interface ExportState { partRunning: boolean }                // a part of this 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | POST `/api/search` | V | `SearchRequest`, `text` 1 to 200 characters and max 10 words (L25) | `SearchAnswer`, best hit first. `total` counts documents | - |
-| POST `/api/exports` | V, F `EXPORT` | `{}` | 201 `ExportView` | `fresh_check_required`, `not_found` (the flag `export` is off), `state_conflict` (a part of an export of this user runs) |
+| POST `/api/exports` | V, F `EXPORT` | `{}` | 201 `ExportView` | `fresh_check_required`, `state_conflict` (a part of an export of this user runs) |
 | GET `/api/exports/{exportId}` | V | - | `ExportState`. It starts nothing and writes no line in the log | `not_found` (as for a part: also for the plan of another user) |
-| GET `/api/exports/{exportId}/parts/{part}` | V | - | Raw `application/zip` | `not_found` (also after a restart or after `endsAt`, for an unknown number, and when the flag `export` is off), `too_many_requests` (a part of this user runs) |
+| GET `/api/exports/{exportId}/parts/{part}` | V | - | Raw `application/zip` | `not_found` (also after a restart or after `endsAt`, and for an unknown number), `too_many_requests` (a part of this user runs) |
 
 - The plan of an export lives only in memory: 4 hours (L26), or until a restart, "Lock everywhere", the logout of its login, the deletion of the account or a new export. After a lock and a new unlock, the next part needs no new fresh check (part 05, section 18).
 - A browser loads a part as a file, so a page never sees an error of that request. It asks `GET /api/exports/{exportId}` directly before (08, page P26).

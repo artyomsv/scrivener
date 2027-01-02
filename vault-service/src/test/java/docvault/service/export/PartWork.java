@@ -15,8 +15,6 @@ import docvault.service.document.Originals;
 import docvault.service.document.SlowDownload;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.WatchedOriginals;
-import docvault.service.ops.Features;
-import docvault.service.ops.TestFlag;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.storage.TestStorage;
@@ -75,7 +73,6 @@ abstract class PartWork {
     final WatchedFiles files = new WatchedFiles();
 
     WatchedOriginals keys;
-    TestFlag flag;
     String sub;
     TestBrowser browser;
 
@@ -91,7 +88,6 @@ abstract class PartWork {
 
     @BeforeEach
     void openTheVault() throws Exception {
-        flag = TestFlag.on(Features.EXPORT);
         sub = users.add();
         browser = TestUnlock.openNew(users, sub);
         storage.memory.reading = files::watch;
@@ -101,7 +97,6 @@ abstract class PartWork {
 
     @AfterEach
     void closeTheVaults() {
-        flag.close();
         storage.memory.reading = UnaryOperator.identity();
         storage.memory.fault = Optional.empty();
         Originals.forgetLarge(storage.memory);

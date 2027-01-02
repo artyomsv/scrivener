@@ -4,7 +4,7 @@ import { faultOf } from "../../design/forms/refusal";
 import { useText } from "../../i18n/useText";
 import { keepExport } from "../../session/preparedExport";
 import { type AskedQuestion, useFreshCheck } from "../freshCheck/useFreshCheck";
-import { meQuery, publicConfigQuery } from "../startQueries";
+import { meQuery } from "../startQueries";
 import { codeOf, isLeft, startExport } from "./exportCalls";
 import type { Notice } from "./ExportNotice";
 
@@ -33,13 +33,9 @@ export function usePreparation(
   /** @param isSent false: the check has failed, and its codes say nothing about a part */
   function onFault(fault: unknown, isSent: boolean): void {
     if (isLeft(fault)) return;
-    const code = codeOf(fault);
-    if (isSent && code === "state_conflict") onNotice({ kind: "still_runs" });
-    else onNotice({ kind: "failed", fault: faultOf(fault) });
-    // The flag can be off since the page was loaded. Then the page is gone.
-    if (code === "not_found") {
-      void client.invalidateQueries({ queryKey: publicConfigQuery.queryKey });
-    }
+    if (isSent && codeOf(fault) === "state_conflict") {
+      onNotice({ kind: "still_runs" });
+    } else onNotice({ kind: "failed", fault: faultOf(fault) });
   }
 
   async function work(): Promise<void> {

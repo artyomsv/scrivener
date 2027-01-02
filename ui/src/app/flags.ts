@@ -13,8 +13,6 @@ export const FLAGS: Flags = {
   // all other pages lead there, and only there the person can cancel.
   // The page reads it itself (app/account/OwnAccount.tsx).
   "account-deletion": [],
-  // Off until the export has everything (part 08, page P26).
-  export: ["P26"],
 };
 
 export function flagOf(pageId: string, flags: Flags): string | undefined {

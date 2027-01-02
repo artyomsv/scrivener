@@ -16,6 +16,7 @@ export const PAGE = "/settings/export";
 
 const WORDS = {
   en: {
+    warning: "The files are not encrypted.",
     prepare: "Prepare the export",
     code: "Vault code",
     confirm: "Confirm",
@@ -23,6 +24,7 @@ const WORDS = {
     colon: "part",
   },
   de: {
+    warning: "Die Dateien sind nicht verschlüsselt.",
     prepare: "Export vorbereiten",
     code: "Tresorcode",
     confirm: "Bestätigen",
@@ -30,7 +32,7 @@ const WORDS = {
     colon: "Teil",
   },
 } as const;
-type Language = keyof typeof WORDS;
+export type Language = keyof typeof WORDS;
 
 async function refuse(route: Route, status: number, code: string) {
   await route.fulfill({
@@ -41,8 +43,7 @@ async function refuse(route: Route, status: number, code: string) {
 }
 
 /**
- * The answers for P26, with the shapes of part 03, section 11. The flag is on only in these answers.
- * exportService.spec.ts has the real service.
+ * The answers for P26, with the shapes of part 03, section 11. exportService.spec.ts has the real service.
  */
 export class FakeExport {
   documents = 28;
@@ -60,7 +61,7 @@ export class FakeExport {
     await context.route("**/api/public-config", async (route) => {
       const answer = await route.fetch();
       const facts = (await answer.json()) as object;
-      const json = { ...facts, features: ["export", "account-deletion"] };
+      const json = { ...facts, features: ["account-deletion"] };
       await route.fulfill({ response: answer, json });
     });
     await context.route("**/api/me", (route) =>
@@ -182,17 +183,32 @@ export function prepareButton(page: Page, language: Language = "en"): Locator {
   });
 }
 
+/** The warning stands on the page before anybody can press the button. */
+export async function expectWarning(
+  page: Page,
+  language: Language = "en",
+): Promise<void> {
+  await expect(page.getByRole("main")).toContainText(WORDS[language].warning);
+}
+
+/** The dialog that asks for the vault code, with its field and its button. */
+export function checkDialog(page: Page, language: Language = "en") {
+  const words = WORDS[language];
+  const dialog = page.getByRole("dialog");
+  return {
+    field: dialog.getByLabel(words.code, { exact: true }),
+    confirm: dialog.getByRole("button", { name: words.confirm, exact: true }),
+  };
+}
+
 /** The made code of the specification. The fake service takes each valid one. */
 export async function confirmExport(
   page: Page,
   language: Language = "en",
 ): Promise<void> {
-  const words = WORDS[language];
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(words.code, { exact: true }).fill(TESTED_CODE);
-  await dialog
-    .getByRole("button", { name: words.confirm, exact: true })
-    .click();
+  const { field, confirm } = checkDialog(page, language);
+  await field.fill(TESTED_CODE);
+  await confirm.click();
 }
 
 /** The page with the two parts. */
@@ -206,14 +222,17 @@ export async function openParts(
   await expect(partButton(page, 1, language)).toBeVisible();
 }
 
+/** The name of its button before the first download. */
+export function partName(part: number, language: Language = "en"): string {
+  const { download, colon } = WORDS[language];
+  return `${download}: ${colon} ${String(part)}`;
+}
+
 export function partButton(
   page: Page,
   part: number,
   language: Language = "en",
 ): Locator {
-  const { download, colon } = WORDS[language];
-  return page.getByRole("button", {
-    name: `${download}: ${colon} ${String(part)}`,
-    exact: true,
-  });
+  const name = partName(part, language);
+  return page.getByRole("button", { name, exact: true });
 }

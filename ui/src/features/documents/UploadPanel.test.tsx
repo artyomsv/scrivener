@@ -245,7 +245,7 @@ it.each([
     screen.getByText(top, { selector: "strong" });
     // A smaller file can still fit.
     expect(document.body.textContent).not.toMatch(/is full|ist voll/i);
-    // The app has no delete of a document and no export yet.
+    // The app cannot delete a year yet, so nothing says "delete, or export" (part 08, P05).
     expect(document.body.textContent).not.toMatch(/delet|export|lösch/i);
   },
 );
