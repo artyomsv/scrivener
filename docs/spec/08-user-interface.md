@@ -1355,11 +1355,11 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P26 Export, `/settings/export` (FR-09, needs V)
 
-The page is behind the flag `export`, which is off. **Before the flag goes on:** the export has everything of FR-09 (artyomsv/scrivener#1578), and T-DOC-22 and T-DOC-11 are green: `ci/export-proof.sh` searches the disks during and after a part (artyomsv/scrivener#308) and opens the export with a program that knows only its `README.txt` (artyomsv/scrivener#310).
+The page is behind the flag `export`, which is off. **Before the flag goes on**, T-DOC-22 and T-DOC-11 are green: `ci/export-proof.sh` searches the disks during and after a part (artyomsv/scrivener#308) and opens the export with a program that knows only its `README.txt` (artyomsv/scrivener#310). What the export still does not have (05, section 18.2) comes with the function that makes it, in the same step.
 
 **Before the list is made**, in this order:
 
-1. What is inside: the uploaded files, a table of the documents with their number, the access log, a text that explains it. The page names no size and no number of files, because only the list knows them.
+1. What is inside: the uploaded files, a table of the documents with their number, the vault with its persons, years and names of the keys, newer values and equal papers, the access log, a text that explains it. A test compares this list with the files that `README.txt` names. The page names no size and no number of files, because only the list knows them.
 2. What is not in it yet, with one entry for each point of `README.txt` (05, section 18.2), and "Write down what you still need of this. Delete your account only after that." A test compares both lists point by point.
 3. The warning, directly before the button: "The files are **not** encrypted. Keep them in a safe place. Everyone who has the files can read them."
 4. Button "Prepare the export": `D-FRESH-CHECK` (`EXPORT`), `POST /api/exports`. Each list needs a new check. A second press does nothing while the first one works.
@@ -1378,11 +1378,11 @@ Under the list stands what the person has to check: "The app cannot see if your 
 
 **How the person finds a missing file.** Two places tell it, and the page names both. `missing.csv` is only for originals of the plan. An upload that is blocked, damaged, without its old key or not complete is in no plan: only `skipped` in `export.json` and the number in `README.txt` tell of it (05, section 18.2). So the page says, always visible and in no closed section:
 
-1. "Open README.txt in export-1.zip. The number "Uploads without an original" must be 0. Else a file that you uploaded is not in this export."
-2. "Look in each ZIP file for a file missing.csv, also when this number is 0. It names your files that are not there."
-3. "If a file is missing, do what section 3 of README.txt says. Delete your account only when you have checked this and written down what the export does not have." Section 3 has the reasons, and when to contact the operator.
+1. "Open README.txt in export-1.zip. The numbers "Uploads without an original" and "Entries that do not open" must be 0. Else something of yours is not in this export."
+2. "Look in each ZIP file for a file missing.csv, also when both numbers are 0. It names your files that are not there."
+3. "If a file or an entry is missing, do what section 3 of README.txt says. Delete your account only when you have checked this and written down what the export does not have." Section 3 has the reasons, and when to contact the operator.
 
-A test compares the name of the number and the section with `README.txt`, in both languages.
+A test compares the names of both numbers and the section with `README.txt`, in both languages.
 
 **Where the list is.** Only in the memory of this page (section 3.1). The ID of the export is in no title, in no address of the app and in no store of the browser.
 

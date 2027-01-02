@@ -34,6 +34,22 @@ public final class TestMethods {
         return DAO.enrol(tx, vault, id, new byte[32], new byte[32]);
     }
 
+    /** Gives the method of this kind a name that the open vault can read. */
+    public static UUID name(Tx tx, MethodKind kind, UnlockMethodContentV1 content) {
+        VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+        MethodId id =
+                DAO.all(tx, vault).stream()
+                        .filter(method -> method.kind() == kind)
+                        .findFirst()
+                        .orElseThrow()
+                        .id();
+        byte[] locked = TestKeys.lockNew(tx, vault, new UnlockMethodFormat(), id.value(), content);
+        if (!DAO.saveContent(tx, vault, id, locked)) {
+            throw new IllegalStateException("the method is gone");
+        }
+        return id.value();
+    }
+
     /** A vault has one active code, so the old one goes first. */
     public static MethodId replaceTheCode(Tx tx) {
         tx.update("DELETE FROM vault.unlock_method WHERE kind = 'VAULT_CODE'", Binder.NONE);

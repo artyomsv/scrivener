@@ -11,6 +11,7 @@ import java.util.List;
  * @param createdAt the start of part 1
  * @param originals how many originals all parts have together
  * @param documents how many rows the table of the documents has
+ * @param unopened how many entries of the two tables of the vault do not open
  */
 // holds content
 record ExportInfo(
@@ -20,6 +21,7 @@ record ExportInfo(
         List<PartInfo> parts,
         int originals,
         int documents,
+        int unopened,
         List<Inventory.Skipped> skipped) {
 
     static final String PATH = "export.json";

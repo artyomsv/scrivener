@@ -426,7 +426,7 @@ msgstr "Nothing was sent. This page now shows the account of that login."
 
 #. js-lingui-explicit-id
 msgid "export.lead"
-msgstr "Take your files and a list of your documents with you. They open without this app."
+msgstr "Take your files with you, and tables of your documents, persons and years. They open without this app."
 
 #. js-lingui-explicit-id
 msgid "export.inside"
@@ -439,6 +439,14 @@ msgstr "Your files, as you uploaded them"
 #. js-lingui-explicit-id
 msgid "export.in_table"
 msgstr "A table of your documents"
+
+#. js-lingui-explicit-id
+msgid "export.in_vault"
+msgstr "Your vault: its name and place, the persons, the years and the names of your keys"
+
+#. js-lingui-explicit-id
+msgid "export.in_newer"
+msgstr "Newer values that a later reading found, and which documents are the same paper"
 
 #. js-lingui-explicit-id
 msgid "export.documents"
@@ -465,28 +473,8 @@ msgid "export.not_returns"
 msgstr "Your returns and your questions"
 
 #. js-lingui-explicit-id
-msgid "export.not_vault"
-msgstr "The name and the place of your vault"
-
-#. js-lingui-explicit-id
-msgid "export.not_persons"
-msgstr "The list of persons with their role and year of birth"
-
-#. js-lingui-explicit-id
-msgid "export.not_years"
-msgstr "The years that you added, and what you marked there as not needed"
-
-#. js-lingui-explicit-id
-msgid "export.not_pairs"
-msgstr "If two documents are the same paper, and what you decided about it"
-
-#. js-lingui-explicit-id
-msgid "export.not_newer"
-msgstr "A newer value, where a later reading found something else than the table says"
-
-#. js-lingui-explicit-id
-msgid "export.not_keys"
-msgstr "The names that you gave your keys"
+msgid "export.not_reading"
+msgstr "How far the reading of a file is, for example if it failed"
 
 #. js-lingui-explicit-id
 msgid "export.not_login"
@@ -574,15 +562,15 @@ msgstr "{count, plural, one {You need the file {last}.} other {You need all # fi
 
 #. js-lingui-explicit-id
 msgid "export.missing_number"
-msgstr "Open README.txt in {first}. The number \"Uploads without an original\" must be 0. Else a file that you uploaded is not in this export."
+msgstr "Open README.txt in {first}. The numbers \"Uploads without an original\" and \"Entries that do not open\" must be 0. Else something of yours is not in this export."
 
 #. js-lingui-explicit-id
 msgid "export.missing_file"
-msgstr "Look in each ZIP file for a file missing.csv, also when this number is 0. It names your files that are not there."
+msgstr "Look in each ZIP file for a file missing.csv, also when both numbers are 0. It names your files that are not there."
 
 #. js-lingui-explicit-id
 msgid "export.missing_what_now"
-msgstr "If a file is missing, do what section 3 of README.txt says. Delete your account only when you have checked this and written down what the export does not have."
+msgstr "If a file or an entry is missing, do what section 3 of README.txt says. Delete your account only when you have checked this and written down what the export does not have."
 
 #. js-lingui-explicit-id
 msgid "export.valid"

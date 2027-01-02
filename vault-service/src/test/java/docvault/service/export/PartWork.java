@@ -8,7 +8,9 @@ import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import docvault.service.document.DocumentRows;
 import docvault.service.document.DocumentRows.Ids;
+import docvault.service.document.ExportedRows;
 import docvault.service.document.KeptOriginals;
+import docvault.service.document.ListedPapers;
 import docvault.service.document.Originals;
 import docvault.service.document.SlowDownload;
 import docvault.service.document.UploadContentV1.ReadingState;
@@ -54,6 +56,11 @@ abstract class PartWork {
                SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
              WHERE id = ?
             """;
+
+    /** Their names together are larger than all buffers between the service and the browser. */
+    private static final int MANY = 400;
+
+    private static final int LONG_NAME = 100_000;
 
     private static final Duration LIMIT = Duration.ofSeconds(10);
 
@@ -150,6 +157,12 @@ abstract class PartWork {
         assertEquals(200, part.answer().statusCode());
         SlowDownload.waitUntilTheWriterWaits();
         return part;
+    }
+
+    /** So many that the browser does not take their table at once. */
+    static void manyDocuments(Ids ids) {
+        QuarkusMock.installMockForType(
+                ExportedRows.many(ids.upload(), MANY, LONG_NAME), ListedPapers.class);
     }
 
     /** The person deletes an upload of {@link #small}. */

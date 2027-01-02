@@ -22,7 +22,13 @@ public final class TestZip {
 
     /** Of part 1, in their order. */
     public static final List<String> FIRST_FILES =
-            List.of("README.txt", "export.json", "data/documents.csv", "data/access-log.csv");
+            List.of(
+                    "README.txt",
+                    "export.json",
+                    "data/documents.csv",
+                    "data/vault.csv",
+                    "data/vault.json",
+                    "data/access-log.csv");
 
     private final Map<String, byte[]> files;
 

@@ -4,11 +4,17 @@ import docvault.pack.api.ValueState;
 import docvault.service.db.Tx;
 import docvault.service.document.DocumentContentV1.Attribute;
 import docvault.service.document.DocumentContentV1.Difference;
+import docvault.service.document.DocumentContentV1.Duplicate;
+import docvault.service.document.DocumentContentV1.Duplicate.Decision;
+import docvault.service.document.DocumentContentV1.Duplicate.Kind;
 import docvault.service.document.DocumentRows.Ids;
 import docvault.service.document.ListedPapers.ListedUpload;
 import docvault.service.document.ListedPapers.Papers;
+import docvault.service.document.dao.UploadDao;
 import docvault.service.session.OpenVault;
 import docvault.service.storage.MemoryStore;
+import docvault.service.vault.TestKeys;
+import docvault.service.vault.dao.TestVaults;
 import docvault.service.vault.dao.VaultRef;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -62,6 +68,54 @@ public final class ExportedRows {
         return DocumentRows.addDocument(tx, upload, DocumentRows.wholeFile(upload, name));
     }
 
+    /** One more document of this upload for a person. A later reading found another one. */
+    public static UUID addOfPerson(Tx tx, UUID upload, UUID person, UUID newer) {
+        DocumentContentV1 content =
+                new DocumentContentV1(
+                        upload,
+                        Optional.empty(),
+                        Optional.empty(),
+                        NAME,
+                        false,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.of(
+                                new Attribute<>(
+                                        Optional.of(person),
+                                        ValueState.CHECKED,
+                                        Optional.empty(),
+                                        Optional.of(new Difference<>(newer, Optional.empty())))),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty());
+        return add(tx, content);
+    }
+
+    /** A document that the app took for the same paper as another one. */
+    public static UUID addCopy(Tx tx, UUID upload, UUID first, Optional<Decision> decision) {
+        Duplicate mark =
+                new Duplicate(
+                        Kind.SAME_PAPER, first, decision, decision.map(answer -> Instant.EPOCH));
+        return add(
+                tx, DocumentRows.wholeFile(upload, "TEST-copy").withDuplicate(Optional.of(mark)));
+    }
+
+    public static UUID add(Tx tx, DocumentContentV1 content) {
+        return DocumentRows.addDocument(tx, content.uploadId(), content);
+    }
+
+    /** Without a document and without a file in S3. */
+    public static UUID addUpload(Tx tx, UploadContentV1 content) {
+        VaultRef vault = TestVaults.mine(tx);
+        UUID id = UUID.randomUUID();
+        byte[] locked = TestKeys.lockNew(tx, vault, new UploadFormat(), id, content);
+        new UploadDao().add(tx, vault, new UploadId(id), locked);
+        return id;
+    }
+
     private static <T> Attribute<T> attribute(T value, ValueState state) {
         return new Attribute<>(Optional.of(value), state, Optional.empty(), Optional.empty());
     }
@@ -82,7 +136,8 @@ public final class ExportedRows {
                                 .toList(),
                         all.documents().stream()
                                 .filter(one -> !upload.equals(one.uploadId()))
-                                .toList());
+                                .toList(),
+                        all.marks());
             }
         };
     }
@@ -118,7 +173,8 @@ public final class ExportedRows {
                                         new UploadId(upload),
                                         Optional.of("TEST-letter.pdf"),
                                         Optional.empty())),
-                        Collections.nCopies(count, one));
+                        Collections.nCopies(count, one),
+                        List.of());
         return new ListedPapers(null, null, null) {
             @Override
             public Papers all(Tx tx, VaultRef ref, OpenVault open) {
