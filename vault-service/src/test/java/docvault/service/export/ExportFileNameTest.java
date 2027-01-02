@@ -2,11 +2,16 @@ package docvault.service.export;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -145,6 +150,37 @@ class ExportFileNameTest {
         assertEquals("00001_a" + "\uD83D\uDE00".repeat(46), name);
         assertEquals(
                 name, new String(name.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
+    }
+
+    /** 94 signs with three bytes each have 282 bytes. A name of 255 bytes is the longest one. */
+    @ParameterizedTest
+    @CsvSource({"中, 83", "ü, 94", "a, 94", "\uD83D\uDE00, 47"})
+    void aNameHasAtMost255Bytes(String sign, int most) {
+        assertEquals("00001_" + sign.repeat(most), ExportFileName.of(1, sign.repeat(200)));
+    }
+
+    /** Linux refuses a longer name. Then no hash finds its file. */
+    @Test
+    void theLongestNamesCanBeUnpacked(@TempDir Path folder) throws Exception {
+        List<String> paths =
+                List.of(
+                        ExportFileName.pathOf(1, "中".repeat(200) + ".pdf"),
+                        ExportFileName.pathOf(2, "\uD83D\uDE00".repeat(200) + ".pdf"),
+                        ExportFileName.pathOf(3, "TEST-" + "a".repeat(200)));
+        ByteArrayOutputStream target = new ByteArrayOutputStream();
+        try (PartZip zip = new PartZip(target)) {
+            for (String path : paths) {
+                zip.begin(path);
+                zip.end();
+            }
+            zip.finish();
+        }
+
+        assertEquals("", UnzipTool.checked(target.toByteArray(), folder));
+        for (String path : paths) {
+            assertTrue(Files.exists(folder.resolve(path)), path);
+        }
+        assertEquals(253, paths.getFirst().substring(10).getBytes(StandardCharsets.UTF_8).length);
     }
 
     @Test

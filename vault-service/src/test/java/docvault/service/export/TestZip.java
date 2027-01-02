@@ -20,6 +20,10 @@ import java.util.zip.ZipFile;
 /** Opens a ZIP as a program of the person does: by the list at its end. */
 public final class TestZip {
 
+    /** Of part 1, in their order. */
+    public static final List<String> FIRST_FILES =
+            List.of("README.txt", "export.json", "data/documents.csv", "data/access-log.csv");
+
     private final Map<String, byte[]> files;
 
     private TestZip(Map<String, byte[]> files) {
@@ -48,6 +52,12 @@ public final class TestZip {
     /** In the order of the ZIP. */
     public List<String> names() {
         return List.copyOf(files.keySet());
+    }
+
+    /** Without the files that only part 1 has. They are all there, before each other file. */
+    public List<String> namesAfterTheTables() {
+        assertEquals(FIRST_FILES, names().subList(0, FIRST_FILES.size()));
+        return names().subList(FIRST_FILES.size(), names().size());
     }
 
     public byte[] bytes(String name) {

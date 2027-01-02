@@ -47,6 +47,14 @@ abstract class PartWork {
     static final String FIRST = "originals/00001_" + Originals.NAME + ".pdf";
     static final String SECOND = "originals/00002_TEST-letter.pdf";
 
+    /** One bit of the record of an upload is another one. */
+    static final String BROKEN_UPLOAD =
+            """
+            UPDATE vault.upload
+               SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
+             WHERE id = ?
+            """;
+
     private static final Duration LIMIT = Duration.ofSeconds(10);
 
     static TestUsers users;
@@ -106,6 +114,16 @@ abstract class PartWork {
         return Originals.stored(browser, Originals.original(size));
     }
 
+    /**
+     * Changes one row behind the back of the service.
+     *
+     * @param statement has the ID as its only argument
+     */
+    void change(String statement, UUID id) {
+        int changed = users.asUser(sub, tx -> tx.update(statement, row -> row.setObject(1, id)));
+        assertEquals(1, changed);
+    }
+
     /** An export of these uploads in one part. */
     UUID planned(Ids... ids) {
         return TestExports.add(plans, sub, List.of(ids).stream().map(Ids::upload).toList());
@@ -113,7 +131,11 @@ abstract class PartWork {
 
     /** Part 1, when the answer is good. */
     TestZip loaded(UUID export) throws IOException, InterruptedException {
-        HttpResponse<byte[]> answer = browser.download(TestExports.pathOf(export, 1));
+        return loaded(export, 1);
+    }
+
+    TestZip loaded(UUID export, int part) throws IOException, InterruptedException {
+        HttpResponse<byte[]> answer = browser.download(TestExports.pathOf(export, part));
         assertEquals(200, answer.statusCode());
         return TestZip.of(answer.body());
     }

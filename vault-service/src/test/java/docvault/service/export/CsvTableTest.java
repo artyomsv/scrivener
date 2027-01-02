@@ -63,6 +63,21 @@ class CsvTableTest {
         assertEquals("\"'" + first + "\"\r\n", row(TEXT, text(first)));
     }
 
+    /** U+202E turns the text after it around, so a person reads another name. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"\u202E", "\u200B", "\u00AD", "\uFEFF", "\u2028", "\u2029", "\0", "\u001B"})
+    void aSignThatNobodySeesIsReplaced(String hidden) {
+        assertEquals("\"TEST_fdp\"\r\n", row(TEXT, text("TEST" + hidden + "fdp")));
+        assertEquals("\"_=0.01\"\r\n", row(TEXT, text(hidden + "=0.01")));
+    }
+
+    @Test
+    void halfOfACharacterIsReplacedAndAWholeOneStays() {
+        assertEquals("\"TEST_\"\r\n", row(TEXT, text("TEST\uD83D")));
+        assertEquals("\"TEST\uD83D\uDCC4\"\r\n", row(TEXT, text("TEST\uD83D\uDCC4")));
+    }
+
     @Test
     void theSignInsideOfATextIsHarmless() {
         assertEquals("\"TEST=0.01\"\r\n", row(TEXT, text("TEST=0.01")));

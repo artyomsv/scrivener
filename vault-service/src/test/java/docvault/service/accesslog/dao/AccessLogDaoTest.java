@@ -131,6 +131,32 @@ class AccessLogDaoTest {
         });
     }
 
+    /** A new line between two questions moves nothing, as it does with a page. */
+    @Test
+    void theLinesBelowAnIdAreTheNextOlderOnesOfTheUser() {
+        rolledBack(tx -> {
+            DAO.add(tx, event(AccessAction.LOGIN));
+            DAO.add(tx, event(AccessAction.VAULT_UNLOCKED));
+            DAO.add(tx, event(AccessAction.EXPORT_STARTED));
+
+            List<AccessLogEntry> first = DAO.before(tx, Long.MAX_VALUE, 2);
+            DAO.add(tx, event(AccessAction.LOGOUT));
+            List<AccessLogEntry> second = DAO.before(tx, first.getLast().id(), 2);
+
+            assertEquals(
+                    List.of(AccessAction.EXPORT_STARTED, AccessAction.VAULT_UNLOCKED),
+                    actions(first));
+            assertEquals(List.of(AccessAction.LOGIN), actions(second));
+            assertEquals(List.of(), DAO.before(tx, second.getLast().id(), 2));
+            actAs(tx, B);
+            assertEquals(List.of(), DAO.before(tx, Long.MAX_VALUE, 2));
+        });
+    }
+
+    private static List<AccessAction> actions(List<AccessLogEntry> lines) {
+        return lines.stream().map(line -> line.event().action()).toList();
+    }
+
     @Test
     void aUserReadsOnlyTheOwnLines() {
         rolledBack(tx -> {
@@ -161,7 +187,7 @@ class AccessLogDaoTest {
     @Test
     void theDaoHasNoOtherMethod() {
         assertEquals(
-                List.of("add", "has", "page"),
+                List.of("add", "before", "has", "page"),
                 Arrays.stream(AccessLogDao.class.getDeclaredMethods())
                         .filter(method -> !method.isSynthetic())
                         .filter(method -> !Modifier.isPrivate(method.getModifiers()))
