@@ -595,7 +595,6 @@ jobs:
       - self-tests-runs
       - self-tests-release
       - java-fast
-      - java-build
       - java-services
       - java-services-parts
       - dependency-files

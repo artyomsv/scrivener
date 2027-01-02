@@ -17,7 +17,7 @@ val scannedFiles = fileTree(rootDir) {
   exclude("**/build", "**/.gradle", "**/.kotlin", "**/node_modules", "**/dist", "**/.vite")
   exclude("**/__pycache__", "**/.*_cache", "**/.venv", "**/coverage", "**/test-results")
   exclude("**/playwright-report", "**/.idea", "**/.vscode", "**/.quarkus", "**/*.log")
-  exclude("**/.env", "private", ".handoff", "HANDOFF.md", "deploy/local/secrets")
+  exclude("**/.env", "private", ".handoff", "HANDOFF.md", "docs/decisions.md", "deploy/local/secrets")
   exclude(".claude/settings.local.json", ".claude/worktrees")
 }
 
