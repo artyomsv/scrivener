@@ -118,3 +118,22 @@ An account is deleted, but its login is still in Keycloak. The keys, files and r
 4. The login is gone when the service runs, and for 5 minutes neither this line nor `deletion_run_failed` came. 5 minutes can be too short when many accounts wait and Keycloak is slow: each account can then need almost 40 seconds ([part 02, section 14.2](../spec/02-data-model.md#142-account)). The last row of the work goes about 10 minutes later. **When only this line stops, the login can still be there.** While the service is stopped, nobody asks Keycloak, and no line comes at all. While S3 is away, or the bucket `control` is away or closed, nobody asks Keycloak either. Then `deletion_run_failed` comes each minute: repair this fault first. The table of section 1 has its codes.
 
 `deletion_run_failed` with `MissingEntryException` is another fault: the service wrote an entry into the bucket `control` and did not find it again. The account is gone, and only the row of the task waits. Look if something deletes or moves files in this bucket.
+
+## 7. After a restore: the log has `after_restore_waits`
+
+Rules: [part 02, section 14.3](../spec/02-data-model.md#143-delete-list). The service runs in a restored database and is not ready. It deletes nothing until a person has confirmed the delete list. It looks again each minute, so after your repair you need no restart. A new line comes only when the reason changes.
+
+| `failureCode` | What to do |
+|---|---|
+| `not_confirmed` | Do the commands of step 7 in [part 09, section 21](../spec/09-build-deploy-operate.md#21-restore) |
+| `list_changed` | The list is not the one that was confirmed. **Find out who changed the bucket `control`.** Look at the list again with `confirm-delete-list`, then confirm it again |
+| `list_is_read` | Wait. A list with many files needs some minutes |
+| `deletions_open` | The records are being deleted. If it stays for more than 10 minutes, look for `deletion_run_failed` (sections 1 and 5). A file whose upload ran at the time of the backup can need 1 hour |
+| `key_unknown`, `entry_too_large`, `entry_not_valid` | Start `confirm-delete-list`. `entryId` in `delete_list_refused` is the name of the file. Compare it with the same file in the other copy of the list. A key of a wrong form has no `entryId`: look at the names in the bucket. **Never delete an entry only to make the service start:** its record would stay |
+| `target_unknown` | Mostly a newer version of the service wrote this entry. Start this version |
+| `too_many_files` | Report it. No list has more than 20,000 files in 40 days |
+| a fault of S3, for example `unreachable` | The table of section 1 |
+
+`after_restore_left_out` says how many replaced vault codes and recovery keys work again. Tell the users to replace them again ([part 09, section 21](../spec/09-build-deploy-operate.md#21-restore), limits).
+
+It is good when `after_restore_ended` came and the service is ready.

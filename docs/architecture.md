@@ -353,10 +353,10 @@ Rules for the second wall:
 | Period (a year) | ID, vault ID, version, format version, times | Year, pack, checklist |
 | Return | ID, vault ID, period ID, version, format version, times | Fields, calculations, state |
 | Frozen return | ID, vault ID, return ID, format version, time | Frozen copy, receipt |
-| Deletion task | ID, vault ID, `sub`, target type and ID, step, state, times | (nothing) |
+| Deletion task | ID, vault ID, `sub`, target type and ID, step, state, times, mark of a restore | (nothing) |
 | Idempotency key | `sub`, hash of the key, check value of the request, route name, record ID, end time | (nothing) |
 | Mail queue (later) | ID, `sub`, message code, state, times | (nothing) |
-| Installation | ID, one row, time of the marker, server of the ID, stop of a deletion, number of files that a person permitted, time of the last count of the bucket, number of files without a row | (nothing) |
+| Installation | ID, one row, time of the marker, server of the ID, stop of a deletion, number of files that a person permitted, time of the last count of the bucket, number of files without a row, time of a restore, hash of the confirmed delete list | (nothing) |
 | File without a row | Random name of the file, time since its row is missing | (nothing) |
 | Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
 | Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
