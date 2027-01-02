@@ -72,11 +72,14 @@ services:
     # SeaweedFS reads its S3 keys from one JSON file, so it is made here, in memory. The key "app"
     # gets only its three buckets, the key "backup" only the backup place. "backup_read" can only read
     # the three buckets, "backup_status" only one file of the backup job. The key "admin" makes the buckets; only db-init gets it.
+    # After a restore the service has new buckets (section 21), so two of the names are settings.
     entrypoint:
       - sh
       - -euc
       - |
         umask 077
+        vault="${DOCVAULT_BUCKET_VAULT:?add the line DOCVAULT_BUCKET_VAULT=vault to .env}"
+        control="${DOCVAULT_BUCKET_CONTROL:?add the line DOCVAULT_BUCKET_CONTROL=control to .env}"
         admin=$$(cat /run/secrets/s3_admin)
         app=$$(cat /run/secrets/s3_app)
         backup=$$(cat /run/secrets/s3_backup)
@@ -87,17 +90,17 @@ services:
           {"name": "admin", "credentials": [{"accessKey": "admin", "secretKey": "$$admin"}],
            "actions": ["Admin"]},
           {"name": "app", "credentials": [{"accessKey": "app", "secretKey": "$$app"}],
-           "actions": ["Read:vault", "Write:vault", "List:vault",
+           "actions": ["Read:$$vault", "Write:$$vault", "List:$$vault",
                        "Read:corpus", "Write:corpus", "List:corpus",
-                       "Read:control", "Write:control", "List:control"]},
+                       "Read:$$control", "Write:$$control", "List:$$control"]},
           {"name": "backup", "credentials": [{"accessKey": "backup", "secretKey": "$$backup"}],
            "actions": ["Read:backup", "Write:backup", "List:backup",
                        "Read:backup-control", "Write:backup-control", "List:backup-control"]},
           {"name": "backup_read", "credentials": [{"accessKey": "backup_read", "secretKey": "$$backup_read"}],
-           "actions": ["Read:vault", "List:vault", "Read:corpus", "List:corpus",
-                       "Read:control", "List:control"]},
+           "actions": ["Read:$$vault", "List:$$vault", "Read:corpus", "List:corpus",
+                       "Read:$$control", "List:$$control"]},
           {"name": "backup_status", "credentials": [{"accessKey": "backup_status", "secretKey": "$$backup_status"}],
-           "actions": ["Read:control/ops/backup-status.json*", "Write:control/ops/backup-status.json*"]}
+           "actions": ["Read:$$control/ops/backup-status.json*", "Write:$$control/ops/backup-status.json*"]}
         ]}
         JSON
         exec /entrypoint.sh "$$@"
@@ -184,6 +187,8 @@ services:
       PGSSLMODE: verify-full
       PGSSLROOTCERT: /run/secrets/tls_ca
       DOCVAULT_S3_ENDPOINT: https://s3.localhost:8333
+      DOCVAULT_S3_BUCKET_VAULT: ${DOCVAULT_BUCKET_VAULT:?add the line DOCVAULT_BUCKET_VAULT=vault to .env}
+      DOCVAULT_S3_BUCKET_CONTROL: ${DOCVAULT_BUCKET_CONTROL:?add the line DOCVAULT_BUCKET_CONTROL=control to .env}
       RCLONE_CA_CERT: /run/secrets/tls_ca
     secrets:
       - db_superuser
@@ -236,9 +241,9 @@ services:
       DOCVAULT_S3_PROVIDER: SeaweedFS
       DOCVAULT_S3_KEY_ID: backup_read
       DOCVAULT_S3_STATUS_KEY_ID: backup_status
-      DOCVAULT_S3_BUCKET_VAULT: vault
+      DOCVAULT_S3_BUCKET_VAULT: ${DOCVAULT_BUCKET_VAULT:?add the line DOCVAULT_BUCKET_VAULT=vault to .env}
       DOCVAULT_S3_BUCKET_CORPUS: corpus
-      DOCVAULT_S3_BUCKET_CONTROL: control
+      DOCVAULT_S3_BUCKET_CONTROL: ${DOCVAULT_BUCKET_CONTROL:?add the line DOCVAULT_BUCKET_CONTROL=control to .env}
       DOCVAULT_BACKUP_S3_ENDPOINT: https://s3.localhost:8333
       DOCVAULT_BACKUP_S3_PROVIDER: SeaweedFS
       DOCVAULT_BACKUP_S3_KEY_ID: backup
@@ -375,8 +380,8 @@ services:
       DOCVAULT_STORAGE_CA: /run/secrets/tls_ca
       DOCVAULT_STORAGE_KEY_ID: app
       DOCVAULT_STORAGE_SECRET_FILE: /run/secrets/s3_app
-      DOCVAULT_STORAGE_BUCKETS_VAULT: vault
-      DOCVAULT_STORAGE_BUCKETS_CONTROL: control
+      DOCVAULT_STORAGE_BUCKETS_VAULT: ${DOCVAULT_BUCKET_VAULT:?add the line DOCVAULT_BUCKET_VAULT=vault to .env}
+      DOCVAULT_STORAGE_BUCKETS_CONTROL: ${DOCVAULT_BUCKET_CONTROL:?add the line DOCVAULT_BUCKET_CONTROL=control to .env}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
       DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
       # The name of "web" that only the network app knows
@@ -446,7 +451,9 @@ services:
       vault-service: { condition: service_healthy }
 
 volumes:
-  postgres-data: {}
+  # A restore takes an empty one and leaves the old one as it is (section 21).
+  postgres-data:
+    name: "${COMPOSE_PROJECT_NAME:?the name of this project}_${DOCVAULT_POSTGRES_VOLUME:?add the line DOCVAULT_POSTGRES_VOLUME=postgres-data to .env}"
   s3-data: {}
   # The runner mounts it by this name into each unit A, read-only (part 04, section 22).
   clam-signatures: { name: clam-signatures }

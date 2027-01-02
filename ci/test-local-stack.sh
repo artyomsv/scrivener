@@ -636,10 +636,10 @@ if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
     s/-ip.bind=127.0.0.1/-ip.bind=0.0.0.0/
     /WEED_GRPC_S3_/d
     /target: \/data/d
-    s/"Write:vault"/"Write", "Read", "PutBucketVersioning"/
+    s/"Write:\$\$vault"/"Write", "Read", "PutBucketVersioning"/
     s/"Write:backup"/"Write"/
-    s/"Read:control", "List:control"/"Write", &/
-    s/"Write:control\/ops\/backup-status.json\*"/"Write", "Read", "List"/
+    s/"Read:\$\$control", "List:\$\$control"/"Write", &/
+    s/"Write:\$\$control\/ops\/backup-status.json\*"/"Write", "Read", "List"/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
     s/^      - s3_backup_read$/&\n      - db_migrate/
