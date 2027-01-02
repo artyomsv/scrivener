@@ -14,10 +14,7 @@ const README =
 
 /** The start of the list, and for each point a word that both texts have. */
 const WORDS = {
-  en: [
-    "NOT in this export are:",
-    ["text", "returns", "reading of", "login"],
-  ],
+  en: ["NOT in this export are:", ["text", "returns", "reading of", "login"]],
   de: [
     "NICHT in diesem Export sind:",
     ["gelesene Text", "Erklärungen", "das Lesen", "Anmeldung"],
@@ -66,7 +63,13 @@ const FILES = {
   en: {
     "export.in_files": ["originals/", "your files"],
     "export.in_table": ["data/documents.csv", "document"],
-    "export.in_vault": ["data/vault.csv", "persons", "years", "names of", "keys"],
+    "export.in_vault": [
+      "data/vault.csv",
+      "persons",
+      "years",
+      "names of",
+      "keys",
+    ],
     "export.in_newer": ["data/vault.csv", "newer", "the same paper"],
     "export.in_log": ["data/access-log.csv", "access log"],
   },
