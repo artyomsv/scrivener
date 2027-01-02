@@ -49,6 +49,7 @@ export function useNotice(
 
   // The page looks by itself when a new answer comes, for example after a poll. Without an answer about the login
   // it cannot use it, so a new state of the login starts it once more.
+  const appState = me?.appState;
   useEffect(() => {
     if (left?.kind !== "unknown" || account === undefined) return undefined;
     // The step that runs now reads the answer itself.
@@ -61,7 +62,7 @@ export function useNotice(
     return () => {
       isOver = true;
     };
-  }, [client, left, account, answer, onNotice]);
+  }, [client, left, account, answer, appState, onNotice]);
 
   const isVisible = left !== null && view !== undefined && isShown(left, view);
   return [isVisible ? left : null, onNotice];

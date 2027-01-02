@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 import { onClearFault } from "../api/openedData";
+import { forgetPerson } from "../api/queryClient";
 import { chooseLanguage } from "../i18n/language";
 import { followLanguage } from "../i18n/switchLanguage";
 import { endPageLock, lockedPage, setLockedPage } from "../session/lockedPage";
@@ -80,6 +81,7 @@ function watchLogin(client: QueryClient): () => void {
     if (!isOther) return;
     // It was a deletion of the login before.
     dropDeletionEnd();
+    forgetPerson(client);
     clearPage(client, () => undefined);
     // What the page shows now has no data any more.
     void client.refetchQueries({

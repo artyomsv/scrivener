@@ -85,10 +85,9 @@ export function ClosingAccount({
   // At its end the login ends too, and then the welcome page must say why. An older answer about the login can
   // drop this note, and the next state of the login brings it back.
   const loginMark = me?.loginMark;
-  const appState = me?.appState;
   useEffect(() => {
     if (!isPlanned) keepDeletionEnd("RUNS", loginMark);
-  }, [isPlanned, loginMark, appState]);
+  }, [isPlanned, loginMark]);
   return (
     <div className={styles["closing"]}>
       <h1>{text("page.account.title")}</h1>

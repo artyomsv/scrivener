@@ -73,9 +73,10 @@ export async function keepAccount(
   account: AccountView,
   loginMark: string | undefined,
 ): Promise<boolean> {
+  if (loginMarkOf(client) !== loginMark) return false;
   await client.cancelQueries({ queryKey: accountQuery.queryKey });
   // The wait is short, but the answer about the login can come in it.
-  void loginMark;
+  if (loginMarkOf(client) !== loginMark) return false;
   client.setQueryData(accountQuery.queryKey, account);
   return true;
 }

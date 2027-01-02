@@ -48,7 +48,7 @@ export async function endOf(
   account: AccountView,
 ): Promise<End> {
   try {
-    await isSameLogin(client, sent.loginMark);
+    if (!(await isSameLogin(client, sent.loginMark))) return "OTHER_LOGIN";
   } catch {
     return "UNKNOWN";
   }
@@ -90,7 +90,7 @@ export async function askEnd(
   if (account === null) return null;
   if (account === undefined) return { end: "UNKNOWN", account };
   const end = await endOf(client, sent, account);
-  if (end === "OTHER_LOGIN") return { end, account };
+  if (end === "UNKNOWN" || end === "OTHER_LOGIN") return { end, account };
   const isKept = await keepAccount(client, account, sent.loginMark);
   return { end: isKept ? end : "OTHER_LOGIN", account };
 }
