@@ -1355,7 +1355,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P26 Export, `/settings/export` (FR-09, needs V)
 
-The page is behind the flag `export`, which is off. **Before the flag goes on**, two things are left: `ci/search-stack.sh` searches the disks after a part (artyomsv/scrivener#308), and the whole export is proven from outside (artyomsv/scrivener#310). What the export still does not have (05, section 18.2) comes with the function that makes it, in the same step.
+The page is behind the flag `export`, which is off. **Before the flag goes on**, T-DOC-22 and T-DOC-11 are green: `ci/export-proof.sh` searches the disks during and after a part (artyomsv/scrivener#308) and opens the export with a program that knows only its `README.txt` (artyomsv/scrivener#310). What the export still does not have (05, section 18.2) comes with the function that makes it, in the same step.
 
 **Before the list is made**, in this order:
 

@@ -29,9 +29,11 @@ final class OpenDownload implements AutoCloseable {
 
     private static final Pattern LENGTH = Pattern.compile("\r\ncontent-length: (\\d+)\r\n");
 
+    private static final Pattern FILE_NAME = Pattern.compile("; filename=\"([^\"/]+)\"\r\n");
+
     private final SSLSocket socket;
 
-    private final long length;
+    private final String head;
 
     /**
      * Reads the answer up to its first byte.
@@ -53,12 +55,8 @@ final class OpenDownload implements AutoCloseable {
                         "");
         socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
-        String head = head(socket.getInputStream());
+        head = head(socket.getInputStream());
         assertTrue(head.startsWith("http/1.1 200 "), head.lines().findFirst().orElse(""));
-        assertFalse(head.contains("transfer-encoding"), "the answer has a length");
-        Matcher found = LENGTH.matcher(head);
-        assertTrue(found.find(), "the answer has a length");
-        length = Long.parseLong(found.group(1));
     }
 
     /** A connection to web, which must show the name of the app. */
@@ -93,12 +91,30 @@ final class OpenDownload implements AutoCloseable {
 
     /** The bytes that the answer promises. A client that gets fewer knows that it is not whole. */
     long length() {
-        return length;
+        assertFalse(head.contains("transfer-encoding"), "the answer has a length");
+        return Long.parseLong(found(LENGTH));
     }
 
-    /** All that comes after the headers. */
+    /** The name that a browser gives to the file, in small letters. */
+    String fileName() {
+        return found(FILE_NAME);
+    }
+
+    private String found(Pattern pattern) {
+        Matcher found = pattern.matcher(head);
+        assertTrue(found.find(), () -> "the answer does not have " + pattern);
+        return found.group(1);
+    }
+
+    /** All that comes after the headers. Only for an answer with a length. */
     InputStream content() throws IOException {
         return socket.getInputStream();
+    }
+
+    /** The content of an answer whose length nobody knows before its end. */
+    InputStream contentInChunks() throws IOException {
+        assertTrue(head.contains("\r\ntransfer-encoding: chunked\r\n"), "the answer has chunks");
+        return new Chunks(socket.getInputStream());
     }
 
     /** Equal to these bytes, and nothing after them. */

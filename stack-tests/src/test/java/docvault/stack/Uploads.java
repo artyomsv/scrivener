@@ -37,9 +37,16 @@ final class Uploads {
     }
 
     String announce(long size) throws IOException, InterruptedException {
+        return announce(NAME.text() + ".pdf", size);
+    }
+
+    /**
+     * @param name without a sign that JSON writes in another way
+     */
+    String announce(String name, long size) throws IOException, InterruptedException {
         String json =
-                "{\"name\":\"%s.pdf\",\"sizeBytes\":%d,\"mediaType\":\"application/pdf\"}"
-                        .formatted(NAME.text(), size);
+                "{\"name\":\"%s\",\"sizeBytes\":%d,\"mediaType\":\"application/pdf\"}"
+                        .formatted(name, size);
         browser.openApp("/api/me");
         String owner = found(LOGIN_MARK, browser.text());
         int status = browser.postToTheApp("/api/uploads", json, "X-Docvault-Login", owner);

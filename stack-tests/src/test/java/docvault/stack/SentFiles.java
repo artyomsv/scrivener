@@ -143,6 +143,20 @@ final class SentFiles {
      */
     static void assertThatTheServiceStillSends(Containers stack, SlowStream file)
             throws IOException {
+        Rest rest = restOf(stack, file);
+        assertTrue(rest.notSent() > 0, "the service has more than the buffers hold");
+        assertTrue(rest.waiting() > 0, "the service waits for web");
+    }
+
+    /**
+     * What is left of a download of the largest size.
+     *
+     * @param notSent so many bytes at least are still in the storage
+     * @param waiting so many bytes wait at the service, because web does not take them
+     */
+    record Rest(long notSent, long waiting) {}
+
+    static Rest restOf(Containers stack, SlowStream file) throws IOException {
         long unsent = Connections.unsentOfTheService(stack);
         long onTheWay = Connections.onTheWay(stack);
         long given = file.given();
@@ -150,8 +164,7 @@ final class SentFiles {
         Measured.note(
                 "download: %d bytes read, %d in the connections, so at least %d not sent; %d wait at the service"
                         .formatted(given, onTheWay, rest, unsent));
-        assertTrue(rest > 0, "the service has more than the buffers hold");
-        assertTrue(unsent > 0, "the service waits for web");
+        return new Rest(rest, unsent);
     }
 
     private void downloadSlowly(Look look) throws Exception {
