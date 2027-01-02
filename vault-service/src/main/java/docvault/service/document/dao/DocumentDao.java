@@ -60,6 +60,8 @@ public class DocumentDao {
     private static final String PAGE =
             SELECT + " ORDER BY u.created_at DESC, d.id LIMIT ? OFFSET ?";
 
+    private static final String ALL = SELECT + " ORDER BY u.created_at, d.created_at, d.id";
+
     private static final String IDS_BY_UPLOAD =
             "SELECT id, upload_id FROM vault.document WHERE vault_id = ? ORDER BY created_at, id";
 
@@ -126,6 +128,12 @@ public class DocumentDao {
                     statement.setInt(3, params.offset());
                 },
                 DocumentDao::read);
+    }
+
+    /** All documents of the vault, the oldest upload first. L16 limits their number. */
+    public List<LockedDocument> all(Tx tx, VaultRef vault) {
+        return tx.list(
+                ALL, statement -> statement.setObject(1, vault.id().value()), DocumentDao::read);
     }
 
     /** The IDs of all documents of the vault, in the order of {@link #ofUpload}. */

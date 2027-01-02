@@ -25,14 +25,7 @@ import org.junit.jupiter.api.Test;
 @Covers("FR-09")
 class ExportPartMissingTest extends PartWork {
 
-    private static final String BROKEN_RECORD =
-            """
-            UPDATE vault.upload
-               SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
-             WHERE id = ?
-            """;
-
-    private static final String BROKEN_KEY =
+    static final String BROKEN_KEY =
             """
             UPDATE vault.data_key
                SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
@@ -73,7 +66,7 @@ class ExportPartMissingTest extends PartWork {
     void aRecordThatDoesNotOpenIsNamed() throws Exception {
         Ids ids = small();
         UUID export = planned(ids, small());
-        change(BROKEN_RECORD, ids);
+        change(BROKEN_UPLOAD, ids.upload());
 
         assertMissing(export, ";\"record_content_damaged\"");
     }
@@ -82,7 +75,7 @@ class ExportPartMissingTest extends PartWork {
     void aFileWithADamagedKeyIsNamed() throws Exception {
         Ids ids = small();
         UUID export = planned(ids, small());
-        change(BROKEN_KEY, ids);
+        change(BROKEN_KEY, ids.upload());
 
         assertMissing(export, "\"TEST-letter.pdf\";\"file_damaged\"");
     }
@@ -91,7 +84,7 @@ class ExportPartMissingTest extends PartWork {
     void aFileWithoutItsKeyIsNamed() throws Exception {
         Ids ids = small();
         UUID export = planned(ids, small());
-        change(NO_KEY, ids);
+        change(NO_KEY, ids.upload());
 
         assertMissing(export, "\"TEST-letter.pdf\";\"file_damaged\"");
     }
@@ -111,7 +104,7 @@ class ExportPartMissingTest extends PartWork {
     void aFileWithAnotherFormatThanItsRowIsNamed() throws Exception {
         Ids ids = small();
         UUID export = planned(ids, small());
-        change(OTHER_FORMAT, ids);
+        change(OTHER_FORMAT, ids.upload());
 
         assertMissing(export, "\"TEST-letter.pdf\";\"file_damaged\"");
         assertEquals("1", Originals.alarmsOf(users, sub, ids.upload()));
@@ -146,7 +139,7 @@ class ExportPartMissingTest extends PartWork {
 
         TestZip zip = loaded(export);
 
-        assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zip.names());
+        assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zip.namesAfterTheTables());
         assertEquals("1", Originals.alarmsOf(users, sub, longer.upload()));
         zip.assertSums();
         assertNothingIsLeft();
@@ -156,19 +149,12 @@ class ExportPartMissingTest extends PartWork {
     private void assertMissing(UUID export, String nameAndReason) throws Exception {
         TestZip zip = loaded(export);
 
-        assertEquals(List.of(SECOND, "missing.csv", "SHA256SUMS"), zip.names());
+        assertEquals(List.of(SECOND, "missing.csv", "SHA256SUMS"), zip.namesAfterTheTables());
         assertEquals(
                 "\"number\";\"name\";\"reason\"\r\n1;" + nameAndReason + "\r\n",
                 zip.text("missing.csv"));
         assertEquals(UploadRows.CONTENT, zip.text(SECOND));
         zip.assertSums();
         assertNothingIsLeft();
-    }
-
-    private void change(String statement, Ids ids) {
-        int changed =
-                users.asUser(
-                        sub, tx -> tx.update(statement, row -> row.setObject(1, ids.upload())));
-        assertEquals(1, changed);
     }
 }

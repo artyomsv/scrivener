@@ -1389,8 +1389,8 @@ Two histories are different things: 9.3 is the history of one value inside one d
 | Memory | Max 20 plans of all users (L88), and one for each user. One more ends the oldest plan; this person prepares the export again. L16 limits the size of one plan |
 | What stays in memory after a lock | Only IDs and numbers, no names |
 | Next part | Needs an open vault, but no new fresh check. This can also be the vault of another login of the same person. The plan still ends only with the logout of the login that asked for it |
-| Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again. It overwrites these keys at each end of the part: done, a fault, or the browser went away |
-| Running part after the end of its plan | May finish too, for the same reason: after 4 h, "Lock everywhere", the logout or the deletion of the account. The next part is `not_found` then, or `vault_locked` while the vault is locked. After the deletion of the account, the part gets only what S3 still has |
+| Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again. It overwrites these keys at each end of the part: done, a fault, or the browser went away. Part 1 also has the tables: section 18.2, "When the files of part 1 are made" |
+| Running part after the end of its plan | May finish too, for the same reason: after 4 h, "Lock everywhere", the logout or the deletion of the account. The next part is `not_found` then, or `vault_locked` while the vault is locked. After the deletion of the account, the part gets only what S3 still has. One exception: if the access log of part 1 is not whole yet, the connection is cut, because nobody finds the own lines any more and a short log would look like a whole one |
 | Parallel | One part stream per user, else `too_many_requests` with `Retry-After: 30`. While one runs, `POST /api/exports` gives `state_conflict` and uses no check |
 | A part that starts while a new plan is made | Only with two tabs at the same moment. The part ends well. The new plan takes the place of the old one, so the next part of the old plan is `not_found` |
 | When the place is free again | At each end of the stream. The service sees at its next write that a browser went away |
@@ -1408,33 +1408,109 @@ The browser loads a part as a normal download, not into page memory.
 - An original is never cut. One that is larger than L64 gets a part of its own, and this part is larger than L64.
 - There is always a part 1, also without any original, because it holds the tables. Its size is 0 then.
 - The size counts only the originals, without the tables, the text and the ZIP.
-- The plan has each upload whose file is complete in the storage, also when its reading has not ended or has failed. It does not have an upload that is still on its way, a blocked one (virus) or one that does not open (damaged, or its old key is missing). `export.json` names the last two kinds (section 18.2). The rows of a deleted upload are gone at once (section 19), so it is not there either.
+- The plan has each upload whose file is complete in the storage, also when its reading has not ended or has failed. It does not have an upload that is still on its way, a blocked one (virus) or one that does not open (damaged, or its old key is missing). `export.json` names all of these (section 18.2). The rows of a deleted upload are gone at once (section 19), so it is not there either.
 - An upload whose record has a format that this version does not know stops the whole export with `internal_error`. It is not damaged: a newer version wrote it, and an export without it would look complete. No plan is made, no line `EXPORT_STARTED` is written, and the check stays good until its end.
 - An upload that comes after the plan is not in this export. What happens with a record that is deleted or changed after the plan: section 18.2.
 
 ### 18.2 Content
 
 ```text
-part 1
+part 1, before the originals and in this order
   README.txt                 what is in it, in German and English
   export.json                format version, app version, time, parts, skipped files
   data/documents.csv         one row per document
+  data/access-log.csv        own access log
+all parts
+  originals/00001_TEST-letter.pdf
+  missing.csv                only when an original of the part is missing
+  SHA256SUMS                 hash of each other file in this part
+later, in part 1 (artyomsv/scrivener#471, artyomsv/scrivener#562 and artyomsv/scrivener#634)
   data/values.csv            one row per value, newest version
   data/values.json           the same with all versions, places and steps
   data/returns.json          returns and frozen copies
   data/questions.json        agent answers with citations, open questions
-  data/access-log.csv        own access log
-all parts
-  originals/00001_TEST-letter.pdf
+later, in part 1 (no ticket yet)
+  data/vault.json            what the person typed about the vault: see the table below
+later, in all parts (artyomsv/scrivener#471)
   text/00001_TEST-letter.txt
-  SHA256SUMS                 hash of each file in this part
 ```
 
 - One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
 - Page images, the index and old page set versions are not in the export. They can be made again from the originals.
-- A blocked file (virus) is not exported. `export.json` lists it with the reason `virus_found`. The plan does not hold it, so the list is made when part 1 starts.
-- An upload that does not open is not exported, because nobody knows its file. `export.json` lists its ID with the reason `record_content_damaged` or `old_key_missing`, and `README.txt` says how many originals are missing. Else a person could export, delete the account and never learn of it.
-- A record that was deleted after the plan was made is listed as `deleted`. A changed record is exported in its newest version.
+- A changed record is exported in its newest version.
+- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year or a key needs a word in the text: a test compares them.
+
+| Not in the export today | Comes with |
+|---|---|
+| The text, the amounts and their places on the pages | artyomsv/scrivener#471 |
+| The returns with the own entries, and the frozen copies | artyomsv/scrivener#634 |
+| The questions and answers | artyomsv/scrivener#562 |
+| Name and place (`jurisdiction`) of the vault. All persons with name, role and birth year: `documents.csv` has only the name of a person who is set on a document | `data/vault.json` |
+| The years that the person added, with the items marked "not needed" | `data/vault.json` |
+| The names of the keys (unlock methods), and the settings of the account | `data/vault.json` |
+| The place of a property on its page, and the second value of a property that `differs`: `documents.csv` has only the stored value | `data/vault.json` |
+| The mark that two documents are the same paper, with the decision | `data/vault.json` |
+| The name and the email of the login. They are in Keycloak, not in the vault | not planned |
+
+**When the files of part 1 are made.** The service reads the vault once, in the transaction that also opens the data keys of the part. There it makes `README.txt`, `export.json` and the rows of `documents.csv`. After this, nothing needs the vault key.
+
+| Question | Answer |
+|---|---|
+| Why not read the rows later, piece by piece? | The records need the vault key, and a lock must end its use at once. So either the key stays or the rows. The rows are less |
+| How much is this? | One row for each document, so L16 is the limit. About 2 MB for 5,000 documents with usual names, and about 20 MB when each text has its full length (calculated, not measured). During the transaction also the locked records of all uploads and documents |
+| How long is it in the memory? | Until its turn in the ZIP. These files come first, and each one is forgotten when it is written. So while the originals are on their way, only their names and data keys are there |
+| And the access log? | It has no limit but its 12 months, and it needs only the login. So it is never whole in the memory: the service reads 500 lines, writes them and asks for the next older ones, each time in an own short transaction. It works after a lock |
+
+These files say how it was at the start of part 1. They stand before the originals, and the other parts come later, so they cannot know of a file that breaks after this. They also do not know of a data key in a later part that was lost before, because part 1 opens only its own keys: the number of missing originals can be 0 then. `missing.csv` of the part is right in both cases, and `README.txt` tells the person to look for it in each part. The next try of part 1 knows each file that broke before.
+
+**The files and the lists of part 1 agree.** The service asks the database first for the files of the part and then for the lists. If an upload is deleted or blocked between the two questions, the lists decide: the part leaves its file out and names it in `missing.csv`.
+
+**All parts must come from one plan.** No part names its plan, because the ID of an export is in no file. After a new plan the numbers can be other ones, so `README.txt` tells the person to load all parts again.
+
+**`export.json`**
+
+| Field | Content |
+|---|---|
+| `formatVersion` | 1. A change that another program would not understand adds 1 |
+| `appVersion`, `createdAt` | The release of the app, and the start of part 1 in UTC |
+| `parts` | For each part: `number`, `plannedOriginals`, `bytes` (without the tables), `firstNumber` and `lastNumber` of its originals. The last two are missing for a part without one |
+| `originals` | How many originals all parts have together. With `skipped`, this is each upload of the vault and of the plan |
+| `documents` | The number of rows in `documents.csv` |
+| `skipped` | Each upload without its original: `number` (only if the plan has it), `upload` (its ID), `name` (only if somebody can read it, and exactly as it is stored) and `reason` |
+
+It has no `sub`, no name of a file in S3, no key and no ID of the export.
+
+| `reason` in `skipped` | When |
+|---|---|
+| `virus_found` | The upload is `BLOCKED` |
+| `record_content_damaged`, `old_key_missing` | Its record does not open, so nobody knows its file |
+| `file_damaged` | Its data key is lost or does not open (only seen for the originals of part 1), or an older try of a part with this plan saw that the file is lost or changed |
+| `not_complete` | It is still on its way, or its file never came |
+| `after_plan` | It came after the plan. A new export has it |
+| `deleted` | The plan has it, and the vault does not have it any more |
+
+Without this list a person could export, delete the account and never learn that an original is missing. `README.txt` has the same number.
+
+**`documents.csv`** has one row for each document of the vault, the oldest upload first, also when its original is not in the export:
+
+| Column | Content |
+|---|---|
+| `document` | ID of the document. The access log names the same one |
+| `name` | As the person sees it |
+| `part`, `original` | The part and the path of the file in its ZIP. Only a file that the export has, else both are empty |
+| `original_missing` | The reason as in `skipped`, when `original` is empty |
+| `first_page`, `last_page` | Empty: the whole file |
+| `type`, `year`, `person`, `issuer`, `document_date` | The value. The type has its official German name, and the person has the name from the vault. If nobody knows the name any more, the ID stands there |
+| The same with `_state` | `checked`, `not_checked` (state `MACHINE`), `unclear`, or `differs`: a newer reading found something else, and nobody has decided. Empty: nothing was read yet |
+| `person_on_paper` | The name on the paper, when no person of the vault has it |
+| `uploaded_utc` | Time of the upload |
+| `problem` | `record_content_damaged` or `old_key_missing`: the document itself does not open. Then the row names no file, because the readable column with its upload can be wrong |
+
+A document whose record has a format that this version does not know stops part 1 with `internal_error`, as an upload stops the plan.
+
+**`access-log.csv`** has the own lines, the newest first, as the page for the activity (part 08, P21). Columns: `time_utc`, `action` and `reason` (the codes of README, sections 18 and 9.2), `text_de` and `text_en` (the same in words), `record` and `session` (IDs). The words are in the code, because nobody finds them on a page when the app is gone. The line `EXPORT_STARTED` of this export is there too.
+
+**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads and documents, explains each file, reason and state, says what is not in the export and that a long file name is cut, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
 
 **One rule for each original of the plan:** it is whole in the ZIP, or `missing.csv` of the same part names it, or the connection is cut. So no original is missing in silence.
 
@@ -1449,22 +1525,22 @@ all parts
 
 - A change that is seen before the first byte of the file leaves only this file out. A file that became longer is always seen there, because S3 tells its size first. A file in a ZIP cannot be taken back, so a change that is seen later cuts the connection. The plan remembers this upload, and the next try of the same part names it in `missing.csv`. Each changed file gives the alarm `object_changed`.
 - S3 that does not answer is no changed file. Before the first byte of the ZIP the answer is `service_unavailable`, later the connection is cut. The person tries the part again.
-- The first bytes go to the browser only after about 64 KiB. So a fault in the first small files can still have its usual code.
-- Until `export.json` exists (artyomsv/scrivener#309), `missing.csv` is the only place that names them, and an upload that the plan does not have (on its way, blocked, does not open) is named nowhere. This is one reason why the flag `export` stays off until then.
+- The first bytes go to the browser only after about 64 KiB. So a fault in the first small files can still have its usual code. In part 1 the tables count too: with some hundred documents, a fault of the first original cuts the connection.
+- The flag `export` stays off until the page exists and until a search in the test stack has shown that no part leaves a file on a disk of a container.
 
 ### 18.3 Format rules
 
 | Topic | Rule |
 |---|---|
-| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters with the number |
+| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters and max 255 bytes in UTF-8 with the number, because most file systems of Linux take no longer name |
 | How a name is cleaned | A forbidden sign, also one that nobody sees (for example U+202E), becomes `_`. Dots and spaces at the end go. A reserved name gets a `_` in front, for example `00001__CON.pdf`. An empty name becomes `file`. The number has at least 5 digits. A cut name keeps its ending up to 10 characters |
 | ZIP | Names in UTF-8. A name with other signs than ASCII is there twice, also as "Info-ZIP Unicode Path" (`0x7075`), because `unzip` 6.00 writes an umlaut as other signs without it. No password, not compressed again. Originals and text are written one after the other, max 8 MiB in memory (T) |
 | ZIP64 | Not needed with the limits: a part has max L64, or one original of max L11, and max L16 files. With larger limits, the writer uses ZIP64 by itself above 4 GB or 65,535 files. The test goes over 4 GB |
 | `SHA256SUMS` | The last file. One line for each other file of the part: the hash in small hex letters, two spaces, the path, LF. This is the form of `sha256sum`. The hash is calculated from the bytes that go into the ZIP |
 | Headers | `Content-Type: application/zip`, `Content-Disposition: attachment; filename="export-1.zip"` with the number of the part and nothing of the person, `Accept-Ranges: none`, `Cache-Control: no-store`. No `Content-Length`, because nobody knows the size before the end |
-| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency. Each line ends with CR LF. A `"` inside of a text is written twice. A missing value is an empty cell without quotes |
-| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front, also the name of a column. Number columns hold only our own number format. `values.json` has the exact text |
-| Broken stream | The connection is cut, and the answer has no end. So the browser shows a failed download. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
+| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency. Each line ends with CR LF. A `"` inside of a text is written twice. A missing value is an empty cell without quotes. A sign that nobody sees (for example U+202E), a control sign but tab and line end, and half of a character become `_` |
+| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front, also the name of a column. The rule for hidden signs comes first, so no such sign hides a `=`. Number columns hold only our own number format. `values.json` will have the exact text |
+| Broken stream | The connection is cut, and the answer has no end. The service waits until the connection is closed before it gives the fault to Quarkus. Else Quarkus writes the end of the answer behind the bytes that still wait, and a slow client gets a half part that looks whole. So the browser shows a failed download. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
 
 Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashes with `SHA256SUMS`, and compare the number of originals with the vault.
 

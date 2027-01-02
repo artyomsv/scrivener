@@ -1,5 +1,6 @@
 package docvault.service.export;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -8,6 +9,9 @@ final class ExportFileName {
 
     /** The whole name with its number. */
     static final int MAX_LENGTH = 100;
+
+    /** The same in UTF-8. Most file systems of Linux take no longer name. */
+    static final int MAX_BYTES = 255;
 
     /** Path signs, signs that Windows refuses, and signs that nobody sees, for example U+202E. */
     private static final Pattern FORBIDDEN =
@@ -32,7 +36,12 @@ final class ExportFileName {
             throw new IllegalArgumentException("The first number is 1, not " + number);
         }
         String start = String.format(Locale.ROOT, "%05d_", number);
-        return start + cut(clean(name), MAX_LENGTH - start.length());
+        return start + cut(clean(name), start.length());
+    }
+
+    /** The place of an original in the ZIP. The table of the documents names it in the same way. */
+    static String pathOf(int number, String name) {
+        return "originals/" + of(number, name);
     }
 
     private static String clean(String name) {
@@ -44,17 +53,26 @@ final class ExportFileName {
         return RESERVED.matcher(permitted).matches() ? "_" + permitted : permitted;
     }
 
-    private static String cut(String name, int max) {
-        if (name.length() <= max) {
+    /**
+     * @param taken the length of the number. It has only signs of one byte
+     */
+    private static String cut(String name, int taken) {
+        if (fits(name, taken)) {
             return name;
         }
         String ending = ENDING.matcher(name).results().map(r -> r.group()).findFirst().orElse("");
-        int end = max - ending.length();
+        int end = name.length() - ending.length();
         // Two units can be one character. Half of it cannot be written as UTF-8.
-        if (Character.isHighSurrogate(name.charAt(end - 1))) {
+        while (!fits(name.substring(0, end) + ending, taken)
+                || Character.isHighSurrogate(name.charAt(end - 1))) {
             end--;
         }
         return withoutBadEnd(name.substring(0, end) + ending);
+    }
+
+    private static boolean fits(String name, int taken) {
+        return name.length() <= MAX_LENGTH - taken
+                && name.getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES - taken;
     }
 
     private static String withoutBadEnd(String name) {

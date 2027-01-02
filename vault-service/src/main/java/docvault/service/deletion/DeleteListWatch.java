@@ -154,6 +154,13 @@ class DeleteListWatch {
             Optional<StoredEntry> found = read(stored, file, faults).filter(this::isFalse);
             if (found.isPresent()) {
                 wrong.add(file.name());
+                Found target = targets.find(found.get().what());
+                if (target.task().orElseThrow().target() == DeletionTarget.UPLOAD) {
+                    sql.asWorker(tx -> {
+                        restores.addRecord(tx, target.task().orElseThrow());
+                        return true;
+                    });
+                }
                 if (alarms < MOST_ALARMS && told.add(file.name())) {
                     alarms++;
                     raise(found.get());
@@ -208,7 +215,10 @@ class DeleteListWatch {
                 LogEvent.SECURITY_ALARM,
                 new CodeField(CodeField.Name.FAILURE_CODE, AlarmKind.FALSE_DELETE_ENTRY),
                 new CodeField(CodeField.Name.TARGET_TYPE, entry.what().target()),
-                new IdField(IdField.Name.ENTRY_ID, entry.name()));
+                new IdField(IdField.Name.ENTRY_ID, entry.name()),
+                new IdField(
+                        IdField.Name.REQUEST_ID,
+                        entry.what().sub().map(UUID::fromString).orElse(entry.name())));
     }
 
     /** At the end of the service a fault says nothing about the list. */
