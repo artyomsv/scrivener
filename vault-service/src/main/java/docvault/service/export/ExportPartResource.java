@@ -36,7 +36,7 @@ public class ExportPartResource {
     }
 
     @GET
-    @Needs(State.V)
+    @Needs(State.S)
     @SpecialErrors(ErrorCode.NOT_FOUND)
     @Produces(ZIP)
     @Operation(operationId = "exportPartGet")

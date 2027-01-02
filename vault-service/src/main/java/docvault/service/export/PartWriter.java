@@ -54,7 +54,7 @@ final class PartWriter {
      * @param originals one for each original of the part, in its order
      */
     void write(Queue<PartFile> first, List<KeptOriginal> originals, OutputStream browser) {
-        try (PartZip zip = new PartZip(browser)) {
+        try (PartZip zip = new PartZip(new TestCopy(browser))) {
             while (!first.isEmpty()) {
                 first.remove().writeTo(zip);
             }

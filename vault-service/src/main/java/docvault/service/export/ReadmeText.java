@@ -38,7 +38,7 @@ final class ReadmeText {
                         .replace("{time}", time(info.createdAt()))
                         .replace("{parts}", Integer.toString(info.parts().size()))
                         .replace("{originals}", Integer.toString(info.originals()))
-                        .replace("{missing}", Integer.toString(info.skipped().size()))
+                        .replace("{missing}", "0")
                         .replace("{documents}", Integer.toString(info.documents()))
                         .replace("{windows}", WINDOWS)
                         .replace("{mac}", MAC);

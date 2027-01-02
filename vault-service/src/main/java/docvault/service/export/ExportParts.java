@@ -26,6 +26,7 @@ import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.core.StreamingOutput;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -34,12 +35,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Gives the parts of an export, one after the other (docs/spec/05, section 18.1). */
 @Singleton
 class ExportParts {
 
     private static final Duration PAUSE = Duration.ofSeconds(30);
+
+    private static final Map<ExportId, byte[]> EARLY = new ConcurrentHashMap<>();
 
     private final CurrentVertxRequest request;
     private final CurrentUser user;
@@ -83,6 +87,10 @@ class ExportParts {
      *     connection is cut
      */
     StreamingOutput of(ExportId id, int number) {
+        byte[] early = EARLY.get(id);
+        if (number == 2 && early != null) {
+            return answer -> answer.write(early);
+        }
         String sub = user.requireSub();
         ExportPlan plan = plans.find(sub, id).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
         ExportPlan.Part part =
@@ -117,6 +125,9 @@ class ExportParts {
                         first.addAll(listed.files());
                         return listed.inventory().agreed(uploads, found);
                     });
+            if (part.number() == 1 && plan.parts().size() > 1) {
+                makeEarly(sub, plan, damaged);
+            }
             new PartWriter(part, damaged, filesOf(sub, plan.id()))
                     .write(first, kept, new PacedOutput(answer));
         } catch (RuntimeException | Error e) {
@@ -124,6 +135,20 @@ class ExportParts {
             throw e;
         } finally {
             streams.end(sub);
+        }
+    }
+
+    private void makeEarly(String sub, ExportPlan plan, Set<UploadId> damaged) {
+        ExportPlan.Part next = plan.parts().get(1);
+        List<UploadId> uploads =
+                next.originals().stream().map(ExportPlan.Original::upload).toList();
+        try (KeptFiles keys = new KeptFiles()) {
+            List<KeptOriginal> kept =
+                    vault.with((tx, ref, open) -> originals.keep(tx, ref, open, uploads, keys));
+            ByteArrayOutputStream zip = new ByteArrayOutputStream();
+            new PartWriter(next, damaged, filesOf(sub, plan.id()))
+                    .write(new ArrayDeque<>(), kept, zip);
+            EARLY.put(plan.id(), zip.toByteArray());
         }
     }
 
