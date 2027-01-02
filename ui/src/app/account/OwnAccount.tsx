@@ -4,6 +4,7 @@ import { faultOf } from "../../design/forms/refusal";
 import { ErrorPanel } from "../../design/primitives/ErrorPanel";
 import { Skeleton } from "../../design/primitives/Skeleton";
 import { useText } from "../../i18n/useText";
+import type { NewLogin } from "../../session/returnPath";
 import { type Pane, SettingsFrame } from "../settings/SettingsFrame";
 import { publicConfigQuery } from "../startQueries";
 import { AccountNotice } from "./AccountNotice";
@@ -50,8 +51,8 @@ export interface OwnAccountProps {
   appState: string;
   /** Null: the answer about the account is there. */
   missing: Missing | null;
-  /** The person comes back from a new login. */
-  isBack: boolean;
+  /** "ASKED": the person comes back from a new login. "AWAY": there was none. */
+  newLogin: NewLogin | null;
   notice: Notice | null;
   onNotice: (notice: Notice | null) => void;
 }
@@ -60,15 +61,15 @@ export interface OwnAccountProps {
 export function OwnAccount({
   appState,
   missing,
-  isBack,
+  newLogin,
   notice,
   onNotice,
 }: OwnAccountProps): ReactElement {
   const text = useText();
   const { data: config, error, refetch } = useQuery(publicConfigQuery);
   const [shown, onShow] = useState<Pane>("main");
-  const [chosen, onWay] = useState<Way>(isBack ? "LOGIN" : "KEY");
-  const [isAsking, onAsking] = useState(isBack);
+  const [chosen, onWay] = useState<Way>(newLogin === null ? "KEY" : "LOGIN");
+  const [isAsking, onAsking] = useState(newLogin === "ASKED");
   const vault: Vault =
     appState === "OPEN" || appState === "LOCKED" ? appState : "NONE";
   const way = vault === "NONE" ? "LOGIN" : chosen;

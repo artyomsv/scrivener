@@ -197,6 +197,10 @@ msgid "account.stays_short"
 msgstr "Einige Zeit bleiben noch: das Zugriffsprotokoll ohne Ihren Namen (12 Monate), gesperrte Kopien in Backups (35 Tage oder länger) und die Kennung Ihrer Anmeldung (etwa 6 Wochen)."
 
 #. js-lingui-explicit-id
+msgid "account.whose"
+msgstr "Das ist das Konto von {who}."
+
+#. js-lingui-explicit-id
 msgid "account.take_first"
 msgstr "Nehmen Sie zuerst Ihre Dokumente mit."
 
@@ -211,6 +215,10 @@ msgstr "Nach dem Löschen gibt es keine Kopie. Die App kann noch nicht alles auf
 #. js-lingui-explicit-id
 msgid "account.export_first"
 msgstr "Zuerst exportieren"
+
+#. js-lingui-explicit-id
+msgid "account.no_key"
+msgstr "Ohne Schlüssel kann niemand Ihre Dokumente öffnen. Wenn Sie doch noch einen Schlüssel finden, nehmen Sie zuerst Ihre Dokumente mit."
 
 #. js-lingui-explicit-id
 msgid "account.question"
@@ -277,6 +285,10 @@ msgid "account.word_needed"
 msgstr "Der Knopf geht, wenn das Wort {word} im Feld steht, in Grossbuchstaben."
 
 #. js-lingui-explicit-id
+msgid "account.confirm_first"
+msgstr "Bestätigen Sie zuerst mit Ihrem Schlüssel. Es ist noch nichts gesendet."
+
+#. js-lingui-explicit-id
 msgid "account.sending"
 msgstr "Ihre Anfrage ist unterwegs."
 
@@ -314,7 +326,7 @@ msgstr "Ihr Konto ist noch da."
 
 #. js-lingui-explicit-id
 msgid "account.still_there_help"
-msgstr "Die App bekam keine klare Antwort, und das Löschen hat nicht begonnen. Wenn Sie es noch wollen, verlangen Sie es noch einmal."
+msgstr "Die App bekam keine klare Antwort. Das Löschen hat noch nicht begonnen, aber es kann noch beginnen. Sehen Sie in einer Minute noch einmal nach. Wenn Ihr Konto dann noch da ist und Sie es noch löschen wollen, verlangen Sie es noch einmal."
 
 #. js-lingui-explicit-id
 msgid "account.unknown"

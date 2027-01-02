@@ -873,6 +873,14 @@ msgid "page.welcome.account_deleted"
 msgstr "Your account is deleted."
 
 #. js-lingui-explicit-id
+msgid "page.welcome.deletion_unknown"
+msgstr "Your account is possibly deleted."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.deletion_unknown_help"
+msgstr "An answer about the deletion of your account was lost, so the app does not know how it ended. Now your login has ended. It can also have ended by itself. Log in again to see it. If this does not work with the right password, your account is probably deleted."
+
+#. js-lingui-explicit-id
 msgid "page.welcome.documents_safe"
 msgstr "Your documents are not affected."
 
@@ -983,6 +991,10 @@ msgstr "Locked"
 #. js-lingui-explicit-id
 msgid "vault.locked_help"
 msgstr "Your login is not enough. The vault code opens it."
+
+#. js-lingui-explicit-id
+msgid "vault.closing_help"
+msgstr "While your account is being deleted, no vault can be opened."
 
 #. js-lingui-explicit-id
 msgid "warning.idle"

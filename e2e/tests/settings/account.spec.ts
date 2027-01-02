@@ -5,7 +5,7 @@ import {
   test as loginTest,
 } from "../../fixtures/login.ts";
 import { test } from "../../fixtures/listeners.ts";
-import { FakeAccount, openAccount } from "./account.ts";
+import { comeBack, FakeAccount, openAccount } from "./account.ts";
 
 const TAGS = { tag: ["@pr", "@FR-16"] };
 
@@ -41,6 +41,36 @@ loginTest(
     ).toBeVisible();
     await expectPage(page, "/settings/account");
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  },
+);
+
+test(
+  "another person has logged in: the page sends no deletion and no cancel",
+  TAGS,
+  async ({ page }) => {
+    const service = new FakeAccount();
+    service.state = "locked";
+    await service.start(page);
+    await openAccount(page);
+    await comeBack(page, "ASKED");
+    const main = page.getByRole("main");
+    await expect(main).toContainText("the account of TEST-a@example.invalid.");
+    const other = "Another login is active in this browser now.";
+
+    await page.getByRole("textbox").fill("DELETE");
+    service.loginMark = "TEST-mark-b";
+    await main.getByRole("button", { name: /in 7 days$/ }).click();
+    await expect(main).toContainText(other);
+
+    service.state = "closing";
+    await page.reload();
+    const cancel = main.getByRole("button", { name: "Cancel the deletion" });
+    await expect(cancel).not.toHaveAttribute("aria-disabled", "true");
+    await expect(main).not.toContainText(other);
+    service.loginMark = "TEST-mark-c";
+    await cancel.click();
+    await expect(main).toContainText(other);
+    expect(service.asked).toEqual([]);
   },
 );
 

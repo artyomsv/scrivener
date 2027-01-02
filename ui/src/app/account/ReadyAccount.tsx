@@ -141,7 +141,7 @@ export function ReadyAccount({
         <Facts icon="delete" titleKey="account.goes" lines={GOES} />
         <Facts icon="history" titleKey="account.stays" lines={STAYS} />
       </div>
-      {vault !== "NONE" && <TakeAlong hasExport={hasExport} />}
+      {vault !== "NONE" && way === "KEY" && <TakeAlong hasExport={hasExport} />}
       {vault === "NONE" ? (
         <p>{text("account.no_vault")}</p>
       ) : (
@@ -159,6 +159,7 @@ export function ReadyAccount({
           }}
         />
       )}
+      {vault !== "NONE" && way === "LOGIN" && <p>{text("account.no_key")}</p>}
       <div className={styles["go"]}>{action}</div>
     </div>
   );

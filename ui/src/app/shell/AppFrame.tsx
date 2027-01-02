@@ -52,7 +52,7 @@ function vaultOf({
         doubt: lockDoubt,
       };
     case "CLOSING":
-      return { state: "locked" };
+      return { state: "locked", isClosing: true };
     default:
       return undefined;
   }

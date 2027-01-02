@@ -10,6 +10,7 @@ import {
   comeBack,
   FakeAccount,
   openAccount,
+  openAfterLostDeletion,
 } from "./account.ts";
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
@@ -136,6 +137,10 @@ test.describe(() => {
       await comeBack(page, "ASKED");
       await expect(main).toContainText("in 7 Tagen");
       await picture("confirm-later");
+      service.state = "gone";
+      await openAfterLostDeletion(page);
+      await expect(main).toContainText("vielleicht gelöscht");
+      await picture("possibly-deleted");
     },
   );
 });

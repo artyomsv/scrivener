@@ -19,6 +19,8 @@ export type LockView =
   | {
       state: "locked";
       unlockPath?: `/${string}` | undefined;
+      /** The account waits for its deletion, so no key opens a vault. */
+      isClosing?: boolean | undefined;
       /** The page is empty, but the server has not said that the vault is locked. */
       doubt?: LockDoubt | undefined;
     }
@@ -101,10 +103,15 @@ const LOCKED_WORDS = {
 
 interface LockedProps {
   unlockPath: `/${string}` | undefined;
+  isClosing: boolean;
   doubt: LockDoubt | undefined;
 }
 
-function LockedBox({ unlockPath, doubt }: LockedProps): ReactElement {
+function LockedBox({
+  unlockPath,
+  isClosing,
+  doubt,
+}: LockedProps): ReactElement {
   const text = useText();
   const [title, help] = LOCKED_WORDS[doubt ?? "locked"];
   return (
@@ -112,7 +119,7 @@ function LockedBox({ unlockPath, doubt }: LockedProps): ReactElement {
       <Icon name={doubt === undefined ? "lock" : "open"} />
       <div>
         <strong>{text(title)}</strong>
-        <p>{text(help)}</p>
+        <p>{text(isClosing ? "vault.closing_help" : help)}</p>
       </div>
       {unlockPath !== undefined && (
         <div className={styles["buttons"]}>
@@ -175,7 +182,10 @@ function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
   );
 }
 
-function LockedChip({ unlockPath, doubt }: LockedProps): ReactElement {
+function LockedChip({
+  unlockPath,
+  doubt,
+}: Omit<LockedProps, "isClosing">): ReactElement {
   const text = useText();
   const [, , word] = LOCKED_WORDS[doubt ?? "locked"];
   const className = classes(styles["chip"], styles["locked"]);
@@ -243,7 +253,13 @@ export function LockState({
 }: LockStateProps): ReactElement {
   if (vault.state === "locked") {
     const Locked = look === "box" ? LockedBox : LockedChip;
-    return <Locked unlockPath={vault.unlockPath} doubt={vault.doubt} />;
+    return (
+      <Locked
+        unlockPath={vault.unlockPath}
+        isClosing={vault.isClosing === true}
+        doubt={vault.doubt}
+      />
+    );
   }
   const Open = look === "box" ? OpenBox : OpenChip;
   return <Open times={vault.times} actions={actions} logoutPath={logoutPath} />;

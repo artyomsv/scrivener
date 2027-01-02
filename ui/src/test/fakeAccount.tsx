@@ -6,11 +6,13 @@ import {
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { expect, vi } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
 import { AccountPage } from "../app/account/AccountPage";
+import { AppPages, jumpWith, makeRoutes } from "../app/router";
 import { meQuery } from "../app/startQueries";
+import { registerStartReactions } from "../app/startReactions";
 import { LiveRegions } from "../design/primitives/LiveRegions";
 import type { Language } from "../i18n/language";
 import { openPeriod } from "../session/openPeriod";
@@ -71,8 +73,17 @@ export function refusal(code: string, status: number): Response {
 }
 
 /** What the service says about the person and the account. */
-export function account(appState: string, view: object = ACTIVE): void {
-  fake.answers["GET /api/me"] = { appState, roles: [], version: "TEST-0.0.1" };
+export function account(
+  appState: string,
+  view: object = ACTIVE,
+  login: { loginMark?: string; email?: string } = {},
+): void {
+  fake.answers["GET /api/me"] = {
+    appState,
+    roles: [],
+    version: "TEST-0.0.1",
+    ...login,
+  };
   fake.answers["GET /api/account"] = view;
 }
 
@@ -140,6 +151,21 @@ export async function openAccount(language: Language = "en") {
         <RouterProvider router={router} useTransitions={false} />
       </LiveRegions>
     </QueryClientProvider>,
+    language,
+  );
+  return router;
+}
+
+/** The whole app on the page P27, with its reactions to the codes of the service. */
+export async function openApp(language: Language = "en") {
+  const router = createMemoryRouter(makeRoutes(), { initialEntries: [PATH] });
+  onTestFinished(registerStartReactions(fake.client, jumpWith(router)));
+  await renderWithText(
+    <LiveRegions>
+      <QueryClientProvider client={fake.client}>
+        <AppPages router={router} />
+      </QueryClientProvider>
+    </LiveRegions>,
     language,
   );
   return router;

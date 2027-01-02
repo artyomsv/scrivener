@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LANGUAGES } from "../../i18n/language";
 import { endPageLock } from "../../session/lockedPage";
 import {
+  dropDeletionEnd,
   dropReturnPath,
   dropStartReason,
   keepNewLogin,
@@ -55,6 +56,7 @@ afterEach(() => {
   act(endPageLock);
   dropReturnPath();
   dropStartReason();
+  dropDeletionEnd();
 });
 
 function pageText(): string {
@@ -124,6 +126,18 @@ describe("before the deletion", () => {
     },
   );
 
+  it("says to a person without a key that only a key opens the documents", async () => {
+    await openAccount();
+    await screen.findByText(/you can download each original/);
+    act(() => {
+      screen.getByRole("radio", { name: /^No, I lost all keys/ }).click();
+    });
+    expect(pageText()).toContain(
+      "Without a key nobody can open your documents.",
+    );
+    expect(pageText()).not.toContain("you can download each original");
+  });
+
   it("unlocks a locked vault first, and comes back here", async () => {
     account("LOCKED");
     const router = await openAccount();
@@ -190,6 +204,19 @@ describe("the new login", () => {
     expect(pageText()).toContain("nothing was deleted");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(buttons()).toContain(AGAIN);
+    // This person has no key, so "Unlock" would be no help.
+    expect(buttons()).not.toContain("Unlock");
+    expect(
+      screen.getByRole<HTMLInputElement>("radio", { name: /^No, I lost/ })
+        .checked,
+    ).toBe(true);
+  });
+
+  it("names the account of the login before the last press", async () => {
+    account("LOCKED", ACTIVE, { email: "TEST-a@example.invalid" });
+    keepNewLogin("ASKED");
+    await openAccount();
+    await screen.findByText("This is the account of TEST-a@example.invalid.");
   });
 
   it("is asked for again when the service finds the login too old", async () => {
@@ -278,6 +305,17 @@ describe("the account is closing", () => {
     await screen.findByText("The deletion is still planned.");
     await settle();
     expect(button(STOP).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("cancels nothing when another person has logged in, in another tab", async () => {
+    account("CLOSING", PLANNED, { loginMark: "TEST-a" });
+    await openAccount();
+    await screen.findByRole("button", { name: STOP });
+    await untilOn(STOP);
+    account("CLOSING", PLANNED, { loginMark: "TEST-b" });
+    pressButton(STOP);
+    await screen.findByText("Another login is active in this browser now.");
+    expect(asked()).toEqual([]);
   });
 
   it("follows another device that has cancelled", async () => {

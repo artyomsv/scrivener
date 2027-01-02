@@ -21,7 +21,15 @@ const RUNNING = {
 
 export type AccountState =
   /** The flag is off, as in each finished program. */
-  "off" | "ready" | "locked" | "no-vault" | "closing" | "running" | "error";
+  | "off"
+  | "ready"
+  | "locked"
+  | "no-vault"
+  | "closing"
+  | "running"
+  | "error"
+  /** The login has ended. */
+  | "gone";
 
 const APP_STATES: Readonly<Record<AccountState, string>> = {
   off: "OPEN",
@@ -31,6 +39,7 @@ const APP_STATES: Readonly<Record<AccountState, string>> = {
   closing: "CLOSING",
   running: "CLOSING",
   error: "OPEN",
+  gone: "ANONYMOUS",
 };
 
 async function refuse(route: Route, status: number, code: string) {
@@ -52,6 +61,8 @@ export class FakeAccount {
   state: AccountState = "ready";
   /** The service finds the login too old. */
   isOldLogin = false;
+  /** Another one: another person has logged in, in this browser. */
+  loginMark = "TEST-mark-a";
   /** The methods of the calls that ask for the deletion or cancel it. */
   readonly asked: string[] = [];
 
@@ -88,6 +99,9 @@ export class FakeAccount {
           appState: APP_STATES[this.state],
           roles: [],
           version: "TEST-0.0.1",
+          ...(this.state === "gone"
+            ? {}
+            : { loginMark: this.loginMark, email: "TEST-a@example.invalid" }),
         },
       }),
     );
@@ -113,6 +127,16 @@ export class FakeAccount {
 
 export async function openAccount(page: Page): Promise<void> {
   await page.goto("/settings/account");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+/** P01 in a tab that has sent a deletion, got no answer, and then lost its login. */
+export async function openAfterLostDeletion(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    sessionStorage.setItem("docvault.reason", "LOGIN_ENDED");
+    sessionStorage.setItem("docvault.deletion", "UNKNOWN");
+  });
+  await page.goto("/welcome");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 

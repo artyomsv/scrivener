@@ -197,6 +197,10 @@ msgid "account.stays_short"
 msgstr "For some time these stay: the access log without your name (12 months), locked copies in backups (35 days or longer), and the ID of your login (about 6 weeks)."
 
 #. js-lingui-explicit-id
+msgid "account.whose"
+msgstr "This is the account of {who}."
+
+#. js-lingui-explicit-id
 msgid "account.take_first"
 msgstr "Take your documents with you first."
 
@@ -211,6 +215,10 @@ msgstr "After the deletion there is no copy. The app cannot export everything at
 #. js-lingui-explicit-id
 msgid "account.export_first"
 msgstr "Export first"
+
+#. js-lingui-explicit-id
+msgid "account.no_key"
+msgstr "Without a key nobody can open your documents. If you find a key after all, take your documents with you first."
 
 #. js-lingui-explicit-id
 msgid "account.question"
@@ -277,6 +285,10 @@ msgid "account.word_needed"
 msgstr "The button works when the word {word} is in the field, in capital letters."
 
 #. js-lingui-explicit-id
+msgid "account.confirm_first"
+msgstr "Confirm with your key first. Nothing is sent yet."
+
+#. js-lingui-explicit-id
 msgid "account.sending"
 msgstr "Your request is on its way."
 
@@ -314,7 +326,7 @@ msgstr "Your account is still there."
 
 #. js-lingui-explicit-id
 msgid "account.still_there_help"
-msgstr "The app got no clear answer, and the deletion has not started. If you still want it, ask again."
+msgstr "The app got no clear answer. The deletion has not started yet, but it can still start. Look again in a minute. If your account is still there then, and you still want to delete it, ask again."
 
 #. js-lingui-explicit-id
 msgid "account.unknown"

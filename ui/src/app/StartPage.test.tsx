@@ -16,10 +16,13 @@ import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { type Language, LANGUAGES } from "../i18n/language";
 import {
+  dropDeletionEnd,
   dropNewLogin,
   dropStartReason,
+  keepDeletionEnd,
   keepNewLogin,
   keepStartReason,
+  readDeletionEnd,
   readNewLogin,
   readStartReason,
   type StartReason,
@@ -57,6 +60,7 @@ function refuse(code: string, status: number): void {
 beforeEach(() => {
   dropStartReason();
   dropNewLogin();
+  dropDeletionEnd();
   switchTheme("system");
   answers = {};
   calls = [];
@@ -262,6 +266,49 @@ describe("the message", () => {
     expect(logIn()).toBeTruthy();
   });
 
+  it.each([
+    ["LOGIN_ENDED", "UNKNOWN", "deletion_unknown"],
+    [null, "UNKNOWN", "deletion_unknown"],
+    ["LOGIN_ENDED", "RUNS", "account_deleted"],
+    [null, "RUNS", "account_deleted"],
+    ["ACCOUNT_DELETED", "UNKNOWN", "account_deleted"],
+    ["LOGGED_OUT", "UNKNOWN", "logged_out"],
+  ] as const)(
+    "%s with a deletion that is %s shows %s once",
+    async (reason, deletion, key) => {
+      user("ANONYMOUS");
+      if (reason !== null) keepStartReason(reason);
+      keepDeletionEnd(deletion);
+      await open();
+      await screen.findByText(i18n._(`page.welcome.${key}`));
+      expect(screen.queryByText("Your login ended.")).toBeNull();
+      expect(readDeletionEnd()).toBeNull();
+    },
+  );
+
+  it.each(LANGUAGES)(
+    "says in %s how to find out if the account is gone",
+    async (language) => {
+      user("ANONYMOUS");
+      keepStartReason("LOGIN_ENDED");
+      keepDeletionEnd("UNKNOWN");
+      const page = await open(language);
+      await settle();
+      expect(page.textContent).toContain(
+        language === "en"
+          ? "If this does not work with the right password, your account is probably deleted."
+          : "Geht das mit dem richtigen Passwort nicht, ist Ihr Konto wahrscheinlich gelöscht.",
+      );
+    },
+  );
+
+  it("says nothing of a deletion to a person who is logged in", async () => {
+    user("CLOSING");
+    keepDeletionEnd("UNKNOWN");
+    await open();
+    await screen.findByText("TEST home");
+  });
+
   it.each(["CANARY-reason", "logged_out", "", "LOGGED_OUT "])(
     "an unknown reason shows nothing: %j",
     async (reason) => {
@@ -384,6 +431,17 @@ describe("the login service is down", () => {
     expect(document.getElementById(notice)?.textContent.trim()).toBe(
       `Your account is deleted. ${DOWN}`,
     );
+  });
+
+  it("does not say that the documents are safe when the account can be gone", async () => {
+    keepDeletionEnd("UNKNOWN");
+    const page = await open();
+    await screen.findByRole("button", { name: "Try again" });
+    const notice = heading().getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(notice)?.textContent.trim()).toBe(
+      `Your account is possibly deleted. ${DOWN}`,
+    );
+    expect(page.textContent).not.toContain("are not affected");
   });
 
   it("keeps the message while the try runs", async () => {

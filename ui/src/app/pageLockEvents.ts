@@ -13,6 +13,7 @@ import {
 } from "../session/lockPage";
 import { dropFilesAtLogout } from "../session/filesAtLogout";
 import {
+  dropDeletionEnd,
   dropReturnPath,
   isPathOf,
   keepStartReason,
@@ -66,7 +67,10 @@ function watchLogin(client: QueryClient): () => void {
     if (mark === undefined || mark === known) return;
     const isOther = known !== undefined;
     known = mark;
-    if (isOther) clearPage(client, () => undefined);
+    if (!isOther) return;
+    // It was a deletion of the login before.
+    dropDeletionEnd();
+    clearPage(client, () => undefined);
   });
 }
 

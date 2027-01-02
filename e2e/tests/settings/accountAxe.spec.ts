@@ -1,6 +1,11 @@
 import { pageFaults } from "../../fixtures/accessibility.ts";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
-import { comeBack, FakeAccount, openAccount } from "./account.ts";
+import {
+  comeBack,
+  FakeAccount,
+  openAccount,
+  openAfterLostDeletion,
+} from "./account.ts";
 
 // See startPageAxe.spec.ts.
 test.use({ trace: "off" });
@@ -20,6 +25,7 @@ const WORDS = {
     now: "now and for good",
     later: "in 7 days",
     away: "The login service does not answer now.",
+    possibly: "Your account is possibly deleted.",
   },
   de: {
     off: "Die App kann ein Konto noch nicht löschen.",
@@ -33,6 +39,7 @@ const WORDS = {
     now: "jetzt und für immer",
     later: "in 7 Tagen",
     away: "Der Anmeldedienst antwortet jetzt nicht.",
+    possibly: "Ihr Konto ist vielleicht gelöscht.",
   },
 };
 
@@ -87,6 +94,20 @@ for (const language of ["en", "de"] as const) {
         await comeBack(page, "AWAY");
         await expect(main).toContainText(words.away);
         expect(await pageFaults(page, "P27")).toEqual([]);
+      },
+    );
+
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the welcome page when the account can be gone: ${language}`,
+      TAGS,
+      async ({ page }) => {
+        const service = new FakeAccount();
+        await service.start(page);
+        await openAccount(page);
+        service.state = "gone";
+        await openAfterLostDeletion(page);
+        await expect(page.getByRole("main")).toContainText(words.possibly);
+        expect(await pageFaults(page, "P01")).toEqual([]);
       },
     );
   });

@@ -48,12 +48,14 @@ export function DeleteAccount({
   notice,
   onNotice,
 }: DeleteAccountProps): ReactElement {
-  const { asked, isBusy, press, look } = useAccountDeletion((next) => {
-    onNotice(next);
-    if (next === null || !ENDS_FORM.includes(next.kind)) return;
-    onAsking(false);
-    if (next.kind === "fresh_login") onWay("LOGIN");
-  });
+  const { asked, isBusy, isSending, press, look } = useAccountDeletion(
+    (next) => {
+      onNotice(next);
+      if (next === null || !ENDS_FORM.includes(next.kind)) return;
+      onAsking(false);
+      if (next.kind === "fresh_login") onWay("LOGIN");
+    },
+  );
   useStepFocus(isConfirming, notice);
 
   function show(isAsking: boolean): void {
@@ -68,6 +70,8 @@ export function DeleteAccount({
         key={way}
         way={way}
         isBusy={isBusy}
+        isAsked={asked?.isOpen === true}
+        isSending={isSending}
         onDelete={(key) => {
           press(way, key);
         }}

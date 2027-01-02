@@ -6,7 +6,12 @@ import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock } from "../session/lockedPage";
 import { pendingFiles, sendFiles } from "../session/pendingFiles";
-import { dropStartReason, readStartReason } from "../session/returnPath";
+import {
+  dropStartReason,
+  keepDeletionEnd,
+  readDeletionEnd,
+  readStartReason,
+} from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { logOut } from "./logOut";
 import { holdActivity, watchActivity } from "./watchActivity";
@@ -75,6 +80,12 @@ it("drops the files that were not sent", () => {
   expect(pendingFiles()).toHaveLength(1);
   logOut(client);
   expect(pendingFiles()).toEqual([]);
+});
+
+it("forgets a deletion without a known end: the next person must not read of it", () => {
+  keepDeletionEnd("UNKNOWN");
+  logOut(client);
+  expect(readDeletionEnd()).toBeNull();
 });
 
 it("says why the person is on the welcome page", () => {

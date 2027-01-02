@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, useId, useRef, useState } from "react";
+import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { holdPolling } from "../../api/changes";
 import type { AccountDeletion, AccountView } from "../../api/generated";
 import { faultOf } from "../../design/forms/refusal";
@@ -9,6 +9,7 @@ import { WorkSquares } from "../../design/primitives/WorkSquares";
 import { useSettled } from "../../features/documents/useSettled";
 import { formatDay, formatTime } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
+import { dropDeletionEnd, keepDeletionEnd } from "../../session/returnPath";
 import { tellTabs } from "../../session/tabMessages";
 import { meQuery } from "../startQueries";
 import {
@@ -16,11 +17,13 @@ import {
   codeOf,
   isSameLogin,
   keepAccount,
+  LOGIN_REQUIRED,
   readAccount,
 } from "./accountCalls";
 import { AccountNotice } from "./AccountNotice";
 import styles from "./AccountPage.module.css";
 import type { Notice } from "./notices";
+import { withOpenEnd } from "./openEnd";
 
 interface Cancel {
   isBusy: boolean;
@@ -35,6 +38,7 @@ function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
   const isRunning = useRef(false);
 
   async function take(account: AccountView): Promise<void> {
+    dropDeletionEnd();
     await keepAccount(client, account);
     onNotice({ kind: "cancelled" });
     // The other tabs stand on this page too. They ask the service again, and it says where they can go.
@@ -43,12 +47,17 @@ function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
 
   /** The service decides who was first, the cancel or the start of the deletion. */
   async function readEnd(fault?: unknown): Promise<void> {
+    // The next answer can say that the login has ended, and then the deletion can have run.
+    keepDeletionEnd("UNKNOWN");
     const account = await readAccount(client);
-    if (account === undefined) onNotice({ kind: "unknown" });
+    if (account === null) return;
+    if (account === undefined) onNotice({ kind: "unknown", step: "CANCEL" });
     else if (account.state === "ACTIVE") await take(account);
     else if (account.deletion?.state !== "PLANNED") {
+      keepDeletionEnd("RUNS");
       onNotice({ kind: "too_late" });
     } else {
+      dropDeletionEnd();
       onNotice(
         fault === undefined
           ? null
@@ -64,9 +73,9 @@ function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
         onNotice({ kind: "other_login" });
         return;
       }
-      await take(await cancelDeletion());
+      await take(await withOpenEnd(cancelDeletion));
     } catch (fault) {
-      if (codeOf(fault) !== "login_required") await readEnd(fault);
+      if (codeOf(fault) !== LOGIN_REQUIRED) await readEnd(fault);
     }
   }
 
@@ -157,6 +166,13 @@ export function ClosingAccount({
 }): ReactElement {
   const text = useText();
   const cancel = useCancel(onNotice);
+  const isPlanned = deletion?.state === "PLANNED";
+  useEffect(() => {
+    // The service has said how a deletion ended whose answer was lost. At its end the login ends too, and then
+    // the welcome page must say why.
+    if (isPlanned) dropDeletionEnd();
+    else keepDeletionEnd("RUNS");
+  }, [isPlanned]);
   return (
     <div className={styles["closing"]}>
       <h1>{text("page.account.title")}</h1>

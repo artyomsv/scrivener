@@ -7,6 +7,8 @@ import { READS } from "../../api/queryKeys";
 import { isStopped } from "../../design/forms/refusal";
 import { meQuery } from "../startQueries";
 
+export const LOGIN_REQUIRED = "login_required";
+
 /** A notice of a change names a vault, and a person without one hears nothing when the deletion starts. */
 const CLOSING_MILLISECONDS = 60_000;
 
@@ -25,7 +27,7 @@ export const accountQuery = queryOptions({
  * The service keeps the key with the deletion. So the same request never makes two of them, also when it
  * comes late or a second time.
  *
- * @param checkId a passed check. With it, the deletion does not wait
+ * @param checkId a passed check. With it, the deletion does not wait, and the call must run in withOpenEnd
  */
 export function askForDeletion(
   idempotencyKey: string,
@@ -36,17 +38,19 @@ export function askForDeletion(
       method: "POST",
       json: {},
       idempotencyKey,
-      ...(checkId === undefined ? {} : { checkId }),
+      ...(checkId === undefined ? {} : { checkId, ownCode: LOGIN_REQUIRED }),
       signal,
       userAction: true,
     }),
   );
 }
 
+/** It must run in withOpenEnd. */
 export function cancelDeletion(): Promise<AccountView> {
   return callInTime("DELETE", (signal) =>
     apiFetch("/api/account/deletion", {
       method: "DELETE",
+      ownCode: LOGIN_REQUIRED,
       signal,
       userAction: true,
     }),
@@ -72,18 +76,21 @@ export async function isSameLogin(client: QueryClient): Promise<boolean> {
   return loginMark === before;
 }
 
-/** What the service knows now. Undefined: nobody could say it. */
+/**
+ * What the service knows now. Undefined: nobody could say it. Null: the login has ended, and the app goes to the
+ * welcome page.
+ */
 export async function readAccount(
   client: QueryClient,
-): Promise<AccountView | undefined> {
+): Promise<AccountView | null | undefined> {
   try {
     const account = await callInTime("GET", (signal) =>
       apiFetch("/api/account", { signal, userAction: false }),
     );
     await keepAccount(client, account);
     return account;
-  } catch {
-    return undefined;
+  } catch (fault) {
+    return codeOf(fault) === LOGIN_REQUIRED ? null : undefined;
   }
 }
 

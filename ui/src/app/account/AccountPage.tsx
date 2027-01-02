@@ -61,12 +61,15 @@ export function AccountPage(): ReactElement {
   if (account?.state === "CLOSING") view = "closing";
   else if (account !== undefined && me !== undefined && isSame) view = "own";
   useViewFocus(view);
+  const shown = view === "none" ? null : noticeFor(notice, view === "closing");
+  // For good: an old notice must not come back when the account changes once more.
+  if (view !== "none" && shown !== notice) onNotice(shown);
 
   if (view === "closing") {
     return (
       <ClosingAccount
         deletion={account?.deletion}
-        notice={noticeFor(notice, true)}
+        notice={shown}
         onNotice={onNotice}
       />
     );
@@ -85,8 +88,8 @@ export function AccountPage(): ReactElement {
             }
       }
       // Only once: after a lock or another login, nobody has just logged in here.
-      isBack={newLogin === "ASKED" && pageState === firstState}
-      notice={noticeFor(notice, false)}
+      newLogin={pageState === firstState ? newLogin : null}
+      notice={shown}
       onNotice={onNotice}
     />
   );

@@ -112,7 +112,7 @@ export function AccountNotice({
         {text("account.log_in_again")}
       </Button>
     );
-  } else if (notice.kind === "unknown") {
+  } else if (notice.kind === "unknown" || notice.kind === "still_there") {
     actions = (
       <Button size="small" busy={isLooking} onPress={onLook}>
         {text("account.look_again")}

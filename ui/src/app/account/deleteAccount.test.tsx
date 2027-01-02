@@ -4,6 +4,7 @@ import { keys } from "../../api/queryKeys";
 import { lockedPage, endPageLock } from "../../session/lockedPage";
 import { pendingFiles, sendFiles } from "../../session/pendingFiles";
 import {
+  dropDeletionEnd,
   dropReturnPath,
   dropStartReason,
   keepNewLogin,
@@ -56,6 +57,7 @@ afterEach(() => {
   act(endPageLock);
   dropReturnPath();
   dropStartReason();
+  dropDeletionEnd();
 });
 
 /** The form of the way with a key. */
@@ -128,6 +130,7 @@ describe("the button", () => {
     pressButton(LATER);
     await settle();
     expect(asked()).toEqual([ASK]);
+    expect(document.body.textContent).toContain("Your request is on its way.");
     expect(button("Keep my account").getAttribute("aria-disabled")).toBe(
       "true",
     );
@@ -138,21 +141,13 @@ describe("the button", () => {
   });
 
   it("sends nothing when another person has logged in, in another tab", async () => {
-    fake.answers["GET /api/me"] = {
-      appState: "LOCKED",
-      roles: [],
-      loginMark: "TEST-a",
-    };
+    account("LOCKED", ACTIVE, { loginMark: "TEST-a" });
     keepNewLogin("ASKED");
     await openAccount();
     await screen.findByRole("textbox");
     typeWord("DELETE");
     await untilOn(LATER);
-    fake.answers["GET /api/me"] = {
-      appState: "LOCKED",
-      roles: [],
-      loginMark: "TEST-b",
-    };
+    account("LOCKED", ACTIVE, { loginMark: "TEST-b" });
     pressButton(LATER);
     await screen.findByText("Another login is active in this browser now.");
     expect(asked()).toEqual([]);
@@ -200,14 +195,15 @@ describe("with a key", () => {
     const [request] = fake.sent.filter(({ name }) => name === ASK);
     expect(request?.check).toBe(CHECK);
     expect(request?.key).toMatch(UUID);
-    expect(fake.client.getQueryData(list)).toBeUndefined();
-    expect(
-      fake.client.getQueryCache().findAll({ queryKey: keys.open }),
-    ).toEqual([]);
-    expect(pendingFiles()).toEqual([]);
-    expect(takeReturnPath(RETURN_PATHS)).toBeNull();
-    expect(readStartReason()).toBe("ACCOUNT_DELETED");
-    expect(tellTabs).toHaveBeenCalledWith("logged-out");
+    // "soft": each of them is a fault of its own, and one must not hide another one.
+    expect.soft(fake.client.getQueryData(list)).toBeUndefined();
+    expect
+      .soft(fake.client.getQueryCache().findAll({ queryKey: keys.open }))
+      .toEqual([]);
+    expect.soft(pendingFiles()).toEqual([]);
+    expect.soft(takeReturnPath(RETURN_PATHS)).toBeNull();
+    expect.soft(readStartReason()).toBe("ACCOUNT_DELETED");
+    expect.soft(tellTabs).toHaveBeenCalledWith("logged-out");
     expect(lockedPage().isLocked).toBe(true);
     // Until the browser has loaded the logout, the page says what is true.
     await screen.findByText("The deletion runs. It cannot be stopped.");
@@ -219,6 +215,8 @@ describe("with a key", () => {
     await untilOn(NOW);
     pressButton(NOW);
     await screen.findByRole("dialog", { name: "Confirm with your key" });
+    expect(document.body.textContent).toContain("Nothing is sent yet.");
+    expect(document.body.textContent).not.toContain("is on its way");
     pressButton("Cancel");
     await settle();
     expect(asked()).toEqual([]);

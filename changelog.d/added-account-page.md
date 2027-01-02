@@ -10,3 +10,6 @@ refs: artyomsv/scrivener#317
   (artyomsv/scrivener#324).
 - After a deletion, the welcome page also says "Your account is deleted." when the login service is away,
   and no more that the documents are not affected.
+- When the answer to a deletion is lost and the login then ends, the welcome page says that the account is
+  possibly deleted, and how to find out.
+- While an account is being deleted, the frame says no more that the vault code opens the vault.

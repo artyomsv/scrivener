@@ -873,6 +873,14 @@ msgid "page.welcome.account_deleted"
 msgstr "Ihr Konto ist gelöscht."
 
 #. js-lingui-explicit-id
+msgid "page.welcome.deletion_unknown"
+msgstr "Ihr Konto ist vielleicht gelöscht."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.deletion_unknown_help"
+msgstr "Eine Antwort über das Löschen Ihres Kontos ging verloren. Darum weiss die App nicht, wie es ausging. Jetzt ist Ihre Anmeldung beendet. Sie kann auch von selbst geendet haben. Melden Sie sich neu an, um es zu sehen. Geht das mit dem richtigen Passwort nicht, ist Ihr Konto wahrscheinlich gelöscht."
+
+#. js-lingui-explicit-id
 msgid "page.welcome.documents_safe"
 msgstr "Ihre Dokumente sind nicht betroffen."
 
@@ -983,6 +991,10 @@ msgstr "Gesperrt"
 #. js-lingui-explicit-id
 msgid "vault.locked_help"
 msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
+
+#. js-lingui-explicit-id
+msgid "vault.closing_help"
+msgstr "Solange Ihr Konto gelöscht wird, kann kein Tresor geöffnet werden."
 
 #. js-lingui-explicit-id
 msgid "warning.idle"

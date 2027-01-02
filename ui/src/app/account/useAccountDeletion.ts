@@ -5,6 +5,7 @@ import type { AccountView } from "../../api/generated";
 import { faultOf, isStopped } from "../../design/forms/refusal";
 import { useText } from "../../i18n/useText";
 import { lockPage } from "../../session/lockPage";
+import { dropDeletionEnd, keepDeletionEnd } from "../../session/returnPath";
 import { type AskedQuestion, useFreshCheck } from "../freshCheck/useFreshCheck";
 import { logOut } from "../logOut";
 import { meQuery, publicConfigQuery } from "../startQueries";
@@ -17,6 +18,7 @@ import {
   readAccount,
 } from "./accountCalls";
 import type { Notice } from "./notices";
+import { withOpenEnd } from "./openEnd";
 
 /** "KEY": a key of the vault confirms, and the account goes at once. "LOGIN": a new login, and 7 days. */
 export type Way = "KEY" | "LOGIN";
@@ -31,6 +33,8 @@ export interface DeletionWork {
   /** For FreshCheckDialog. */
   asked: AskedQuestion | null;
   isBusy: boolean;
+  /** The request is on its way. Before that, the person confirms in the dialog. */
+  isSending: boolean;
   /** One press sends one request. The key belongs to one opening of the form. */
   press: (way: Way, idempotencyKey: string) => void;
   /** After a lost answer: reads how it ended, and sends nothing. */
@@ -45,6 +49,7 @@ export function useAccountDeletion(
   const client = useQueryClient();
   const { asked, confirm } = useFreshCheck();
   const [isBusy, setBusy] = useState(false);
+  const [isSending, setSending] = useState(false);
   /** A second press before the answer does nothing. The state would be too late for it. */
   const isRunning = useRef(false);
   const lastWay = useRef<Way>("LOGIN");
@@ -65,7 +70,8 @@ export function useAccountDeletion(
 
   async function readEnd(): Promise<void> {
     const account = await readAccount(client);
-    if (account === undefined) onNotice({ kind: "unknown" });
+    if (account === null) return;
+    if (account === undefined) onNotice({ kind: "unknown", step: "DELETION" });
     else if (account.state === "CLOSING") await finish(account);
     else onNotice({ kind: "still_there" });
   }
@@ -75,6 +81,8 @@ export function useAccountDeletion(
     if (LEFT.includes(code)) return;
     if (code === "fresh_login_required") onNotice({ kind: "fresh_login" });
     else if (CLOSING.includes(code) || (isSent && isLost(fault))) {
+      // Another tab can have asked for it, and then the next answer can be that the login has ended.
+      if (CLOSING.includes(code)) keepDeletionEnd("UNKNOWN");
       await readEnd();
     }
     // A lock has taken the dialog away, and nothing was sent.
@@ -93,10 +101,14 @@ export function useAccountDeletion(
     const holds: (() => void)[] = [];
     function ask(checkId?: string): Promise<AccountView> {
       holds.push(holdPolling());
-      return askForDeletion(idempotencyKey, checkId);
+      setSending(true);
+      // Without a check, the account and its login stay for 7 days. A new login then shows how it ended.
+      if (checkId === undefined) return askForDeletion(idempotencyKey);
+      return withOpenEnd(() => askForDeletion(idempotencyKey, checkId));
     }
     try {
       if (!(await isSameLogin(client))) {
+        dropDeletionEnd();
         onNotice({ kind: "other_login" });
         return;
       }
@@ -113,6 +125,7 @@ export function useAccountDeletion(
       await onFault(fault, holds.length > 0);
     } finally {
       for (const goOn of holds) goOn();
+      setSending(false);
     }
   }
 
@@ -129,6 +142,7 @@ export function useAccountDeletion(
   return {
     asked,
     isBusy,
+    isSending,
     press: (way, idempotencyKey) => {
       runOnce(() => {
         onNotice(null);
