@@ -11,9 +11,9 @@ This page is public. Never write a name, a host or an incident here.
 - When something is different from this page, stop. Go to section 11. Do not guess.
 - Only one person types the commands. Two restores at the same time disturb each other.
 
-**How long:** target 8 hours. In CI the steps of the script need about five minutes together with all their tests, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
+**How long:** target 8 hours. In CI the steps of the script need about six and a half minutes together with all their tests, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
 
-**The script says nothing while it reads or copies.** This is normal, also for hours. To see if it works, open a second terminal and type `docker stats --no-stream`, twice with some minutes between: the numbers in `NET I/O` of the container with `restore` in its name must grow. They do not grow for 30 minutes? Then the storage does not answer: press Ctrl+C. `docker ps` must show no container with `restore-run` in its name any more, else stop it with `docker stop <name>`. Look at the storage, and start the same command again.
+**The script says nothing while it reads or copies.** This is normal, also for hours. To see if it works, open a second terminal and type `docker stats --no-stream`, twice with some minutes between: the numbers in `NET I/O` of the container with `restore` in its name must grow. They do not grow for 30 minutes? Then the storage does not answer: press Ctrl+C. `docker ps` must show no container with `restore-run` or `restore-check-run` in its name any more, else stop it with `docker stop <name>`. Look at the storage, and start the same command again.
 
 ## 1. What you need
 
@@ -28,6 +28,7 @@ Open a terminal in the folder of the repository (on Windows: Git Bash), and copy
 KEY=/path/to/TEST-backup-key
 stack() { MSYS_NO_PATHCONV=1 docker compose -f deploy/local/compose.yml -f deploy/local/compose.restore.yml "$@"; }
 restore() { stack run --rm --no-deps -T restore "$@"; }
+check() { stack run --rm --no-deps -T restore-check "$@"; }
 ```
 
 If you close the terminal, do this block again and go on.
@@ -65,7 +66,7 @@ If you close the terminal, do this block again and go on.
 
 4. Begin a list **"To delete at the end"** in your notes. Write down the old volume and the two old buckets (the old `vault` has the same ending as the old `control`), and each other name that is in `.env` now. Section 10 needs this list.
 
-You do not know the old name of the bucket `control` any more? It is in your saved copy of the settings. Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt`. Section 12 has the command.
+You do not know the old name of the bucket `control` any more? It is in your saved copy of the settings. Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt` in the line `objects`. The line `restore_test` proves nothing here. Section 12 has the command.
 
 ## 3. Make new, empty places
 
@@ -192,7 +193,7 @@ People deleted things after this backup. This list says which ones, so that they
 | `account deleted/<file> …` | **This one entry deletes the whole vault of a person and the login**, with all documents. Somebody must know of this deletion |
 | `last copy <time>, <n> days ago` | When the list was last copied |
 | `no_task deleted/<file>` | The old database does not know this deletion any more. This alone is no fault |
-| `old_database no_answer` | The old database could not be asked. A false entry in both lists is not found then. Did it answer earlier in this night? Then start it again (step 1) before you go on |
+| `old_database no_answer` | The old database could not be asked. A false entry in both lists is not found then. Did it answer earlier in this night? Then start it again (step 1) before you go on. **The script remembers this only after a start with `--real`** |
 | `stop <code>: …` | The script does not go on. Section 11 |
 
 3. Without a line `stop`:
@@ -234,24 +235,48 @@ People deleted things after this backup. This list says which ones, so that they
 
    Good: `finish: done`.
 
-## 9. Start the app, still without a way in
+## 9. Start the app, still without a way in, and check it
 
-```bash
-stack up --detach --wait vault-service
-stack logs --no-log-prefix vault-service | grep after_restore
-```
+1. Start:
 
-Good: the first command ends without a fault, and the log has `after_restore_ended`. The deleted records are gone now. `after_restore_waits` in the last line: [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits).
+   ```bash
+   stack up --detach --wait vault-service
+   stack logs --no-log-prefix vault-service | grep after_restore
+   ```
 
-**From now on never start the parts `database`, `objects` and `lists` again.** The script refuses it too.
+   Good: the first command ends without a fault, and the log has `after_restore_ended`. The deleted records are gone now. `after_restore_waits` in the last line: [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits).
+
+   **From now on never start the parts `database`, `objects` and `lists` again.** The script refuses it too.
+2. Wait two minutes, then look at the result. This writes nothing. `deletions_open` is normal in the first minutes: the app deletes the files of the deleted documents in a second round, one minute after the first.
+
+   ```bash
+   check </dev/null
+   ```
+
+| Line | It means |
+|---|---|
+| `rows users <n> vaults <n> uploads <n> documents <n> files <n>` | What is in the app now. Do you expect so many users and vaults? A number that is much too low: you have the backup of another installation or a very old one. Stop |
+| `files there <n>, restored <m>, missing then <k>` | `<n>` can be lower than `<m>`, because the app has deleted records by the list. Never higher |
+| `entries <n>, confirmed <m>` | `<n>` is often higher than `<m>`: the app writes an entry for each record that it deleted now. It can be lower too: the app removes entries that are older than 40 days |
+| `old_method vault <id> refused` or `works` | An old vault code or recovery key is back. This is no fault. Section 10, step 1 |
+| `stop <code>: …` | Do not open the way in. The lines before it name the faults. Section 11, the table for this step |
+| `check: only looked` | Good. Go on |
+
+3. Without a line `stop`:
+
+   ```bash
+   check --real </dev/null
+   ```
+
+   Good: `check: done`. The line `restore_test <time> seconds <n>` is the date and the duration of this restore since section 4, step 2, and it stands in the status file now. Write the number into your notes, with the time that you needed before.
 
 ## 10. Before people come back
 
-1. Look for old vault codes and recovery keys: [R05, section 8](R05-deletion-late.md#8-after-a-restore-an-old-vault-code-or-recovery-key-is-back), step 1. Tell these persons what step 2 there says.
+1. Did the check show a line `old_method`? Then do [R05, section 8](R05-deletion-late.md#8-after-a-restore-an-old-vault-code-or-recovery-key-is-back), step 1 and 2: find these persons, and tell them what stands there.
 2. Tell all users:
    - "All changes after <the time of section 4> are lost. Please add these documents again."
    - If your note of section 4 is not 0, or if the flag `account-deletion` is on: "Who wants to delete the account must ask again. The 7 days start again."
-   - If you said yes to one of the codes for the owner in section 11, but not only to `objects_missing_<n>`: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist.
+   - If you said yes to a code of group A in section 11: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist. A yes to a code of group B brings nothing back, so do not say it then.
 3. Open the way in, and look with an own login if the app opens:
 
    ```bash
@@ -313,14 +338,31 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `format_not_known` | The backup is from a newer version. Take this version of the app |
 | `database_not_done`, `objects_not_done`, `not_marked`, `lists_not_done`, `list_not_confirmed` | You are too early. `restore look` says what comes next. `not_marked` is section 6, `list_not_confirmed` section 8 |
 | `objects_not_done` after `objects: done` | A file of the new bucket is gone or damaged since then. `look` does not see this, so do not follow its answer. Start section 5 again: it names the file, or brings it again |
-| `yes_without_question <code>` | You said yes to a question that the script did not ask this time. Is it `entries_not_of_task_<n>` or `deletions_not_listed_<n>`? Then the old database does not answer any more: start it again (section 7, step 1). **Never only take the yes to `entries_not_of_task_<n>` out: the false entries would be taken.** If the old database does not start any more, first delete them as in [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), step 4. Their names are in the lines `other_task` that you saw. For `deletions_not_listed_<n>` alone: keep the lines `note` in your notes and leave this yes out. For another code look again without any `--accept`, and say yes only to what you see |
+| `yes_without_question <code>` | You said yes to a question that the script did not ask this time. Is it `entries_not_of_task_<n>` or `deletions_not_listed_<n>`? Then the old database does not answer any more: start it again (section 7, step 1). If it does not start any more, do the row `old_database_gone` below first, and then leave this yes out. Is it `old_database_gone`? Then it answers again: leave this yes out. For another code look again without any `--accept`, and say yes only to what you see |
 | `service_has_started` | The app ran with this database already. Nothing is left for the script. If you want to begin again: read the end of this section first |
 
-**These codes mean: the owner decides.** Write down the code, the time and the decision. When the owner says yes, start the same command again with `--accept <code>` at the end, for each code once. The number in a code belongs to what you saw. If it changes, look again.
+**These codes come only from `check` (section 9), and no word goes around them.** The app runs already, and nobody but you can reach it. So you have time. First write the lines of the faults into your notes. Repair, and start `check` again.
+
+| Code | What to do |
+|---|---|
+| `restore_not_finished` | You are too early, or the settings name another database. `restore look` says what comes next |
+| `other_bucket <name>` | `.env` names another bucket than this restore. Correct the name, and start the app again |
+| `service_not_started` | The app has not read the list. Section 9, step 1. It runs already? Then look for `after_restore_waits`: [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits) |
+| `deletions_open` | The app still deletes, by the list or the file of a document that is gone already. Wait 10 minutes and look again. Still there: look for `deletion_run_failed` in the log, [R05](R05-deletion-late.md), sections 1 and 5. A file whose upload ran at the time of the backup can need 1 hour |
+| `clock_wrong` | The clock of this computer or the one of the database is wrong. Set it right, and start the same command again |
+| `status_not_read` | `storage cat s3:control-2/ops/backup-status.json </dev/null` (section 12) shows the file. Did a backup run already? It should not before section 10. If nobody knows who wrote it, [R06](R06-leak-alarm-breach.md). Keep a copy, delete the file, and start the same command again. The next backup writes its lines new |
+| `status_failed` | The check was good, but the entry is not written. Look at the free space and start the same command again |
+| `objects_without_row_<n>` | The lines `no_row` name files that no row knows. **They can be deleted documents.** Look again after some minutes. Still there: compare the names with the lines `o/<name>` of your notes, and look who else writes into this bucket. `another_name` is a file that this app never makes. A file `o/<name>` without a row has no key, so nobody can ever open it. When the owner agrees, delete only these files: `storage deletefile s3:vault-2/o/<name> </dev/null` |
+| `sessions_there_<n>`, `unlock_checks_there_<n>` | Somebody used the app after the restore. `stack stop web`. Was it you, because you looked too early? Then log out, wait two hours and look again: the app deletes these rows by itself. If it was nobody that you know: [R06](R06-leak-alarm-breach.md) |
+| `entries_not_valid_<n>` | A file in the delete list is no entry. Nothing in this night wrote it: [R05, section 9](R05-deletion-late.md#9-the-log-has-security_alarm-with-false_delete_entry-or-delete_list_not_checked), step 1, 3 and 4 |
+| `deleted_there_<n>` | **A deleted record is back. Do not open the way in.** The lines `is_back` name the entries. First wait 10 minutes and look again: a deletion can have begun in this moment. Still there: look for `deletion_run_failed` in the log ([R05](R05-deletion-late.md), sections 1 and 5), repair the cause, and look again after 10 minutes. No such line: somebody added an entry after your yes, or the app did not delete. Do [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), and then begin again from the start (below) |
+
+**These codes mean: the owner decides.** Write down the code, the time and the decision. When the owner says yes, start the same command again with `--accept <code>` at the end, for each code once. This holds for `restore` and for `check`. The number in a code belongs to what you saw. If it changes, look again.
+
+**Group A: after a yes, deleted records can be back.** All of them come from `restore lists`. Section 10, step 2 tells the users.
 
 | Code | What a yes means |
 |---|---|
-| `objects_missing_<n>` | These `<n>` files are lost. Their documents stay in the list of the person, but do not open. First look into an older run or another copy of the backup |
 | `no_live_list` | The old bucket cannot be read, or it is the wrong one: the line `live <reason>` before it says why. First try to repair it, and compare its name with your note of section 2. With a yes, **each record that was deleted after the time in this line can come back**. This is the time of the backup that you restore. Newer backups can have copied a part of the list, but nobody can see how much |
 | `no_copied_list` | The copy of the list is missing. Only the old live list counts then, and it can have gaps |
 | `last_copy_old`, `last_copy_unknown`, `run_old` | A deletion can be so old that it is in neither list. With a yes, such a record comes back |
@@ -330,6 +372,16 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `entries_unclear_<n>` | The lines `unclear`: one list alone names two records under one ID, so one of them is false. The same as above. With a yes **none** of them is taken, and the record that was really deleted comes back |
 | `entries_not_of_task_<n>` | The lines `other_task`: the old database names another record under this ID, or a deletion that never began. So the entry is false, or the old database was changed: do R06, section 7 first. With a yes **these entries are left out**, also when they are in both lists. If such an entry was the right one, its record comes back. The record that the old database names has no entry then: if it was deleted, it is in a line `note` |
 | `entries_left_out_<n>` | The lines `not_valid`: these files are no good entries. With a yes they are left out, and their records come back |
+| `old_database_gone` | The old database answered in an earlier start with `--real`, and now it does not. Only it knows which entries are false in both lists. First try to start it again (section 7, step 1). It does not start any more? Look into your notes for the lines `other_task`: these entries are false, and **with a yes they are taken and delete good records for ever.** So first delete them as in [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), step 4. Keep the lines `note`: with a yes, these records come back. Only then say yes |
+
+**Group B: a yes brings no deleted record back.**
+
+| Code | What a yes means |
+|---|---|
+| `objects_missing_<n>` | These `<n>` files are lost. Their documents stay in the list of the person, but do not open. First look into an older run or another copy of the backup |
+| `rows_without_object_<n>`, `objects_wrong_size_<n>` (`check`) | These files are lost or damaged. Compare the lines `no_object` with the lines `missing` and `wrong_size` of section 5. **All of them were there already:** then a yes changes nothing more. A lower number than in section 5 is normal, because the app has deleted some of these documents by the list. **A name that is new,** or a line `wrong_size` now: this file got lost or damaged since then. Find out why, and begin again from the start when the backup has the file |
+| `logins_wait_<n>` (`check`) | The login of a deleted account is still there. First wait 10 minutes and look again. Still there: [R05, section 6](R05-deletion-late.md#6-the-log-has-account_login_not_deleted). With a yes the app goes on with it by itself. Who logs in with it sees only that the account closes |
+| `vaults_closed_<n>` (`check`) | The lines `closed_vault <id> <reason>` name `<n>` vaults that nobody can open. The fault was in the old database already, or `no_login`: in the old Keycloak. **First look at an older run:** if the fault is not in it, begin again from the start with `--run`. With a yes, all other people can work, and the papers of these vaults stay locked. Keep this backup: do not delete the old data in section 10 before the owner has decided about these vaults |
 
 **To begin again from the start:** do sections 2 and 3 again, with the next number for the three new names. Nothing is lost by this **as long as nobody has used the restored app.** Then the lines `DOCVAULT_OLD` stay as they are. **If the app was open to people already (section 10, step 3), the old names are other ones now:** section 2, step 3 says which. All that people did since then is lost, so the owner decides.
 

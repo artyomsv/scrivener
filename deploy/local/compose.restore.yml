@@ -53,6 +53,34 @@ services:
       - /tmp:size=256m,mode=1777,noexec,nosuid
     networks: [data]
 
+  # After the start of the service, before "web". It has only the keys of the backup job that can read, and the one
+  # that writes the status file.
+  restore-check:
+    <<: *hard
+    image: ops-tools:local
+    pull_policy: never
+    entrypoint: [/ops/restore-check.sh]
+    command: []
+    environment:
+      PGHOST: postgres.localhost
+      PGSSLROOTCERT: /run/secrets/tls_ca
+      DOCVAULT_S3_ENDPOINT: https://s3.localhost:8333
+      DOCVAULT_S3_PROVIDER: SeaweedFS
+      DOCVAULT_S3_KEY_ID: backup_read
+      DOCVAULT_S3_STATUS_KEY_ID: backup_status
+      DOCVAULT_S3_BUCKET_VAULT: ${DOCVAULT_BUCKET_VAULT:?add the line DOCVAULT_BUCKET_VAULT=vault to .env}
+      DOCVAULT_S3_BUCKET_CONTROL: ${DOCVAULT_BUCKET_CONTROL:?add the line DOCVAULT_BUCKET_CONTROL=control to .env}
+      RCLONE_CA_CERT: /run/secrets/tls_ca
+    secrets:
+      - db_backup
+      - db_keycloak_backup
+      - s3_backup_read
+      - s3_backup_status
+      - tls_ca
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid
+    networks: [data]
+
   # The old database, only to compare the deletions. It starts only when somebody names it, and nothing writes there.
   postgres-old:
     <<: *hard

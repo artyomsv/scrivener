@@ -3,7 +3,7 @@
 # deploy/ops/restore.sh brings the first backup into empty databases and buckets. Then the same person logs in again
 # (docs/spec/09-build-deploy-operate.md, section 21). Between the steps each stop of the script is tried.
 # The module stack-tests plays the person: RestoreBeforeTest and RestoreAfterTest.
-# ci/restore-cases.sh has the cases. Needs Linux with Docker, bash, git, jq, sudo, the JDK and the images of
+# ci/restore-cases.sh and ci/restore-check-cases.sh have the cases. Needs Linux with Docker, bash, git, jq, sudo, the JDK and the images of
 # ci/build.sh. Not as root.
 # shellcheck disable=SC2016 # Texts for the shell in the container.
 set -euo pipefail
@@ -47,6 +47,8 @@ wait_for() { # seconds, command
 . "$root/ci/dump-stream-cases.sh"
 # shellcheck source=ci/restore-cases.sh
 . "$root/ci/restore-cases.sh"
+# shellcheck source=ci/restore-check-cases.sh
+. "$root/ci/restore-check-cases.sh"
 trap clean_up EXIT
 
 sql() { # database. The statements are the input
@@ -54,9 +56,12 @@ sql() { # database. The statements are the input
     "host=postgres.localhost user=postgres dbname=$1 sslmode=verify-full sslrootcert=/run/secrets/tls_ca"' psql "$1" 2>&1
 }
 
-# A command of rclone as in R02, section 6. "s3:" is the storage with the key admin.
+# A command of rclone as in R02, section 6. "s3:" is the storage with the key admin. With "planted" the files of this
+# folder are in /planted.
 storage() {
-  docker compose run --rm --no-deps -T db-init bash -euc '
+  local folder=()
+  if [[ -n ${planted:-} ]]; then folder=(-v "$planted:/planted:ro"); fi
+  docker compose run --rm --no-deps -T "${folder[@]}" db-init bash -euc '
     export RCLONE_CONFIG_S3_TYPE=s3 RCLONE_CONFIG_S3_PROVIDER=SeaweedFS RCLONE_CONFIG_S3_ENDPOINT=$DOCVAULT_S3_ENDPOINT
     export RCLONE_CONFIG_S3_ACCESS_KEY_ID=admin RCLONE_CONFIG_S3_SECRET_ACCESS_KEY=$(cat /run/secrets/s3_admin)
     exec rclone --s3-no-check-bucket "$@"' rclone "$@" 2>"$work/storage-messages"

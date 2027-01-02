@@ -1509,9 +1509,9 @@ Runbook [R03](../runbooks/R03-restore.md) has the commands, the answers and what
 | 7 | Bring the copied delete list and the one of the old live bucket together, compare them, and find out when the list was last copied (below) | `restore.sh lists` |
 | 7 | Look at the list with `confirm-delete-list`, and confirm it. Without this yes the service deletes nothing by the list and is never ready | Person |
 | 8 | Look at all of it once more (`restore.sh finish`). Then start `vault-service`, and not `web`. `migrate` brings the schema up. Check 12 of section 13 deletes the records on the confirmed list again, and the service is ready when this is done. Keycloak must run for the last step of the deletion of accounts, but its public path stays closed. **Step 6 must be done before this step, and never again after it** (below) | Person |
-| 9 | `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID. It comes with artyomsv/scrivener#328 | Person |
-| 10 | Run the query of R05, section 8, step 1, **in each restore**. It finds each old vault code and recovery key that is back. The line `after_restore_left_out` in the log is not enough: after a second restore the old method can be known from the backup, while its entry is older than 40 days and gone. Then this line does not come | Person |
-| 11 | If step 6 took back a planned account deletion, or if the flag `account-deletion` is on, tell the users now who must ask for the deletion again (below). Open the public paths. Write date and duration into the status file (`restore_test`; the script of step 9 will do it). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 | Person |
+| 9 | `restore-check.sh`, first without `--real`, then with it: rows and objects fit together, nobody was here, no deleted record is back, and each vault can be opened ("The check", below). The public paths are still closed, so a stop costs only time. After a good check the script writes `restore_test` into the status file | Person |
+| 10 | Do R05, section 8, for each line `old_method` of step 9, **in each restore**. This line and the query of R05 find each old vault code and recovery key that is back. The line `after_restore_left_out` in the log is not enough: after a second restore the old method can be known from the backup, while its entry is older than 40 days and gone. Then this line does not come | Person |
+| 11 | If step 6 took back a planned account deletion, or if the flag `account-deletion` is on, tell the users now who must ask for the deletion again (below). Open the public paths. Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 | Person |
 
 **The script `deploy/ops/restore.sh`** of the image `ops-tools` has five parts: `look`, `database`, `objects`, `lists` and `finish`. A person starts one after the other, because between them are decisions.
 
@@ -1522,11 +1522,12 @@ Runbook [R03](../runbooks/R03-restore.md) has the commands, the answers and what
 - **Dumps of two runs.** The ID of a run is its start, and a dump holds the time at which `pg_dump` began. The job dumps `docvault` first. So the script refuses a dump that is older than its run, a `keycloak` that is older than `docvault`, a dump that is newer than the next run of the same kind, and a dump that also lies in another run. Somebody who can write at the backup place and has the public key can make a good-looking dump: nothing signs a backup. This limit stays ([UNVERIFIED](../UNVERIFIED.md)).
 - **The offline key is the input of the part `database`.** So it is in no argument, no environment, no setting and no file of the server. The opened dumps are only in pipes. `ci/test-restore.sh` stops the script in the middle and looks for a marker of the dump and for the key: on the disk, in all volumes but the one of PostgreSQL, in the logs, and in the settings, arguments and environment of the container. It first finds planted ones.
 - **Only the owner lifts a question.** A line `stop <code>` is a question, and `--accept <code>` is the yes. The number is a part of the code, so a yes never covers more than what was seen. A yes to a question that does not come is a stop too (`yes_without_question`): without the old database nobody asks about the false entry that it named before, and the entry would be taken. Each other code has no such word.
+- **An old database that answered once is a witness.** `lists --real` keeps this in the comment of the new database (`old=answered`). When it gives no answer later, the script asks `old_database_gone`: it can have named a false entry that is in both lists, and nobody else sees it. A start without `--real` writes nothing, so after only such starts the script does not ask. A restore that begins again has a new database, so it has no witness until the old database answers there too. An old database that never answered is no stop, because it can be the thing that was lost.
 - It prints IDs, numbers, times and codes. A message of a tool is never shown, because it can hold a value.
 
 Settings of the script: `PGHOST` and `PGSSLROOTCERT` of the new server; `DOCVAULT_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET_VAULT` and `_BUCKET_CONTROL` of the new buckets; `DOCVAULT_OLD_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID` and `_BUCKET_CONTROL` of the old live bucket; `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET` and `_BUCKET_CONTROL` as for the backup job. Optional: `DOCVAULT_OLD_PGHOST` with `DOCVAULT_OLD_PGADDRESS` for the old database, and `DOCVAULT_DELETE_LIST_DAYS` when L73 (`docvault.retention.delete-list`) is not its default of 40 days. Files in `/run/secrets`: `db_superuser`, `s3_new`, `s3_old`, `s3_backup`, and `db_backup` for the old database. `deploy/local/compose.restore.yml` has all of them for the local stack.
 
-In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod that a person makes by hand. The chart has no job for them yet, and nobody has tried it ([UNVERIFIED](../UNVERIFIED.md)).
+In a cluster the two scripts, `mark-storage` and `confirm-delete-list` need a pod that a person makes by hand. The chart has no job for them yet, and nobody has tried it ([UNVERIFIED](../UNVERIFIED.md)).
 
 **Step 2, always new buckets.** A copy back into the old bucket could hide what is missing. In the local stack the names stand in `.env`, and the rights of the S3 keys follow these names.
 
@@ -1580,7 +1581,7 @@ In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod tha
 
 The script looks at these three. If one is not true, it says why (`live no_marker`, `other_bucket`, `new_marker` or `not_reached`) and asks `no_live_list`. What they do not show is a bucket that is too old: after a restore that people used, the bucket of before still has all three signs, and the deletions since then are only in the newer one. So the name in the notes counts. One more sign helps: a run at the backup place that began after `endedAt` of `objects` in this bucket. It failed, or it belongs to a newer bucket, and the script asks (`newer_run`). Without a backup since then nothing shows it.
 
-- **The note is missing:** the name is in the saved copy of the settings (section 20.1). Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt`.
+- **The note is missing:** the name is in the saved copy of the settings (section 20.1). Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt` **of `objects`**. Another entry proves nothing: the check of a restore that nobody used has written `restore_test` too.
 - **A restore into the same server and the same database can keep the ID** (02, section 12.4). Then the third sign is false for the right bucket. The steps above take a new server, so this does not happen. Who takes the old one sets `made_for` to empty first.
 - **The exception:** you took over the old bucket in step 6 with `--replace`, and it is the bucket of the notes. Then it has the name in the settings and the new ID, and `confirm-delete-list` has read the old live list itself.
 
@@ -1616,6 +1617,58 @@ All other tables stay as they are: `vault.vault`, `vault.unlock_method`, `vault.
 - **A person who still wants the deletion must ask again, and the 7 days (L07) start again.** When the number is not 0, the operator tells this to all users, together with the time from which the data is. P27 says to each person whose deletion is planned that a restore takes it back. It does not say after a restore that this has happened: the service does not tell it yet (artyomsv/scrivener#317).
 - **The number does not count a person who asked for the deletion after the time of the backup.** This request is not in the backup, so it is lost too, and nobody can see it. Who asked after this time must also ask again. So the operator says this whenever the flag `account-deletion` is on, also when the number is 0.
 - A deletion in `RUNNING` needs no new request. It goes on after the start.
+
+**The check, step 9: `deploy/ops/restore-check.sh`.** It comes after the start of the service, because only the service deletes by the list. Before this, each deleted record is still there, and that is right. It comes before the public paths open, because then nobody has lost work, and the restore can begin again.
+
+It is a script of its own and no part of `restore.sh`. `restore.sh` has the superuser, a key that writes into the new buckets and a key for the old data. The check needs none of them: it has the roles `docvault_backup` and `keycloak_backup`, which only read, also around row-level security, and the S3 keys `backup_read` and `backup_status`. The last one can write only the status file. So a fault in the check can destroy nothing. Both scripts share `restore-common.sh`.
+
+It looks at all of it and then names all faults at once. It prints only numbers, codes and random IDs. A file with a name that the service never makes is `another_name`.
+
+First it looks if it is the right moment. These codes stop it at once:
+
+| Code | Reason |
+|---|---|
+| `restore_not_finished` | `restore.sh finish --real` has not ended, or this is no restored database |
+| `other_bucket <name>` | The settings name another bucket than the one of this restore |
+| `service_not_started`, `deletions_open` | The service has not read the list, or still deletes. The first is the question of the ready path (02, section 14.3). The second asks more: also a running deletion without `after_restore` counts. The deletion of the last document of an upload starts such a task for the file, and its entry comes before the file is gone. Without this the check would show `deleted_there_<n>` for some minutes |
+| `clock_wrong` | The clock and the one of the database are more than one hour apart (T), or the restore began after now |
+
+Then it compares. `<n>` is the number of the faults:
+
+| Code | What it finds | Owner can say yes |
+|---|---|---|
+| `rows_without_object_<n>` | A row in `STORED` whose file is not in `vault` | Yes: it can be a file that was lost before (`objects_missing_<n>`, step 5). The line before shows how many were missing then |
+| `objects_wrong_size_<n>` | A file with another size than its row says | Yes, for the same reason |
+| `objects_without_row_<n>` | A file in `vault` that no row names, in no state | No. It can be a deleted document. Nobody has its key |
+| `sessions_there_<n>`, `unlock_checks_there_<n>` | A row in `session.vault_session` or `session.unlock_check`, also an ended one. Both tables are `UNLOGGED` and in no dump, so somebody was here after the restore | No |
+| `entries_not_valid_<n>` | A file below `deleted/` that is no entry. The next restore would stop at it | No |
+| `deleted_there_<n>` | An entry of the list names something that is there: a document, an upload with its file, a data key, a vault or a login that no task deletes. For an unlock method: it is there without its task, so it would work and nobody would know it | No |
+| `logins_wait_<n>` | The login or the user of a deleted account is there, and its task still runs. Keycloak can be away for some minutes | Yes: the service goes on by itself, and who logs in sees only that the account closes |
+| `vaults_closed_<n>` | An `ACTIVE` vault that nobody can open (below) | Yes: the fault can be older than the backup |
+
+- It looks at each entry of the list of now. This is the confirmed list, and the entries that the service wrote when it deleted.
+- The bucket is read before and after the rows, and a file counts only when both lists agree. The service can delete an old file in this moment.
+- The numbers of users, vaults, uploads, documents and files are words for the person. No number is a stop of its own: nobody knows the right one, and each difference between rows and files has its own code.
+
+**A vault that nobody can open.** The service never makes one, and a dump is one moment of the database. So such a vault comes from a fault or a person in the old database, and the restore brings it back as it was. The check names the vault with the first reason that fits:
+
+| Reason | What is missing |
+|---|---|
+| `no_method` | No method is `ACTIVE` with the epoch of the vault |
+| `no_content_key` | The data key of the vault content, which each unlock tests (01, section 6.2) |
+| `no_old_key` | A key change runs, and the old vault key is not there (01, section 6.2, third test) |
+| `no_login` | The restored Keycloak has no login for the owner |
+
+- **What it cannot see:** a changed public key, sealed key or check value. Only the vault key shows this, so the person gets `method_list_damaged` at the first unlock.
+- **The same for a single record:** the check does not see a document, an upload or a file whose data key is missing, and no file that has the right size and a changed content. Such a record does not open. The person sees this when the record is opened.
+- **Only old methods are no stop.** Such a vault opens: when each `ACTIVE` method is on the delete list, all of them work (01, section 6.2). The line `old_method vault <id> works` says it, and `refused` stands for a vault in which another method works. The operator tells these persons (R05, section 8).
+
+**The entry `restore_test`.** With `--real` the last step of a good check writes it, also after a yes of the owner. After a stop nothing is written.
+
+- `endedAt` is the time of the check. `seconds` counts from the first start of `restore.sh database --real` whose dump was loaded. This time stands in the comment of both databases (`began`), so more starts, pauses and a stop do not make it shorter. Not in it: the steps 1 and 2, each look before, and a first start that loaded nothing. Add them for the target of 8 hours.
+- **The first good check of a restore counts.** A later one writes nothing (`restore_test was written before`). Else a start of the script after months would give a new date without a restore, and the alarm "Restore test old" would be silent.
+- All other entries stay as they are. A status file that the script cannot read, or that has another form, stays too (`status_not_read`). S3 has no lock for it, so the backup jobs stay off until step 11. If one runs all the same, the worst end is an older entry of the job: then the alarm comes too early and not too late.
+- **Who reads it today:** the backup job, which keeps it, and persons. The service does not read the status file yet, so neither the alarm nor the operator page exists for it. **The entry is in the bucket of the restored system.** A test on another machine does not change the one of the live system, and a person must not copy it by hand without the same care.
 
 Limits that the owner must know:
 

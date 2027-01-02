@@ -16,16 +16,19 @@ live_entries=s3:control/deleted
 copied_entries=s3:backup-control/deleted
 
 # The offline key goes in only when "key" has a file. Prints the codes and the exit code; the answer is in "answer".
-run_restore() { # option of "docker compose run"... -- words of the script
-  local code=0 options=()
+run_restore() { run_script restore "$@"; }
+
+run_script() { # service, option of "docker compose run"... -- words of the script
+  local code=0 options=() service=$1
+  shift
   while [[ $1 != -- ]]; do
     options+=("$1")
     shift
   done
   shift
-  docker compose run --rm --no-deps -T "${options[@]}" restore "$@" <"${key:-/dev/null}" \
+  docker compose run --rm --no-deps -T "${options[@]}" "$service" "$@" <"${key:-/dev/null}" \
     >"$work/answer" 2>"$work/messages" || code=$?
-  echo "$(sed -n 's/^restore.sh: //p' "$work/messages") exit $code" | xargs
+  echo "$(sed -nE 's/^restore(-check)?[.]sh: //p' "$work/messages") exit $code" | xargs
 }
 
 answer() { grep -E "$1" "$work/answer" | xargs; } # form of the lines
@@ -216,7 +219,8 @@ test_no_opened_dump() {
   sed 's/^/  found in: /' "$work/dump-found"
   end_restore
   release_the_end
-  same "database: after the stop keycloak is there and docvault is empty" "restore run=$first step=rows empty" \
+  began=$(comment_of keycloak | sed -nE 's/.* began=([0-9]{10})$/\1/p')
+  same "database: after the stop keycloak is there and docvault is empty" "restore run=$first step=rows began=$began empty" \
     "$(comment_of keycloak) $(wait_for 30 is_state docvault empty && echo empty || echo full)"
 }
 
@@ -235,6 +239,8 @@ test_database() {
   same "database: the restored database waits for the delete list, and no deletion is planned" "t t 0" \
     "$(sql docvault <<<"SELECT restored_at IS NOT NULL, confirmed_list IS NULL,
       (SELECT count(*) FROM vault.deletion_task WHERE state = 'PLANNED') FROM ops.installation" | tr '|' ' ')"
+  same "database: the time of the restore counts from the first start" "restore run=$first began=$began planned=1 step=cleaned" \
+    "$(comment_of docvault)"
   same "database: the restored database has the marker of the search" "$dump_marker" \
     "$(sql docvault <<<"SELECT obj_description('vault.upload'::regclass)")"
   same "database: one more start changes nothing" "exit 0 database: was done before" \
@@ -296,6 +302,8 @@ test_lists_stop() {
   local early entry text
   same "lists: before mark-storage" "not_marked vault exit 1" "$(run_restore -- lists --real)"
   service mark-storage --real
+  same "lists: an old database that never answered is no stop" "exit 0 old_database not_given" \
+    "$(run_restore -e DOCVAULT_OLD_PGHOST= -- lists) $(answer '^old_database')"
   same "lists: without the copied list it stops" "no_copied_list exit 1" \
     "$(run_restore -e DOCVAULT_BACKUP_S3_BUCKET_CONTROL=test-none -- lists --real)"
   # As after a second run that ended with copy_failed: it has good dumps and never copied the list.
@@ -410,9 +418,13 @@ exec /usr/bin/rclone "$@"')
   id=$(grep -E '^changed ' "$work/answer" | grep -oE '[0-9a-f-]{36}[.]json' || true)
   same "R06: the search by hand finds this ID on both days" "$(tr ' ' '\n' <<<"$all" | grep -F "$id") 1970-01-02/$id" \
     "$(storage lsf -R --files-only "$live_entries/" --include "$id" </dev/null | LC_ALL=C sort -r | xargs)"
+  # Nobody says yes to the false entry here, and nobody sees it any more.
+  same "lists: the old database answered before and is gone now, so it asks" "old_database_gone exit 1 old_database not_given" \
+    "$(run_restore -e DOCVAULT_OLD_PGHOST= -- lists --real --accept entries_changed_1 --accept entries_unclear_2 \
+      --accept entries_left_out_3) $(answer '^old_database')"
   same "lists: without the old database the yes to its question is no yes to the false entry" \
     "yes_without_question entries_not_of_task_1 exit 1" \
-    "$(run_restore -e DOCVAULT_OLD_PGHOST= -- lists --real "${false_entries[@]}")"
+    "$(run_restore -e DOCVAULT_OLD_PGHOST= -- lists --real "${false_entries[@]}" --accept old_database_gone)"
   same "lists: it stops before the live entries" "copy_failed exit 1" \
     "$(run_restore -v "$tool" -- lists --real "${false_entries[@]}")"
   same "lists: the next start ends, and its number is the one of the good entries" "exit 0 entries $(wc -w <<<"$all")" \
@@ -423,7 +435,7 @@ exec /usr/bin/rclone "$@"')
   same "lists: the new bucket has all good entries of both lists, and no false one after the yes" "$all" \
     "$(storage lsf -R --files-only s3:control-2/deleted/ </dev/null | LC_ALL=C sort | xargs)"
   docker compose stop postgres-old >/dev/null 2>&1
-  same "lists: an old database that is gone is no stop" "exit 0 old_database no_answer" \
+  same "lists: an old database that gives no answer any more is a question" "old_database_gone exit 1 old_database no_answer" \
     "$(run_restore -- lists) $(answer '^old_database')"
 }
 
@@ -437,7 +449,7 @@ confirm_list() {
 test_restore() {
   first=$(noted first)
   second=$(noted second)
-  same "R03 has each code of the script" "" "$(test_codes | xargs)"
+  test_runbook
   new_storages
   test_look
   test_dumps_are_refused
@@ -448,22 +460,58 @@ test_restore() {
   test_objects
   test_lists
   same "finish: before the yes of a person" "list_not_confirmed exit 1" "$(run_restore -- finish --real)"
+  same "check: before the restore has ended" "restore_not_finished exit 1" "$(run_check -- --real)"
   confirm_list
   same "finish: it ends" "exit 0 planned account deletions taken back: 1" "$(run_restore -- finish --real) $(answer '^planned')"
   old_files >"$work/old-files-after"
   same "the backup place and the old live buckets are as before" "" "$(diff "$work/old-files" "$work/old-files-after" || true)"
-  same "the service starts with the restored data and is ready" yes "$(up web)"
+  same "check: before the service has read the list" "service_not_started exit 1" "$(run_check -- --real)"
+  same "the service starts with the restored data and is ready" yes "$(up vault-service)"
+  test_check
   same "after the first start no file can come back" "service_has_started exit 1" \
     "$(docker compose stop vault-service keycloak >/dev/null 2>&1 && run_restore -- objects --real)"
   same "the service starts again" yes "$(up web)"
 }
 
+test_runbook() {
+  local text=$work/docs/runbooks/R03-restore.md
+  same "R03 has a row of a table for each code of the script" "" "$(test_codes | xargs)"
+  same "R03: group A has each code of the lists, and only these bring deleted records back" \
+    "$(codes_of ask "$root/deploy/ops/restore-lists.sh" | xargs)" "$(codes_of_group A | xargs)"
+  same "R03: group B has each other code that the owner can lift" \
+    "$(codes_of ask "$root"/deploy/ops/restore{,-check,-database,-objects}.sh | xargs)" "$(codes_of_group B | xargs)"
+  same "R03: only after a yes of group A the users hear that deleted documents can be back" "If you said yes to a code of group A in section 11:" \
+    "$(grep -F '"Documents that you deleted' "$text" | grep -oE 'If you said yes [^:]*:')"
+}
+
+codes_of() { # names of the functions, file...
+  local names=$1
+  shift
+  grep -ohE "\b($names) \"?[a-z]+_[a-z_]+" "$@" | sed -E 's/.*[ "]//' | LC_ALL=C sort -u
+}
+
+# The codes in the first column after the title of this group
+codes_of_group() { # A or B
+  awk -F '|' -v group="$1" '/^\*\*/ { inside = index($0, "**Group " group ":") == 1 } inside && /^\|/ { print $2 }' \
+    "$work/docs/runbooks/R03-restore.md" | grep -oE '`[a-z]+_[a-z_]+' | tr -d '`' | LC_ALL=C sort -u
+}
+
+# The first column of each row that a reader sees in a table. A blank line ends the table, and the rows after it are
+# only text.
+rows_of_runbook() {
+  awk -F '|' '!/^ *\|/ { head = inside = 0; next }
+    inside { print $2 }
+    head && /^ *\|[-| ]+$/ { inside = 1 }
+    { head = 1 }' "$work/docs/runbooks/R03-restore.md"
+}
+
 # Each code of the script has its row in the runbook.
 test_codes() {
   local code
+  rows_of_runbook >"$work/rows"
   while read -r code; do
-    grep -qF "\`$code" "$work/docs/runbooks/R03-restore.md" || echo "$code"
-  done < <(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u)
+    grep -qF "\`$code" "$work/rows" || echo "$code"
+  done < <(codes_of 'fail|ask|halt' "$root"/deploy/ops/restore*.sh)
 }
 
 # The block of commands in R03 that has this text
@@ -496,6 +544,7 @@ test_next_backup() {
   docker compose run --rm -T backup >"$work/backup" 2>&1 </dev/null || code=$?
   same "the next backup of the restored stack ends well" 0 "$code"
   [[ $code -eq 0 ]] || cat "$work/backup"
+  same "the backup keeps the entry of the restore" "$(head -n 2 "$work/checked-status")" "$(read_status_file | head -n 2)"
   delete_old_places
   same "the commands of R03 delete the places of before and of a try that nobody finished, and keep the bucket of now" \
     "backup-control/ backup/ control-2/ corpus/ vault-2/ ${COMPOSE_PROJECT_NAME}_$postgres_volume" \

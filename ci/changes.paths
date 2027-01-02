@@ -140,6 +140,7 @@ extra ci/test-keycloak-update.sh   local-init keycloak-update
 extra ci/test-stack.sh             local-init
 extra ci/test-restore.sh           local-init
 extra ci/restore-cases.sh          local-init
+extra ci/restore-check-cases.sh    local-init
 # Its commands for the old data run there, and it must have each code of the script.
 extra docs/runbooks/R03-restore.md  local-init
 extra ci/dump-stream-cases.sh      local-init
