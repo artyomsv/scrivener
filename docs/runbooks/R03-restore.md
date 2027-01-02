@@ -4,13 +4,16 @@ The reasons and the rules are in [part 09, section 21](../spec/09-build-deploy-o
 
 This page is public. Never write a name, a host or an incident here.
 
-**Three rules for the whole night:**
+**Four rules for the whole night:**
 
 - Do the steps in this order. Nothing is lost when you stop: each step can start again, and the old data stays as it is.
 - The script writes only after the word `--real`. Always start it without this word first, and read the answer.
 - When something is different from this page, stop. Go to section 11. Do not guess.
+- Only one person types the commands. Two restores at the same time disturb each other.
 
 **How long:** target 8 hours. In CI the steps of the script need about five minutes together with all their tests, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
+
+**The script says nothing while it reads or copies.** This is normal, also for hours. To see if it works, open a second terminal and type `docker stats --no-stream`, twice with some minutes between: the numbers in `NET I/O` of the container with `restore` in its name must grow. They do not grow for 30 minutes? Then the storage does not answer: press Ctrl+C. `docker ps` must show no container with `restore-run` in its name any more, else stop it with `docker stop <name>`. Look at the storage, and start the same command again.
 
 ## 1. What you need
 
@@ -31,26 +34,42 @@ If you close the terminal, do this block again and go on.
 
 ## 2. Stop everything and write down the old names
 
-1. Stop the app, the login and the databases. From now on nobody can use it. Start no backup until section 10:
+1. Write down the three names of now:
+
+   ```bash
+   grep -E '^DOCVAULT_(BUCKET|POSTGRES|OLD)' deploy/local/.env
+   ```
+
+   If an older `.env` has none of these lines, add them now. Without them each command stops and names the line:
+
+   ```text
+   DOCVAULT_BUCKET_VAULT=vault
+   DOCVAULT_BUCKET_CONTROL=control
+   DOCVAULT_POSTGRES_VOLUME=postgres-data
+   ```
+
+2. Stop the app, the login and the databases. From now on nobody can use it. Start no backup until section 10:
 
    ```bash
    docker compose -f deploy/local/compose.yml --profile '*' stop
    ```
 
-2. Write down the three old names:
+3. **The old names are those with which people last used the app.** Are there lines that begin with `DOCVAULT_OLD`? Then somebody has started a restore before. Have people used the app **with the three names of now**, so after section 10, step 3, of that restore?
 
-   ```bash
-   grep -E '^DOCVAULT_(BUCKET|POSTGRES)' deploy/local/.env
-   ```
+   | | The old names are |
+   |---|---|
+   | No such lines | The three names of step 1 |
+   | There are such lines, and people did **not** use it with the names of now | In the lines `DOCVAULT_OLD`. Leave these lines as they are. The three other names are those of a try that nobody finished |
+   | There are such lines, and people **did** use it with the names of now | The three names without `OLD`. **Write them into the lines `DOCVAULT_OLD` in section 3.** People deleted records since then, and only this bucket knows it. With the older name these records come back. What people changed since then is lost, as with each restore |
+   | You do not know it | Ask the owner. Do not go on before you know it |
 
-   **Is this your second try, after a restore that you did not finish?** Then these are the names of the first try, and not the old ones. The old ones are in the same file in the lines that begin with `DOCVAULT_OLD`. Leave those lines as they are.
-3. If an older `.env` has none of these lines, the old names are `vault`, `control` and `postgres-data`.
+4. Begin a list **"To delete at the end"** in your notes. Write down the old volume and the two old buckets (the old `vault` has the same ending as the old `control`), and each other name that is in `.env` now. Section 10 needs this list.
 
 You do not know the old name of the bucket `control` any more? It is in your saved copy of the settings. Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt`. Section 12 has the command.
 
 ## 3. Make new, empty places
 
-1. Write new names into `deploy/local/.env`: the old name with `-2` at the end. In a second try take `-3`, and so on. Then add the two old names. In a second try these two lines are there already:
+1. Write new names into `deploy/local/.env`, with `-2` at the end. Take a number that no name in your list has: in a second try `-3`, and so on. **If you take new names later in this night, first add the names of the try that you leave to your list "To delete at the end".** Then write the two old names of section 2, step 3:
 
    ```text
    DOCVAULT_BUCKET_VAULT=vault-2
@@ -77,12 +96,14 @@ You do not know the old name of the bucket `control` any more? It is in your sav
 
 | Line | Good | Else |
 |---|---|---|
-| `run <time> complete` | The last ones are the newest backups. You take the newest complete one | `not_complete`: a run that did not end. Never take it. No complete run at all: section 11 |
+| `run <time> complete` | The last ones are the newest backups. You take the newest complete one, if it ended well (below) | `not_complete`: a run that did not end. Never take it. No complete run at all: section 11 |
 | `database keycloak`, `database docvault` | `empty` | `not_empty`: you look at a used database. Do step 1 again |
 | `bucket vault`, `bucket control` | `files 0` | Another number: this is no new bucket. Do step 1 again |
 | `next database` | Go on with section 4 | |
 
 `look` also works later. It always shows what is done and what comes next.
+
+**`complete` says only that both databases are in this backup.** The run can have failed after that, for example with `copy_failed`. Then files can be missing. The last command of section 12 shows `endedAt`, the end of the last good backup: take the newest run that is **not** later than this time, in section 4 with `--run`. If you cannot read it, take the newest complete run. Then section 5 shows if files are missing: if so, begin again with the run before it.
 
 ## 4. The databases
 
@@ -116,7 +137,7 @@ restore objects --real </dev/null
 
 Good: `objects: done` and `missing 0`. Write down the number in `files`.
 
-`missing o/<name>` or `wrong_size o/<name>`: this file is in no good state in the backup, and the script stops. Section 11 says what the owner decides.
+`missing o/<name>` or `wrong_size o/<name>`: this file is in no good state in the backup, and the script stops. Section 11 says what the owner decides. `damaged_here o/<name>` is no loss: section 11, `new_file_damaged`.
 
 ## 6. Mark the new buckets
 
@@ -200,6 +221,8 @@ People deleted things after this backup. This list says which ones, so that they
    ```
 
    `list_changed`: somebody changed the list since step 1. Find out who, and start again with step 1.
+
+   `delete_list_refused`, here or in step 1: nothing is confirmed, and the service would not use this list. Look up the code in [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits). `entryId` is the name of the bad file. **Never delete an entry only to go on.**
 5. The last look of the script:
 
    ```bash
@@ -226,7 +249,7 @@ Good: the first command ends without a fault, and the log has `after_restore_end
 2. Tell all users:
    - "All changes after <the time of section 4> are lost. Please add these documents again."
    - If your note of section 4 is not 0, or if the flag `account-deletion` is on: "Who wants to delete the account must ask again. The 7 days start again."
-   - If you went on after `no_live_list`, `no_copied_list`, `deletions_not_listed_<n>`, `last_copy_old`, `last_copy_unknown` or `run_old`: "Documents that you deleted after <this time> can be back. Please look and delete them again."
+   - If you said yes to one of the codes for the owner in section 11, but not only to `objects_missing_<n>`: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist.
 3. Open the way in, and look with an own login if the app opens:
 
    ```bash
@@ -235,16 +258,32 @@ Good: the first command ends without a fault, and the log has `after_restore_end
 
 4. Start a backup, and then each day again: `docker compose -f deploy/local/compose.yml run --rm backup`. If it ends with `too_many_gone`, do [R02, section 3](R02-backup-failed.md#3-the-deletions-are-right-give-the-sign).
 5. Do [R05, section 3](R05-deletion-late.md#3-after-a-restore), step 2 to 4, in the next days.
-6. **Keep the old data** until all users have looked and the backup of step 4 ended well. But not longer than 35 days: deleted documents are in it. Then delete the old volume and the two old buckets, and take the two lines `DOCVAULT_OLD` out of `.env`. Read each name twice before you press Enter:
+6. **Keep the old data** until all users have looked and the backup of step 4 ended well. **But not longer than 35 days after this night:** deleted documents are in it, also in the places of a try that you did not finish. Write the last day into your calendar now. Then:
 
-   ```bash
-   stack rm --stop postgres-old
-   docker volume rm docvault_postgres-data
-   storage purge s3:vault </dev/null
-   storage purge s3:control </dev/null
-   ```
+   1. Take your list "To delete at the end". Write **all** its buckets into the first line, and **all** its volumes into the second one. Read each name twice before you press Enter. `storage` is the command of section 12:
 
-   `storage` is the command of section 12.
+      ```bash
+      OLD_BUCKETS="vault control"
+      OLD_VOLUMES="postgres-data"
+      in_use=" backup backup-control corpus $(sed -nE 's/^DOCVAULT_(BUCKET|POSTGRES)[A-Z_]*=//p' deploy/local/.env | tr '\r\n' '  ') "
+      stack rm --stop --force postgres-old
+      for name in $OLD_BUCKETS; do
+        if [[ $in_use == *" $name "* ]]; then echo "$name is in use and stays"; else storage purge "s3:$name" </dev/null; fi
+      done
+      for name in $OLD_VOLUMES; do
+        if [[ $in_use == *" $name "* ]]; then echo "$name is in use and stays"; else docker volume rm "docvault_$name"; fi
+      done
+      ```
+
+   2. Look if something is left:
+
+      ```bash
+      storage lsd s3: </dev/null
+      docker volume ls --filter name=docvault_postgres-data
+      ```
+
+      Good: only `backup`, `backup-control`, `corpus` and the three names that are in `.env` without `OLD`. Each other one is of an older try: do step 1 again with its name.
+   3. Take the two lines `DOCVAULT_OLD` out of `.env`.
 
 ## 11. The script stops
 
@@ -259,7 +298,8 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `bucket_not_empty <bucket>` | A bucket with other files. Take new names (section 3) |
 | `database_not_empty <name>` | This database is used already. Take a new name for the volume (section 3). Never empty it by hand: it can be the good one |
 | `database_not_reached`, `backup_not_reached`, `bucket_not_reached` | `postgres` or `s3` gives no answer: `stack ps`, then `stack up --detach --wait postgres s3` |
-| `database_failed`, `load_failed`, `copy_failed`, `list_failed` | A program stopped in the middle, for example because the disk is full. Look at the free space, then start the same command again |
+| `database_failed`, `load_failed`, `copy_failed`, `list_failed` | A program stopped in the middle, for example because the disk is full. Look at the free space, then start the same command again. **If the disk is full: never delete an old volume, an old bucket or a backup, also not when it is large. It can be the last good data.** Make the disk larger, or delete what does not belong to this app. Images that nobody uses are safe to delete: `docker image prune` |
+| `new_file_damaged` | The lines `damaged_here` name files of the **new** bucket with a wrong size. The backup has the good ones, so nothing is lost. Delete only these files, with the new name of the bucket: `storage deletefile s3:vault-2/o/<name> </dev/null` (section 12). Then start the same command again |
 | `service_runs` | The app or the login still runs: `stack stop web vault-service keycloak` |
 | `no_complete_run`, `run_not_complete` | Take another run of `look`. Without one there is no backup to restore: the owner decides |
 | `other_run <run>` | The first part of this restore took another run. Take this one. For the other one, begin again with new names (section 3) |
@@ -270,22 +310,24 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `after_restore_failed` | Look at the free space and start the same command again. If it comes again: stop, and do not start the app |
 | `format_not_known` | The backup is from a newer version. Take this version of the app |
 | `database_not_done`, `objects_not_done`, `not_marked`, `lists_not_done`, `list_not_confirmed` | You are too early. `restore look` says what comes next. `not_marked` is section 6, `list_not_confirmed` section 8 |
-| `service_has_started` | The app ran with this database already. Nothing is left for the script. If you want to begin again: new names (section 3) |
+| `service_has_started` | The app ran with this database already. Nothing is left for the script. If you want to begin again: read the end of this section first |
 
 **These codes mean: the owner decides.** Write down the code, the time and the decision. When the owner says yes, start the same command again with `--accept <code>` at the end, for each code once. The number in a code belongs to what you saw. If it changes, look again.
 
 | Code | What a yes means |
 |---|---|
 | `objects_missing_<n>` | These `<n>` files are lost. Their documents stay in the list of the person, but do not open. First look into an older run or another copy of the backup |
-| `no_live_list` | The old bucket cannot be read, or it is the wrong one: the line `live <reason>` before it says why. First try to repair it, and compare its name with your note of section 2. With a yes, **each record that was deleted after the time in this line comes back** |
+| `no_live_list` | The old bucket cannot be read, or it is the wrong one: the line `live <reason>` before it says why. First try to repair it, and compare its name with your note of section 2. With a yes, **each record that was deleted after the time in this line can come back**. This is the time of the backup that you restore. Newer backups can have copied a part of the list, but nobody can see how much |
 | `no_copied_list` | The copy of the list is missing. Only the old live list counts then, and it can have gaps |
 | `last_copy_old`, `last_copy_unknown`, `run_old` | A deletion can be so old that it is in neither list. With a yes, such a record comes back |
+| `newer_run` | A backup is newer than the last copy that the old bucket knows. Either this backup failed, or **this is not the bucket with which people last used the app**. Compare the name with section 2, step 3, and look at all buckets (section 12). A wrong name: correct both lines `DOCVAULT_OLD` in `.env`, and look again. With a yes to a wrong name, each record that was deleted in the newer bucket comes back |
 | `deletions_not_listed_<n>` | The lines `note` name `<n>` records that were deleted, and no entry says so. With a yes they come back. Write the lines down. No tool deletes them alone: their owners must do it again in the app |
-| `entries_changed_<n>` | The lines `changed`: the two lists name different records under one ID. **Mostly somebody changed one of them: do [R06](R06-leak-alarm-breach.md) first.** With a yes the copied one counts |
+| `entries_changed_<n>` | The lines `changed`: these entries of the old live bucket name another record than the copy does under the same ID. **Somebody changed one of the two: do [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists) first.** With a yes the copied one counts, and the entries of these lines are left out. If such an entry was the right one, its record comes back |
+| `entries_unclear_<n>` | The lines `unclear`: one list alone names two records under one ID, so one of them is false. The same as above. With a yes **none** of them is taken, and the record that was really deleted comes back |
 | `entries_not_of_task_<n>` | The lines `other_task`: the old database says something else. The entry can be false and would delete a good record. The same as above |
 | `entries_left_out_<n>` | The lines `not_valid`: these files are no good entries. With a yes they are left out, and their records come back |
 
-**To begin again from the start** is always safe: stop all (section 2), take the next number for the three new names, and leave the lines `DOCVAULT_OLD` as they are.
+**To begin again from the start:** do sections 2 and 3 again, with the next number for the three new names. Nothing is lost by this **as long as nobody has used the restored app.** Then the lines `DOCVAULT_OLD` stay as they are. **If the app was open to people already (section 10, step 3), the old names are other ones now:** section 2, step 3 says which. All that people did since then is lost, so the owner decides.
 
 ## 12. Look into a bucket by hand
 
@@ -297,4 +339,4 @@ storage cat s3:control/installation.json </dev/null
 storage cat s3:control/ops/backup-status.json </dev/null
 ```
 
-The first one shows the names of all buckets. In the second one the old live bucket has `"bucket":"control"` and another `installationId` than the one that `mark-storage` shows. In the third one, `endedAt` of `objects` is the end of the last good backup.
+The first one shows the names of all buckets. In the second one the old live bucket has `"bucket":"control"` and another `installationId` than the one that `mark-storage` shows. In the third one, `endedAt` of `objects` is the end of the last good backup. Put the old name of your notes in the place of `control`.

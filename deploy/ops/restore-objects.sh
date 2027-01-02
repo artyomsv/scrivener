@@ -31,13 +31,15 @@ list_there() {
 }
 
 # Splits the wanted files: /tmp/open has "<folder of the backup place> <key>" of those to copy, /tmp/missing the ones
-# that are nowhere, and /tmp/wrong the ones that have another size. The newest removed/<date>/ comes first.
+# that are nowhere, and /tmp/wrong the ones that have another size. /tmp/damaged has those with another size in the new
+# bucket and a good copy in the backup: nothing is lost there. The newest removed/<date>/ comes first.
 plan_objects() {
   list "$place/current/vault/" >/tmp/current || fail backup_not_reached
   list "$place/removed/" >/tmp/removed || fail backup_not_reached
   : >/tmp/open
   : >/tmp/missing
   : >/tmp/wrong
+  : >/tmp/damaged
   {
     sed -nE 's#^([0-9]+);(o/[^/ ]+)$#\2 \1 current/vault/#p' /tmp/current
     sed -nE 's#^([0-9]+);([0-9-]{10}/vault/)(o/[^/ ]+)$#\3 \1 removed/\2#p' /tmp/removed | LC_ALL=C sort -r -k 3
@@ -48,8 +50,9 @@ plan_objects() {
     $1 in size { if (size[$1] != $2) other[$1]; else if (!($1 in from)) from[$1] = $3 }
     END {
       for (key in size) {
-        if (key in bad) print key >"/tmp/wrong"
-        else if (key in good) continue
+        if (key in good) continue
+        else if (key in bad && key in from) print key >"/tmp/damaged"
+        else if (key in bad) print key >"/tmp/wrong"
         else if (key in from) print from[key], key >"/tmp/open"
         else if (key in other) print key >"/tmp/wrong"
         else print key >"/tmp/missing"
@@ -66,6 +69,7 @@ show_objects() {
   done < <(cut -d ' ' -f 1 /tmp/open | LC_ALL=C sort | uniq -c)
   LC_ALL=C sort /tmp/missing | sed 's/^/missing /'
   LC_ALL=C sort /tmp/wrong | sed 's/^/wrong_size /'
+  LC_ALL=C sort /tmp/damaged | sed 's/^/damaged_here /'
 }
 
 look_at_objects() {
@@ -83,7 +87,7 @@ count_lost() {
 require_objects() {
   [[ -n $(field files) ]] || fail objects_not_done
   look_at_objects
-  [[ ! -s /tmp/open && $(count_lost) == "$(field missing)" ]] || fail objects_not_done
+  [[ ! -s /tmp/open && ! -s /tmp/damaged && $(count_lost) == "$(field missing)" ]] || fail objects_not_done
 }
 
 restore_objects() {
@@ -92,6 +96,8 @@ restore_objects() {
   require_database
   look_at_objects
   show_objects
+  # No question for the owner: the backup has them, and a file that is there is never replaced.
+  [[ ! -s /tmp/damaged ]] || fail new_file_damaged
   lost=$(count_lost)
   if [[ $lost -gt 0 ]]; then ask "objects_missing_$lost" "these files are in no place of the backup, so nobody can open them"; fi
   end_of_questions
@@ -102,7 +108,7 @@ restore_objects() {
     sed -n "s#^$folder ##p" /tmp/open | copy_named "$place/$folder" vault "" || fail copy_failed
   done < <(cut -d ' ' -f 1 /tmp/open | LC_ALL=C sort -u)
   look_at_objects
-  [[ ! -s /tmp/open && $(count_lost) == "$lost" ]] || fail copy_failed
+  [[ ! -s /tmp/open && ! -s /tmp/damaged && $(count_lost) == "$lost" ]] || fail copy_failed
   set_field missing "$lost"
   set_field files "$(wc -l </tmp/there)"
   echo "files $(field files) bytes $(awk '{ sum += $2 } END { printf "%d", sum }' /tmp/there) missing $lost"

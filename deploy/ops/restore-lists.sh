@@ -8,8 +8,10 @@
 # shellcheck disable=SC2016,SC2154 # Programs of awk; "place", "day", "real", "record" and the words come from restore.sh.
 
 key_form="[0-9]{4}-[0-9]{2}-[0-9]{2}/${id_form}[.]json"
-# Exactly what the service writes (part 02, section 14.3).
-entry_form='\{("vaultId":"('$id_form')",)?"targetType":"([A-Z_]+)","(targetId|sub)":"('$id_form')","at":"([0-9TZ:.-]+)"\}'
+# Exactly what the service writes (part 02, section 14.3). For one other file it refuses the whole list.
+at_form='"at":"([0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,9})?Z)"'
+record_entry='\{"vaultId":"('$id_form')","targetType":"(DOCUMENT|UPLOAD|UNLOCK_METHOD)","targetId":"('$id_form')",'$at_form'\}'
+account_entry='\{("vaultId":"('$id_form')",)?"targetType":"ACCOUNT","sub":"('$id_form')",'$at_form'\}'
 
 # Writes the list /tmp/<name>-list, and the keys of what is no good entry into /tmp/<name>-bad. Returns 1 when the
 # storage gives no good answer: this is never an empty list.
@@ -29,8 +31,9 @@ read_list() { # bucket with its remote, name
       FNR == 2 { text = text " more lines" }
       END { if (name) print name " " text }' <"/tmp/$2-keys") >"/tmp/$2-lines"
   fi
-  sed -nE "s#^($key_form) $entry_form\$#\\1 \\4 \\3- \\6 \\7#p" "/tmp/$2-lines" |
-    sed -E 's/ ([0-9a-f-]{36})- / \1 /' | LC_ALL=C sort >"/tmp/$2-list"
+  sed -nE -e "s#^($key_form) $record_entry\$#\\1 \\3 \\2 \\4 \\5#p" \
+    -e "s#^($key_form) $account_entry\$#\\1 ACCOUNT \\3 \\4 \\5#p" "/tmp/$2-lines" |
+    sed 's/ ACCOUNT  / ACCOUNT - /' | LC_ALL=C sort >"/tmp/$2-list"
   cut -d ' ' -f 1 "/tmp/$2-list" | LC_ALL=C sort | LC_ALL=C comm -13 - \
     <(sed 's/^[0-9]*;//' "/tmp/$2-names" | LC_ALL=C sort) >"/tmp/$2-bad"
   rm -rf "$files" "/tmp/$2-lines"
@@ -63,9 +66,11 @@ why_not_old() {
   fi
 }
 
-# Each record that was deleted after the last copy is only in this list.
+# Each record that was deleted after the last copy is only in this list. Nobody can say when this copy was: a run with
+# good dumps can have failed before it copied the list, and only the lost bucket knows the last good run. But a record
+# that was deleted before the restored run is not in its rows. So this time is never too late.
 read_live() {
-  local reason last
+  local reason
   live=yes
   reason=$(why_not_old)
   if [[ -z $reason ]]; then read_list "old:$DOCVAULT_OLD_S3_BUCKET_CONTROL" live || reason=not_reached; fi
@@ -77,36 +82,61 @@ read_live() {
   : >/tmp/live-list
   : >/tmp/live-bad
   echo "live $reason"
-  read_runs
-  last=$(newest_run)
-  ask no_live_list "each record that was deleted after ${last:-an unknown time} comes back"
+  ask no_live_list "each record that was deleted after $(run_time "$(field run)") can come back"
 }
 
-# The same ID with another time is normal: each new try of a deletion writes its entry again. Each other difference
-# says that somebody changed one of the two.
+# An ID is the one of a task, so it names one record. The same entry with another time is normal: each new try of a
+# deletion writes it again. Another target says that somebody changed a list, and a false entry deletes a good
+# record for ever. So a live entry with another target than the copied one is left out, on each day ("changed").
+# When one list alone names two targets, nobody knows the true one, and none of them is taken ("unclear").
+join_lists() {
+  local name
+  for name in all changed unclear only-live copied-taken live-taken; do : >"/tmp/$name"; done
+  awk '
+    { id = $1; sub(".*/", "", id); what = $2 " " $3 " " $4 }
+    { from = FILENAME == "/tmp/copied-list" ? "copied" : "live" }
+    from == "copied" { there[$1] = what }
+    from == "live" && there[$1] == what { next }
+    !(id in first) { first[id] = what; list[id] = from }
+    first[id] != what && list[id] == from { unclear[id] }
+    { key[NR] = $1; type[NR] = $2; ids[NR] = id; named[NR] = what; lists[NR] = from; line[NR] = $0 }
+    END {
+      for (i = 1; i <= NR; i++) {
+        if (!(i in key)) continue
+        shown = "deleted/" key[i] " " type[i]
+        if (ids[i] in unclear) print "unclear " shown >"/tmp/unclear"
+        else if (named[i] != first[ids[i]]) print "changed " shown >"/tmp/changed"
+        else {
+          print line[i] >"/tmp/all"
+          print key[i] >("/tmp/" lists[i] "-taken")
+          if (lists[i] == "live") print "only_live " shown >"/tmp/only-live"
+        }
+      }
+    }' /tmp/copied-list /tmp/live-list || fail list_failed
+  LC_ALL=C sort -o /tmp/all /tmp/all
+}
+
 compare_lists() {
-  local bad changed
-  cut -d ' ' -f 1 /tmp/copied-list >/tmp/copied-keys
-  awk 'FILENAME == "/tmp/copied-keys" { copied[$1]; next } !($1 in copied)' /tmp/copied-keys /tmp/live-list >/tmp/only-live
-  awk '{ id = $1; sub(".*/", "", id); what = $2 " " $3 " " $4 }
-    !(id in first) { first[id] = what; next }
-    first[id] != what { print "changed deleted/" $1 " " $2 }' /tmp/copied-list /tmp/live-list >/tmp/changed
-  cat /tmp/copied-list /tmp/only-live | LC_ALL=C sort >/tmp/all
-  sed -E 's/^([^ ]+) ([^ ]+) .*/only_live deleted\/\1 \2/' /tmp/only-live
-  cat /tmp/changed
+  local bad changed unclear
+  join_lists
+  cat /tmp/only-live /tmp/changed /tmp/unclear
   sed -nE 's/^([^ ]+) ACCOUNT .*/account deleted\/\1 deletes the whole vault and its login/p' /tmp/all
   cat /tmp/copied-bad /tmp/live-bad | LC_ALL=C sort -u | LC_ALL=C sed 's/[^ -~]/?/g; s/^/not_valid deleted\//' | tee /tmp/bad
   echo "entries $(wc -l </tmp/all) only_live $(wc -l </tmp/only-live)"
   changed=$(wc -l </tmp/changed)
   [[ $changed == 0 ]] ||
-    ask "entries_changed_$changed" "the two lists name another target. The copied entry stays"
+    ask "entries_changed_$changed" "the live list names another target. The copied entry counts, and these are left out"
+  unclear=$(wc -l </tmp/unclear)
+  [[ $unclear == 0 ]] ||
+    ask "entries_unclear_$unclear" "one list names two targets under one ID. None of them is taken, and a deleted one comes back"
   bad=$(wc -l </tmp/bad)
   [[ $bad == 0 ]] || ask "entries_left_out_$bad" "these files are no good entries, and their records come back"
 }
 
-# An entry leaves the live list after L73. When the last copy is older, it can be in neither place.
+# An entry leaves the live list after L73. When the last copy is older, it can be in neither place. A run that is newer
+# than the last copy failed, or it is the one of another bucket: people used that one last, and it has their deletions.
 check_last_copy() {
-  local ended age limit=${DOCVAULT_DELETE_LIST_DAYS:-40}
+  local ended age newest limit=${DOCVAULT_DELETE_LIST_DAYS:-40}
   [[ -n $live ]] || return 0
   ended=$(rclone cat "old:$DOCVAULT_OLD_S3_BUCKET_CONTROL/ops/backup-status.json" 2>/dev/null |
     sed -nE 's/^\{"kind":"objects","endedAt":"([0-9-]{10})T([0-9:]{8})Z".*/\1 \2/p') || true
@@ -117,6 +147,11 @@ check_last_copy() {
   age=$((($(date -u +%s) - $(seconds_of "$ended")) / day))
   echo "last copy $ended, $age days ago"
   if ((age >= limit - 1)); then ask last_copy_old "an entry can be older than $limit days and in neither place"; fi
+  read_runs
+  newest=$(newest_run)
+  if [[ -n $newest ]] && (($(run_seconds "$newest") > $(seconds_of "$ended"))); then
+    ask newer_run "$newest began after the last copy. It failed, or people last used another bucket than this old one"
+  fi
 }
 
 # A dump that somebody kept longer than the entries live has records whose entries are gone by age, in both places.
@@ -190,12 +225,11 @@ check_new_list() {
 
 write_list() {
   if [[ -z $(field control) ]]; then set_field control "$DOCVAULT_S3_BUCKET_CONTROL"; fi
-  if [[ -s /tmp/copied-keys ]]; then
-    copy_named "backup:$DOCVAULT_BACKUP_S3_BUCKET_CONTROL/deleted/" control deleted/ </tmp/copied-keys || fail copy_failed
+  if [[ -s /tmp/copied-taken ]]; then
+    copy_named "backup:$DOCVAULT_BACKUP_S3_BUCKET_CONTROL/deleted/" control deleted/ </tmp/copied-taken || fail copy_failed
   fi
-  if [[ -s /tmp/only-live ]]; then
-    cut -d ' ' -f 1 /tmp/only-live |
-      copy_named "old:$DOCVAULT_OLD_S3_BUCKET_CONTROL/deleted/" control deleted/ || fail copy_failed
+  if [[ -s /tmp/live-taken ]]; then
+    copy_named "old:$DOCVAULT_OLD_S3_BUCKET_CONTROL/deleted/" control deleted/ </tmp/live-taken || fail copy_failed
   fi
   read_list "new:$DOCVAULT_S3_BUCKET_CONTROL" new || fail bucket_not_reached control
   cmp -s /tmp/new-list /tmp/all || fail copy_failed

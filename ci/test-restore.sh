@@ -19,7 +19,7 @@ red=0
 clean_up() {
   docker rm --force --volumes "$dump_name" >/dev/null 2>&1 || true
   if [[ -f $local/.env ]]; then docker compose --profile '*' down --volumes >/dev/null 2>&1 || true; fi
-  docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" >/dev/null 2>&1 || true
+  docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" "${COMPOSE_PROJECT_NAME}_postgres-data-1" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 

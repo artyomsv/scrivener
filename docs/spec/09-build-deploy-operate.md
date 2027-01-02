@@ -1500,7 +1500,7 @@ Runbook [R03](../runbooks/R03-restore.md) has the commands, the answers and what
 
 | Step | Action | Who |
 |---|---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 2, step 2). Nobody can log in. Write down the name of the bucket `control` with which people last used the service (`docvault.storage.buckets.control`). This is the **old live bucket**: step 5 changes the settings, and step 7 needs its delete list. **After a restore that was not finished, the settings name the bucket of that try, and not the old live one** | Person |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 2, step 2). Nobody can log in. Write down the name of the bucket `control` with which people last used the service (`docvault.storage.buckets.control`). This is the **old live bucket**: step 5 changes the settings, and step 7 needs its delete list. **After a restore that was not finished, the settings name the bucket of that try, and not the old live one. After a restore that people have used, it is the other way round:** the bucket in the settings has their newest deletions, and it is the old live one | Person |
 | 2 | Make an empty database server, and **new** buckets for `vault` and `control`. Write their names into the settings. Run `db-init` (roles are not in a dump) | Person |
 | 3 | Open the dumps with the offline backup key, on the restore machine, as a stream | `restore.sh database` |
 | 4 | Load `keycloak`, then `docvault`, both from the **same** run | `restore.sh database` |
@@ -1531,7 +1531,9 @@ In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod tha
 
 **Step 2, always new buckets.** A copy back into the old bucket could hide what is missing. In the local stack the names stand in `.env`, and the rights of the S3 keys follow these names.
 
-**Step 5, only files with a row in `STORED`.** A file without a row has no key any more, so nobody can open it. It can be a document that a person deleted, so it must not come back either. The script compares the number and the size of each file with its row. A missing file is named by its random ID and needs the yes of the owner. The bucket `corpus` is not restored yet: no service reads or writes it. This comes with the corpus.
+**A try that nobody finished** leaves a volume and two buckets with the restored data, also with records that people had deleted. So their names are noted too, and they go with the old data, at most 35 days later (NFR-55).
+
+**Step 5, only files with a row in `STORED`.** A file without a row has no key any more, so nobody can open it. It can be a document that a person deleted, so it must not come back either. The script compares the number and the size of each file with its row. A file with a wrong size in the new bucket is no loss when the backup has the good one (`new_file_damaged`): the script never replaces a file, so a person deletes it. A missing file is named by its random ID and needs the yes of the owner. The bucket `corpus` is not restored yet: no service reads or writes it. This comes with the corpus.
 
 **Step 6, a backup from before `V20`:** run `migrate` **before** `after-restore.sql`. Without the column `restored_at` nothing would say that the delete list must be read, so the script stops with `migrate_first`.
 
@@ -1546,7 +1548,7 @@ In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod tha
 **A gap stays when the old database does not answer.** Nobody can see which records are in it. So tell the users the time from which it counts, and ask them to look at what they deleted since then:
 
 - With the live list: about one minute before the fault. Also each record that was deleted while S3 or the bucket `control` was away (`deletion_run_failed` or `storage_away` in the log).
-- Without the live list: all the time since the start of the last good backup, so up to 24 hours, or longer when a backup failed.
+- Without the live list: all the time since the start of the **restored** run. The script says this time (`no_live_list`). A record that was deleted before is not in the restored rows, so it cannot come back. A newer time would be a guess: a run with good dumps can have failed before it copied the list (`copy_failed`, `list_failed`, `stop_not_read`), its files look complete, and only the lost bucket knows the last good run.
 
 **Step 6, `mark-storage`** (rules: 02, section 12.4). It comes after the files and before the delete list. So for `vault` its `count` is the number of files that step 5 copied, and for `control` it is 0. Another number has a reason that a person must find before `--real`.
 
@@ -1554,7 +1556,9 @@ In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod tha
 
 **Step 7, both lists.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice.
 
-- A copied entry stays. If the live file with the same key differs only in `at`, this is normal: each new try of a deletion writes its entry again with a new time. Any other difference is the question `entries_changed_<n>`. The script compares the ID of an entry, so it also finds the same ID on another day.
+- A copied entry stays. If the live file with the same key differs only in `at`, this is normal: each new try of a deletion writes its entry again with a new time. On the next day it even adds a second file with the same ID. But an ID is the one of a task, so it names one record. A live entry with this ID and another target, on the same or on another day, is the question `entries_changed_<n>`. **After the yes it is left out:** a false entry deletes a good record for ever, and a missing one only brings a deleted record back, which a person can delete again.
+- When one list alone names two targets under one ID, nobody knows the true one. After the yes to `entries_unclear_<n>` none of them is taken. If the old database answers, it names the true one (`deletions_not_listed_<n>`).
+- A file that the service would refuse (02, section 14.3) is no entry: a strange name or form, or a `targetType` that it cannot delete. After the yes to `entries_left_out_<n>` it stays away. Else the service would refuse the whole list.
 - Entries that are only in the live list are shown. They are newer than the last backup, or false: a false entry deletes a record for ever (R06).
 - **An entry `ACCOUNT` deletes the whole vault of a user and the login,** also the papers that have no entry of their own.
 - `withoutTarget` of `confirm-delete-list` needs nothing, with one exception: for an `ACCOUNT` the service deletes the login at Keycloak all the same, if the restored Keycloak has it. So `count` in `after_restore_planned` can be higher than the sum of `withTarget`.
@@ -1575,7 +1579,7 @@ In a cluster the script, `mark-storage` and `confirm-delete-list` need a pod tha
 2. `installation.json` is in it, with `"bucket":"control"`.
 3. The `installationId` in this file is **not** the one of the restored database, which `mark-storage` shows.
 
-The script looks at these three. If one is not true, it says why (`live no_marker`, `other_bucket`, `new_marker` or `not_reached`) and asks `no_live_list`. What it cannot see is a bucket of an earlier restore: that one has all three signs. So the name in the notes counts.
+The script looks at these three. If one is not true, it says why (`live no_marker`, `other_bucket`, `new_marker` or `not_reached`) and asks `no_live_list`. What they do not show is a bucket that is too old: after a restore that people used, the bucket of before still has all three signs, and the deletions since then are only in the newer one. So the name in the notes counts. One more sign helps: a run at the backup place that began after `endedAt` of `objects` in this bucket. It failed, or it belongs to a newer bucket, and the script asks (`newer_run`). Without a backup since then nothing shows it.
 
 - **The note is missing:** the name is in the saved copy of the settings (section 20.1). Or it is the bucket whose `ops/backup-status.json` has the newest `endedAt`.
 - **A restore into the same server and the same database can keep the ID** (02, section 12.4). Then the third sign is false for the right bucket. The steps above take a new server, so this does not happen. Who takes the old one sets `made_for` to empty first.

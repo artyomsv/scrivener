@@ -74,7 +74,8 @@ start_dump() { # as for launch_dump
 
 # Where the marker is while the job stands still: "memory" is a folder in memory, "open" a file that
 # has no name any more, "disk" a file of Docker that changed since the start: volumes, layers and
-# logs. Only the volume of PostgreSQL may hold it: "postgres_volume", after a restore another one. The names of these files are then in dump-found.
+# logs. The names of these files are then in dump-found. Only the volume of PostgreSQL may hold the marker:
+# "postgres_volume", because it is another one after a restore.
 dump_traces() {
   local first ids id docker_folder postgres_folder folder
   first=$(docker inspect -f '{{.State.Pid}}' "$dump_name")

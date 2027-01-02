@@ -260,6 +260,12 @@ exec /usr/bin/rclone "$@"')
   same "objects: it stops before the deleted file" "copy_failed exit 1" "$(run_restore -v "$tool" -- objects --real)"
   same "objects: the next start takes only the file from removed/" "exit 0 files from removed/$(removed_day)/vault/ 1" \
     "$(run_restore -- objects --real) $(answer '^files from')"
+  echo TEST | storage rcat "s3:vault-2/o/$kept"
+  same "objects: a damaged file in the new bucket is no loss, because the backup has it" \
+    "new_file_damaged exit 1 damaged_here o/$kept" "$(run_restore -- objects --real) $(answer '^(damaged|wrong|stop)')"
+  storage deletefile "s3:vault-2/o/$kept" </dev/null
+  same "objects: without the damaged file it takes the good one" "exit 0 files from current/vault/ 1" \
+    "$(run_restore -- objects --real) $(answer '^files from')"
   same "objects: all files of the rows are there, also the deleted one" "$(rows_of_files)" \
     "$(storage lsf -R --files-only s3:vault-2/ </dev/null | LC_ALL=C sort | xargs)"
   same "objects: the file of the deleted document is one of them" 1 "$(rows_of_files | grep -c "o/$early")"
@@ -291,9 +297,14 @@ test_lists_stop() {
   service mark-storage --real
   same "lists: without the copied list it stops" "no_copied_list exit 1" \
     "$(run_restore -e DOCVAULT_BACKUP_S3_BUCKET_CONTROL=test-none -- lists --real)"
-  same "lists: without the live list it stops and says since when" \
-    "no_live_list deletions_not_listed_2 exit 1 stop no_live_list: each record that was deleted after $second comes back" \
+  # As after a second run that ended with copy_failed: it has good dumps and never copied the list.
+  storage move "$copied_entries/" s3:backup/TEST-deleted/ </dev/null
+  same "lists: without the live list it says a time that is true, also when the newest run did not copy the list" \
+    "no_live_list deletions_not_listed_4 exit 1 stop no_live_list: each record that was deleted after $(time_of_first ' ' ' UTC') can come back" \
     "$(run_restore -e DOCVAULT_OLD_S3_BUCKET_CONTROL=test-none -- lists --real) $(answer '^stop no_live')"
+  storage move s3:backup/TEST-deleted/ "$copied_entries/" </dev/null
+  same "lists: without the live list it stops" "no_live_list deletions_not_listed_2 exit 1" \
+    "$(run_restore -e DOCVAULT_OLD_S3_BUCKET_CONTROL=test-none -- lists --real)"
   same "lists: the old database still names the document" "note DOCUMENT target $(noted late) vault $(noted vault)" \
     "$(answer '^note DOCUMENT')"
   early=$(noted early)
@@ -302,6 +313,8 @@ test_lists_stop() {
   printf '%s' "${text/$early/00000000-0000-4000-8000-000000000000}" | storage rcat "$live_entries/$entry"
   same "lists: a live entry with another target stops" "entries_changed_1 exit 1 changed deleted/$entry DOCUMENT" \
     "$(run_restore -- lists --real) $(answer '^changed')"
+  same "R06: the comparison by hand names this entry" "* $entry" \
+    "$(storage check "$copied_entries/" "$live_entries/" --combined - </dev/null | grep '^[*]')"
   # The same false entry in both lists: only the old database knows it.
   storage copyto "$copied_entries/$entry" s3:backup/TEST-entry </dev/null
   storage copyto --ignore-times "$live_entries/$entry" "$copied_entries/$entry" </dev/null
@@ -315,12 +328,26 @@ test_lists_stop() {
   same "lists: nothing was written so far" "installation.json" "$(storage lsf -R s3:control-2/ </dev/null | xargs)"
 }
 
+# The start of the first run
+time_of_first() { # between the day and the time, what comes after the minute
+  echo "${first:0:4}-${first:4:2}-${first:6:2}$1${first:9:2}:${first:11:2}$2"
+}
+
+last_copy_was() { # time
+  storage cat s3:backup/TEST-status </dev/null | sed -E "s/(\"kind\":\"objects\",\"endedAt\":\")[^\"]+/\\1$1/" >"$work/status"
+  storage rcat s3:control/ops/backup-status.json <"$work/status"
+}
+
 test_last_copy() {
   local status=s3:control/ops/backup-status.json
   storage copyto "$status" s3:backup/TEST-status </dev/null
-  storage cat "$status" </dev/null | sed -E 's/("kind":"objects","endedAt":")[^"]+/\11970-01-01T00:00:00Z/' >"$work/status"
-  storage rcat "$status" <"$work/status"
-  same "lists: an old last copy stops" "last_copy_old exit 1" "$(run_restore -- lists --real)"
+  last_copy_was 1970-01-01T00:00:00Z
+  same "lists: an old last copy stops" "last_copy_old newer_run exit 1" "$(run_restore -- lists --real)"
+  # So it is when people used a restored app and its backup ran: the old bucket is not the last one any more.
+  last_copy_was "$(time_of_first T ":${first:13:2}Z")"
+  same "lists: an old bucket that does not know the newest backup stops" \
+    "newer_run exit 1 stop newer_run: $second began after the last copy. It failed, or people last used another bucket than this old one" \
+    "$(run_restore -- lists --real) $(answer '^stop')"
   storage deletefile "$status" </dev/null
   same "lists: an unknown last copy stops" "last_copy_unknown exit 1" "$(run_restore -- lists --real)"
   storage moveto s3:backup/TEST-status "$status" </dev/null
@@ -342,8 +369,24 @@ test_shown_entries() {
   storage deletefile "$live_entries/1970-01-01/$name.json" </dev/null
 }
 
+# What nobody may write into the new bucket, also after the yes of the owner. The last three make the service refuse
+# the whole list.
+plant_false_entries() { # ID of the kept document
+  local early entry text none=00000000-0000-4000-8000-000000000000 name=00000000-0000-4000-8000-00000000000
+  early=$(noted early)
+  entry=$(entry_of "$copied_entries" "$early")
+  text=$(storage cat "$copied_entries/$entry" </dev/null)
+  printf '%s' "${text/$early/$1}" | storage rcat "$live_entries/1970-01-02/${entry#*/}"
+  printf '%s' "${text/$early/$1}" | storage rcat "$live_entries/1970-01-02/${name}2.json"
+  printf '%s' "${text/$early/$none}" | storage rcat "$live_entries/1970-01-03/${name}2.json"
+  printf '%s' "${text/DOCUMENT/PERIOD}" | storage rcat "$live_entries/1970-01-03/${name}3.json"
+  sed -E 's/"vaultId":"[^"]+",//' <<<"$text" | tr -d '\n' | storage rcat "$live_entries/1970-01-03/${name}4.json"
+  sed -E 's/"at":"[^"]+"/"at":"1970-13-01T00:00:00Z"/' <<<"$text" | tr -d '\n' |
+    storage rcat "$live_entries/1970-01-03/${name}5.json"
+}
+
 test_lists() {
-  local tool
+  local tool all false_entries=(--accept entries_changed_1 --accept entries_unclear_2 --accept entries_left_out_3)
   same "lists: the old database starts" yes "$(up postgres-old)"
   test_lists_stop
   test_last_copy
@@ -354,10 +397,18 @@ test_lists() {
   same "finish: before the lists" "lists_not_done exit 1" "$(run_restore -- finish --real)"
   tool=$(planted_tool rclone 'case "$*" in *"old:control/deleted/ new:"*) exit 1 ;; esac
 exec /usr/bin/rclone "$@"')
-  same "lists: it stops before the live entries" "copy_failed exit 1" "$(run_restore -v "$tool" -- lists --real)"
-  same "lists: the next start ends" "exit 0" "$(run_restore -- lists --real)"
-  same "lists: the new bucket has all entries of both lists" \
-    "$({ storage lsf -R --files-only "$live_entries/" && storage lsf -R --files-only "$copied_entries/"; } </dev/null | LC_ALL=C sort -u | xargs)" \
+  all=$({ storage lsf -R --files-only "$live_entries/" && storage lsf -R --files-only "$copied_entries/"; } </dev/null |
+    LC_ALL=C sort -u | xargs)
+  plant_false_entries "$(noted kept)"
+  same "lists: the same ID on another day, two targets in one list and bad entries stop" \
+    "entries_changed_1 entries_unclear_2 entries_left_out_3 exit 1 changed 1 not_valid 3 unclear 2" \
+    "$(run_restore -- lists --real) $(grep -oE '^(changed|unclear|not_valid) ' "$work/answer" | LC_ALL=C sort | uniq -c | awk '{ print $2, $1 }' | xargs)"
+  same "lists: it stops before the live entries" "copy_failed exit 1" \
+    "$(run_restore -v "$tool" -- lists --real "${false_entries[@]}")"
+  same "lists: the next start ends" "exit 0" "$(run_restore -- lists --real "${false_entries[@]}")"
+  storage purge "$live_entries/1970-01-02" </dev/null
+  storage purge "$live_entries/1970-01-03" </dev/null
+  same "lists: the new bucket has all good entries of both lists, and no false one after the yes" "$all" \
     "$(storage lsf -R --files-only s3:control-2/deleted/ </dev/null | LC_ALL=C sort | xargs)"
 }
 
@@ -371,6 +422,7 @@ confirm_list() {
 test_restore() {
   first=$(noted first)
   second=$(noted second)
+  same "R03 has each code of the script" "" "$(test_codes | xargs)"
   new_storages
   test_look
   test_dumps_are_refused
@@ -391,15 +443,45 @@ test_restore() {
   same "the service starts again" yes "$(up web)"
 }
 
+# Each code of the script has its row in the runbook.
+test_codes() {
+  local code
+  for code in $(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u); do
+    grep -qF "\`$code" "$root/docs/runbooks/R03-restore.md" || echo "$code"
+  done
+}
+
+# The block of commands in R03 that has this text
+commands_of_runbook() { # text
+  awk -v text="$1" '/^ *```/ { if (inside && index(block, text)) printf "%s", block; inside = !inside; block = ""; next }
+    inside { block = block $0 "\n" }' "$root/docs/runbooks/R03-restore.md"
+}
+
+# R03, section 10: the old data goes at the end, and the places of a try that nobody finished. One name is wrong here:
+# the bucket of now.
+delete_old_places() {
+  docker compose run --rm -T -e DOCVAULT_S3_BUCKET_VAULT=vault-1 -e DOCVAULT_S3_BUCKET_CONTROL=control-1 db-init \
+    >/dev/null 2>&1 </dev/null
+  storage rcat s3:vault-1/o/TEST-left <<<TEST
+  docker volume create "${COMPOSE_PROJECT_NAME}_postgres-data-1" >/dev/null
+  commands_of_runbook 'docker volume rm' | sed -E "s/docvault_/${COMPOSE_PROJECT_NAME}_/g
+    s/OLD_BUCKETS=.*/OLD_BUCKETS='vault control vault-1 control-1 vault-2'/
+    s/OLD_VOLUMES=.*/OLD_VOLUMES='postgres-data postgres-data-1'/" >"$work/delete-old"
+  (
+    stack() { docker compose "$@"; }
+    cd "$work"
+    # shellcheck source=/dev/null
+    . "$work/delete-old"
+  ) >"$work/deleted" 2>&1 || cat "$work/deleted" >&2
+}
+
 test_next_backup() {
-  local code=0 name
+  local code=0
   docker compose run --rm -T backup >"$work/backup" 2>&1 </dev/null || code=$?
   same "the next backup of the restored stack ends well" 0 "$code"
   [[ $code -eq 0 ]] || cat "$work/backup"
-  # R03, section 10: the old data goes at the end.
-  for name in vault control; do storage purge "s3:$name" </dev/null || true; done
-  docker compose rm --force --stop postgres-old >/dev/null 2>&1
-  docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" >/dev/null || true
-  same "the old buckets and the old volume can be deleted" "backup-control/ backup/ control-2/ corpus/ vault-2/ 0" \
-    "$(storage lsf s3: </dev/null | LC_ALL=C sort | xargs) $(docker volume ls --quiet --filter "name=^${COMPOSE_PROJECT_NAME}_postgres-data\$" | wc -l)"
+  delete_old_places
+  same "the commands of R03 delete the places of before and of a try that nobody finished, and keep the bucket of now" \
+    "backup-control/ backup/ control-2/ corpus/ vault-2/ ${COMPOSE_PROJECT_NAME}_$postgres_volume" \
+    "$(storage lsf s3: </dev/null | LC_ALL=C sort | xargs) $(docker volume ls --quiet --filter "name=^${COMPOSE_PROJECT_NAME}_postgres-data" | xargs)"
 }

@@ -66,7 +66,7 @@ A secret in a Git commit, a log or a chat has leaked, also when you deleted it a
 | Passwords `docvault_app`, `docvault_worker` | `docvault_app`: read the readable fields, change or delete rows of all users. `docvault_worker`: only the columns for background work | A |
 | Password `docvault_logclean` | See the times in the access log, and delete lines that are older than 12 months | A |
 | Passwords `docvault_backup`, `keycloak_backup` | `docvault_backup`: read all rows of all tables of `docvault`. `keycloak_backup`: read all rows of Keycloak, with the logins. The content of vaults stays locked | A. If Keycloak was read: also D, F for all three clients, and C |
-| S3 key "app" | Load all locked files. Replace or delete them, and change the delete list in the bucket `control` | E. Then compare the objects and the delete list with the backup |
+| S3 key "app" | Load all locked files. Replace or delete them, and change the delete list in the bucket `control` | E. Then compare the objects with the backup, and the two delete lists (section 7) |
 | S3 key "admin" | The same, and delete the buckets. Only in the local stack | E |
 | S3 key "backup" | Load and delete the locked backups, and write false files to the backup place | Local: E. Other stages: a new key at the backup place. Then a new backup, and a restore test before you trust it |
 | S3 key "backup_read" | Load all locked files and the delete list. Change nothing | E |
@@ -194,3 +194,39 @@ Never ask a user for the vault code or the recovery key, also not "to check it".
 4. Correct this page.
 
 Once a year: the exercise T-MAN-04, from an alarm to the draft of the report. First one: [E31-28](https://github.com/artyomsv/scrivener/issues/700).
+
+## 7. Compare the two delete lists
+
+A false entry in the bucket `control` deletes a good record after the next restore. The backup place has a copy of the list. Do this after a theft of the S3 key `app`, or when [R03](R03-restore.md) sends you here. CI runs only the command of step 1. `storage` is the command of [R02, section 6](R02-backup-failed.md#6-commands-for-a-person-on-the-local-stack). During a restore, put the **old** name of the bucket (R03, section 2) in the place of `control`.
+
+1. Compare. An error at the end only says that there are differences:
+
+   ```bash
+   storage check s3:backup-control/deleted/ s3:control/deleted/ --combined - </dev/null
+   ```
+
+   | Line | It means |
+   |---|---|
+   | `= <file>` | The same in both. It can still be false in both: step 3 finds this |
+   | `+ <file>` | Only in the copy. Normal only for an entry of about 40 days. Else somebody deleted it in the live bucket. The restore takes it from the copy |
+   | `- <file>` | Only in the live list. Normal after the last backup. Else look at it as in step 2 |
+   | `* <file>` | Different. Look at it as in step 2 |
+
+2. Show the file in both places. The name of the file is an ID. Is only `at` another time? Then all is right. Another `targetId`, `vaultId`, `sub` or `targetType`: one of the two is false.
+
+   ```bash
+   storage cat s3:backup-control/deleted/<file> </dev/null
+   storage cat s3:control/deleted/<file> </dev/null
+   ```
+
+3. Find out which one is true. The old database knows it: the ID is the one of its task. During a restore, with the old database of R03, section 7, and the command `stack` of R03, section 1:
+
+   ```bash
+   stack exec -T postgres-old bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -At \
+     "host=postgres.localhost hostaddr=127.0.0.1 user=postgres dbname=docvault sslmode=verify-full sslrootcert=/run/secrets/tls_ca"' \
+     <<<"SELECT target_type, vault_id, coalesce(target_id::text, sub), state FROM vault.deletion_task WHERE id = '<ID>'"
+   ```
+
+   No line: the task is older than 30 days, or the account of its user is deleted. Or the entry was never one of ours. The access log has the times of the deletions. You cannot find it out? Treat the entry as false, and tell the owner that its record can come back.
+4. Write the whole text of a false entry and its time into your notes. Then delete exactly this file, with all versions, in each bucket that has it: `storage deletefile s3:control/deleted/<file> </dev/null`. **A wrong deletion here brings a deleted record back, and a false entry that stays deletes a good one for ever.** So two persons look, if you have them.
+5. During a restore: start `restore lists` again, and look.
