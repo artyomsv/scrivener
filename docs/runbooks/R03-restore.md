@@ -247,7 +247,7 @@ People deleted things after this backup. This list says which ones, so that they
    Good: the first command ends without a fault, and the log has `after_restore_ended`. The deleted records are gone now. `after_restore_waits` in the last line: [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits).
 
    **From now on never start the parts `database`, `objects` and `lists` again.** The script refuses it too.
-2. Look at the result. This writes nothing:
+2. Wait two minutes, then look at the result. This writes nothing. `deletions_open` is normal in the first minutes: the app deletes the files of the deleted documents in a second round, one minute after the first.
 
    ```bash
    check </dev/null
