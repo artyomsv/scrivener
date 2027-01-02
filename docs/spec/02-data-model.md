@@ -1996,6 +1996,7 @@ The service does this for each target of the list:
 
 - Only the ready path says no. In a cluster no browser reaches the service then. In the local stack, `web` starts only after the service is ready, but a `web` that runs already sends requests to it. So `web` must stay stopped until the service is ready (part 09, section 21, step 1).
 - A record whose entry is missing stays (14.1). Part 09, section 21, steps 1 and 9 is for these.
+- A version from before `V20` does not know the mark and would start at once. So nobody starts an older version in a restored database.
 - A normal start does not look for an entry whose target is still there. The alarm for it is not built yet (artyomsv/scrivener#324).
 
 ### 14.4 Retention

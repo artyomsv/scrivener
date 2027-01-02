@@ -1,6 +1,7 @@
 package docvault.service;
 
 import docvault.service.db.Migrate;
+import docvault.service.deletion.ConfirmDeleteList;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
@@ -16,7 +17,8 @@ import java.util.List;
 
 /**
  * Without a word it starts the service. The word "migrate" starts only the migrations,
- * "mark-storage" looks at the buckets, and "release-garbage" ends a stop.
+ * "mark-storage" looks at the buckets, "release-garbage" ends a stop, and "confirm-delete-list" says
+ * yes to the delete list after a restore.
  */
 @QuarkusMain
 public class Main {
@@ -32,6 +34,9 @@ public class Main {
         } else if (words[0].equals("release-garbage")) {
             List<String> number = List.of(words).subList(1, words.length);
             System.exit(ReleaseGarbage.run(System.getenv(), number));
+        } else if (words[0].equals("confirm-delete-list")) {
+            List<String> wish = List.of(words).subList(1, words.length);
+            System.exit(ConfirmDeleteList.run(System.getenv(), wish));
         } else {
             SafeLog.error(
                     LogEvent.START_REFUSED,

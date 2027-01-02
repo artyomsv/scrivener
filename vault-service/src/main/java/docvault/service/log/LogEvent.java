@@ -78,6 +78,26 @@ public enum LogEvent {
 
     OBJECT_GARBAGE_RELEASE_FAILED,
 
+    /** The four of the command "confirm-delete-list". One entry has its target in this database. */
+    DELETE_LIST_TARGET,
+
+    /** The numbers of one type, and at the end those of the whole list. */
+    DELETE_LIST_SEEN,
+
+    DELETE_LIST_CONFIRMED,
+    DELETE_LIST_REFUSED,
+
+    /** The database is a restored one, and the service is not ready, with the reason. */
+    AFTER_RESTORE_WAITS,
+
+    /** The number of records that the service deletes again. */
+    AFTER_RESTORE_PLANNED,
+
+    /** So many targets of this type are there again, and the service cannot delete them yet. */
+    AFTER_RESTORE_LEFT_OUT,
+
+    AFTER_RESTORE_ENDED,
+
     /** A person came back from Keycloak and is not logged in, with the reason. */
     LOGIN_REFUSED,
 

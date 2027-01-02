@@ -24,7 +24,10 @@ public record CodeField(Name name, Enum<?> code) implements Field {
         MARKER_BUCKET("markerBucket"),
 
         /** The kind of a file that was written for another bucket. */
-        OTHER_FILES("otherFiles");
+        OTHER_FILES("otherFiles"),
+
+        /** What an entry of the delete list deletes. */
+        TARGET_TYPE("targetType");
 
         private final String key;
 

@@ -1,5 +1,6 @@
 package docvault.service.deletion.dao;
 
+import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import jakarta.inject.Singleton;
 import java.time.Instant;
@@ -24,6 +25,13 @@ public class AccountStepDao {
             "UPDATE vault.deletion_task SET step = 'LOCKED_OUT', state = 'RUNNING'"
                     + OF_MINE
                     + " AND step = 'NEW' AND state IN ('PLANNED', 'RUNNING') AND due_at <= now()";
+
+    /** After a request the user is CLOSING already, and then this touches no row. */
+    private static final String CLOSE_USER =
+            """
+            UPDATE vault.app_user SET state = 'CLOSING', updated_at = now()
+             WHERE sub = current_setting('docvault.sub') AND state <> 'CLOSING'
+            """;
 
     private static final String KEYS_GONE =
             "UPDATE vault.deletion_task SET step = 'KEYS'"
@@ -75,6 +83,11 @@ public class AccountStepDao {
     /** False when the task is cancelled, not due or already started. */
     public boolean lockOut(Tx tx, UUID task) {
         return change(tx, LOCK_OUT, task);
+    }
+
+    /** The user can log in and sees only that the account closes. */
+    public void closeUser(Tx tx) {
+        tx.update(CLOSE_USER, Binder.NONE);
     }
 
     /** False when another thread has done this step. */

@@ -10,7 +10,8 @@ public sealed interface Field
                 SqlField,
                 ProviderField,
                 PackField,
-                RecordField {
+                RecordField,
+                HashField {
 
     /** The name in the log. */
     String key();

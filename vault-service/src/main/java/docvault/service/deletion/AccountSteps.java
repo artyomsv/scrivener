@@ -95,6 +95,8 @@ class AccountSteps implements DeletionRun.Steps {
                     if (!steps.lockOut(tx, task.id())) {
                         return false;
                     }
+                    // After a restore nobody has asked, so the account is not closing yet.
+                    steps.closeUser(tx);
                     found.ifPresent(closed -> {
                         closing.close(tx, closed);
                         // The page of the account offers no cancel any more.

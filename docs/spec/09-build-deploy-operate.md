@@ -1609,6 +1609,7 @@ All other tables stay as they are: `vault.vault`, `vault.unlock_method`, `vault.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
 - The script is one transaction. A second run before step 8 stops the deletion of files without a row again, starts their wait again (02, section 12.3), takes back the yes to the delete list, and changes nothing more. It leaves out a table of a later version that does not exist yet, and it stops when the migration `V20` is missing. It stops when another role than a superuser runs it, or in another database.
 - **Never run it after step 8.** People can use the service then. The script would take back a deletion that somebody has just asked for, and it would end new consents.
+- **Never start a version of the service from before `V20` in a restored database.** It does not know the mark, so it starts and deletes nothing by the list.
 - **Never start the service without it.** Then a deletion that the person cancelled after the backup can delete all keys for ever. If the service has started already without the script, do not run it now: stop the service and begin again with the restore of the database (step 4).
 
 **Planned account deletions that were taken back.** The script prints only their number, for example `planned account deletions taken back: 1`. It names nobody.

@@ -19,6 +19,13 @@ public final class MemoryList implements DeleteList {
     public final Set<DeleteListFile> files = ConcurrentHashMap.newKeySet();
 
     public volatile Optional<StoreFault> fault = Optional.empty();
+
+    /** The keys of another form in the bucket. */
+    public volatile int otherKeys;
+
+    /** This file has more bytes than an entry can have. */
+    public volatile Optional<UUID> tooLarge = Optional.empty();
+
     public volatile Runnable before = () -> {};
     public volatile Runnable after = () -> {};
 
@@ -34,6 +41,9 @@ public final class MemoryList implements DeleteList {
     @Override
     public Optional<byte[]> read(LocalDate day, UUID name) {
         requireNoFault();
+        if (tooLarge.filter(name::equals).isPresent()) {
+            throw new ObjectStoreException(StoreFault.TOO_LARGE);
+        }
         return Optional.ofNullable(entries.get(name))
                 .map(entry -> entry.getBytes(StandardCharsets.UTF_8));
     }
@@ -53,6 +63,14 @@ public final class MemoryList implements DeleteList {
                 .sorted(Comparator.comparing(MemoryList::key))
                 .limit(max)
                 .toList();
+    }
+
+    @Override
+    public DeleteListNames names(int max) {
+        requireNoFault();
+        List<DeleteListFile> sorted =
+                files.stream().sorted(Comparator.comparing(MemoryList::key)).limit(max).toList();
+        return new DeleteListNames(sorted, otherKeys);
     }
 
     private static String key(DeleteListFile file) {
