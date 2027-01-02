@@ -36,6 +36,7 @@ final class VaultTable {
                             new Column("value", Kind.TEXT),
                             new Column("time_utc", Kind.TEXT),
                             new Column("record", Kind.TEXT),
+                            new Column("value_id", Kind.TEXT),
                             new Column("problem", Kind.TEXT)));
 
     private final List<byte[]> rows = new ArrayList<>();
@@ -105,33 +106,50 @@ final class VaultTable {
                                 key.number() == null ? null : key.number().toString(),
                                 key.createdAt(),
                                 key.id(),
+                                null,
                                 key.problem())));
     }
 
     private void add(NewerValue value) {
         UUID document = value.document();
         VaultWords words = VaultWords.ofNewer(value.property());
-        add(words, documents.get(document), value.value(), null, document);
+        String name = documents.get(document);
+        addNamed(words, name, value.value(), null, document, value.valueId());
     }
 
     private void add(SamePaper paper) {
         UUID first = paper.document();
         for (Copy copy : paper.copies()) {
-            add(
+            addNamed(
                     VaultWords.of(copy.decision()),
                     documents.get(copy.document()),
                     documents.getOrDefault(first, first.toString()),
                     copy.decidedAt(),
-                    copy.document());
+                    copy.document(),
+                    first.toString());
         }
     }
 
     private void add(VaultWords words, String name, String value, Instant time, UUID record) {
-        rows.add(TABLE.row(cells(words, name, value, time, record, null)));
+        addNamed(words, name, value, time, record, null);
+    }
+
+    /**
+     * @param valueId of the document, the person or the type whose name is the value. Two of them
+     *     can have the same name
+     */
+    private void addNamed(
+            VaultWords words,
+            String name,
+            String value,
+            Instant time,
+            UUID record,
+            String valueId) {
+        rows.add(TABLE.row(cells(words, name, value, time, record, valueId, null)));
     }
 
     private void addUnopened(VaultWords words, UUID record, String problem) {
-        rows.add(TABLE.row(cells(words, null, null, null, record, problem)));
+        rows.add(TABLE.row(cells(words, null, null, null, record, null, problem)));
     }
 
     private static List<CsvCell> cells(
@@ -140,6 +158,7 @@ final class VaultTable {
             String value,
             Instant time,
             UUID record,
+            String valueId,
             String problem) {
         return List.of(
                 CsvCell.of(words.german()),
@@ -148,6 +167,7 @@ final class VaultTable {
                 text(value),
                 text(time == null ? null : time.toString()),
                 CsvCell.of(record.toString()),
+                text(valueId),
                 text(problem));
     }
 

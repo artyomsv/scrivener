@@ -12,6 +12,10 @@ import docvault.service.document.DocumentRows.Ids;
 import docvault.service.document.ExportedRows;
 import docvault.service.ops.TestCertificate;
 import docvault.service.pack.ReadingPack;
+import docvault.service.vault.TestPersons;
+import docvault.service.vault.VaultContentV1;
+import docvault.service.vault.VaultContentV1.Person;
+import docvault.service.vault.VaultContentV1.Role;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
@@ -89,6 +93,74 @@ class ExportVaultTest extends VaultWork {
         }
         assertEquals("differs", ExportTablesTest.rowOf(zip, read.document()).get("year_state"));
         assertEquals("TEST-copy", ExportTablesTest.rowOf(zip, same).get("name"));
+    }
+
+    /** For example father and son. Only the IDs say which one a document is for. */
+    @Test
+    void twoPersonsOfOneNameCanBeToldApart() throws Exception {
+        Person father = namesake(1970);
+        Person son = namesake(1971);
+        users.asUser(sub, tx -> TestPersons.write(tx, household(father, son)));
+        Ids file = small();
+        UUID first = addOfPerson(file, father, son);
+        UUID second = addOfPerson(file, son, father);
+
+        TestZip zip = loaded(planned(file));
+
+        assertEquals("", ExportTablesTest.rowOf(zip, file.document()).get("person_id"));
+        assertIsFor(father, son, first, zip);
+        assertIsFor(son, father, second, zip);
+    }
+
+    private static void assertIsFor(Person person, Person newer, UUID document, TestZip zip) {
+        Map<String, String> row = ExportTablesTest.rowOf(zip, document);
+        assertEquals("TEST-person", row.get("person"));
+        UUID id = UUID.fromString(row.get("person_id"));
+        int year = person.birthYear().orElseThrow();
+        assertEquals(year, byId(vaultOf(zip).getJsonArray("persons"), id).getInteger("birthYear"));
+        assertEquals(Integer.toString(year), rowOf(zip, "Person: year of birth", id).get("value"));
+        Map<String, String> found = rowOf(zip, "Newer value: person", document);
+        assertEquals("TEST-person", found.get("value"));
+        assertEquals(newer.personId().toString(), found.get("value_id"));
+    }
+
+    /** Two scans often have the same name. */
+    @Test
+    void twoPapersOfOneNameCanBeToldApart() throws Exception {
+        Ids file = small();
+        UUID second =
+                users.asUser(sub, tx -> ExportedRows.addNamed(tx, file.upload(), "TEST-letter"));
+        UUID copy = copyOf(new Ids(file.upload(), second), Optional.of(Decision.SAME));
+
+        TestZip zip = loaded(planned(file));
+
+        Map<String, String> row = rowOf(zip, "The same paper, decided by you", copy);
+        assertEquals("TEST-letter", row.get("value"));
+        assertEquals(second.toString(), row.get("value_id"));
+    }
+
+    private static Person namesake(int birthYear) {
+        return new Person(UUID.randomUUID(), "TEST-person", Role.OTHER, Optional.of(birthYear));
+    }
+
+    private static VaultContentV1 household(Person... persons) {
+        return new VaultContentV1(Optional.empty(), Optional.empty(), List.of(persons));
+    }
+
+    private UUID addOfPerson(Ids file, Person person, Person newer) {
+        return users.asUser(
+                sub,
+                tx ->
+                        ExportedRows.addOfPerson(
+                                tx, file.upload(), person.personId(), newer.personId()));
+    }
+
+    private static Map<String, String> rowOf(TestZip zip, String words, UUID record) {
+        return CsvRows.of(zip.text(VaultTable.PATH)).stream()
+                .filter(row -> row.get("text_en").equals(words))
+                .filter(row -> row.get("record").equals(record.toString()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static JsonObject expected(Home home) {

@@ -426,7 +426,7 @@ msgstr "Nothing was sent. This page now shows the account of that login."
 
 #. js-lingui-explicit-id
 msgid "export.lead"
-msgstr "Take your files and a list of your documents with you. They open without this app."
+msgstr "Take your files with you, and tables of your documents, persons and years. They open without this app."
 
 #. js-lingui-explicit-id
 msgid "export.inside"

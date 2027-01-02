@@ -106,6 +106,18 @@ class VaultCsvTest {
         }
         // The first paper is gone or does not open, so its ID stands there.
         assertEquals(GONE.toString(), rows.getLast().get("value"));
+        assertEquals(GONE.toString(), rows.getLast().get("value_id"));
+    }
+
+    /** Neither opens the vault, and a person does not need to know how far the app was. */
+    @Test
+    void aKeyThatIsNotActiveIsNotSetUp() {
+        for (MethodKind kind : MethodKind.values()) {
+            VaultWords untested = VaultWords.of(kind, MethodState.UNTESTED);
+            assertEquals(VaultWords.of(kind, MethodState.ENROLLED), untested);
+            assertTrue(untested.german().endsWith("nicht fertig eingerichtet"));
+            assertTrue(untested.english().endsWith("not set up to the end"));
+        }
     }
 
     /** They hold the name of the family, and a log line is easily written. */

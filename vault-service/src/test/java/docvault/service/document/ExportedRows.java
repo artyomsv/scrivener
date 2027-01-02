@@ -68,6 +68,32 @@ public final class ExportedRows {
         return DocumentRows.addDocument(tx, upload, DocumentRows.wholeFile(upload, name));
     }
 
+    /** One more document of this upload for a person. A later reading found another one. */
+    public static UUID addOfPerson(Tx tx, UUID upload, UUID person, UUID newer) {
+        DocumentContentV1 content =
+                new DocumentContentV1(
+                        upload,
+                        Optional.empty(),
+                        Optional.empty(),
+                        NAME,
+                        false,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.of(
+                                new Attribute<>(
+                                        Optional.of(person),
+                                        ValueState.CHECKED,
+                                        Optional.empty(),
+                                        Optional.of(new Difference<>(newer, Optional.empty())))),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty());
+        return add(tx, content);
+    }
+
     /** A document that the app took for the same paper as another one. */
     public static UUID addCopy(Tx tx, UUID upload, UUID first, Optional<Decision> decision) {
         Duplicate mark =

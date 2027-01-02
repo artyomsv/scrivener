@@ -95,7 +95,14 @@ class ReadmeTextTest {
         Stream<String> names =
                 Stream.concat(
                         TestZip.FIRST_FILES.stream().skip(1),
-                        Stream.of("SHA256SUMS", "missing.csv", "checked", "unclear", "differs"));
+                        Stream.of(
+                                "SHA256SUMS",
+                                "missing.csv",
+                                "checked",
+                                "unclear",
+                                "differs",
+                                "\"person_id\"",
+                                "\"value_id\""));
         Stream<String> reasons = Arrays.stream(Reason.values()).map(Reason::toString);
         Stream.concat(names, reasons).forEach(word -> assertTrue(count(word) >= 2, word));
     }
@@ -134,6 +141,34 @@ class ReadmeTextTest {
                         "The number \"Entries that do not open\" above should be 0",
                         "ob zwei Dokumente dasselbe Papier sind",
                         "if two documents are the same paper")
+                .forEach(ReadmeTextTest::assertSaid);
+    }
+
+    /** They are in the record of the vault, so no row and no number names a lost one. */
+    @Test
+    void theTextSaysThatADamagedVaultTakesThePersonsWithIt() {
+        List.of(
+                        "nicht betroffen, mit einer Ausnahme: Alle Personen gehören zum Eintrag",
+                        "Steht ein Problem bei \"" + VaultWords.VAULT.german() + "\", dann fehlen",
+                        "auch die Namen, Rollen und Geburtsjahre aller Personen",
+                        "Diese Liste kann zu kurz sein, und die Zahl oben zählt die Personen nicht",
+                        "not affected, with one exception: All persons belong to the entry",
+                        "If \"" + VaultWords.VAULT.english() + "\" has a problem, the names,",
+                        "roles and birth years of all persons are missing too",
+                        "This list can be too short, and the number above does not count the"
+                                + " persons")
+                .forEach(ReadmeTextTest::assertSaid);
+    }
+
+    @Test
+    void theTextSaysHowTwoEqualNamesAreToldApart() {
+        List.of(
+                        "Zwei Personen können denselben Namen haben. \"person_id\" sagt, welche",
+                        "dann ist \"value_id\" die ID davon",
+                        "Kennt die App diesen Namen nicht, dann steht die ID auch in \"value\"",
+                        "Two persons can have the same name. \"person_id\" says which one",
+                        "\"value_id\" is its ID",
+                        "If the app does not know this name, the ID stands in \"value\" too")
                 .forEach(ReadmeTextTest::assertSaid);
     }
 

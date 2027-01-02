@@ -426,7 +426,7 @@ msgstr "Es wurde nichts gesendet. Diese Seite zeigt jetzt das Konto dieser Anmel
 
 #. js-lingui-explicit-id
 msgid "export.lead"
-msgstr "Nehmen Sie Ihre Dateien und eine Liste Ihrer Dokumente mit. Sie öffnen sich ohne diese App."
+msgstr "Nehmen Sie Ihre Dateien mit, und Tabellen Ihrer Dokumente, Personen und Jahre. Sie öffnen sich ohne diese App."
 
 #. js-lingui-explicit-id
 msgid "export.inside"

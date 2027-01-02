@@ -78,8 +78,14 @@ an den Betreiber, bevor Sie etwas löschen.
 Auch die Zahl "Einträge, die sich nicht öffnen" oben soll 0 sein. Sonst steht
 in documents.csv oder vault.csv bei jedem solchen Eintrag in der Spalte
 "problem" record_content_damaged oder old_key_missing, und "document" oder
-"record" ist seine ID. Die anderen Einträge sind davon nicht betroffen. Wenden
-Sie sich auch dann an den Betreiber, bevor Sie etwas löschen.
+"record" ist seine ID. Wenden Sie sich auch dann an den Betreiber, bevor Sie
+etwas löschen. Die anderen Einträge sind davon nicht betroffen, mit einer
+Ausnahme:
+
+Alle Personen gehören zum Eintrag des Tresors. Steht ein Problem bei "Tresor",
+dann fehlen auch die Namen, Rollen und Geburtsjahre aller Personen. vault.csv
+hat dann nur die IDs der Personen, die bei einem Dokument stehen. Diese Liste
+kann zu kurz sein, und die Zahl oben zählt die Personen nicht.
 
 
 4. DIE TABELLEN ÖFFNEN (CSV)
@@ -101,6 +107,8 @@ leer, dann ist das Dokument die ganze Datei. Ist "problem" nicht leer, dann
 öffnet sich der Eintrag nicht, und die App kennt weder Namen noch Datei.
 Kennt die App den Namen einer Person oder eines Typs nicht, dann steht dort
 eine ID.
+Zwei Personen können denselben Namen haben. "person_id" sagt, welche es ist. In
+vault.csv steht dieselbe ID bei der Person in der Spalte "record".
 Der Stand einer Angabe:
 
 checked                 von Ihnen geprüft
@@ -127,7 +135,10 @@ wozu es gehört, und "value" ist der Wert. Darin sind:
   "value" ist dann das Dokument, das zuerst da war
 
 "record" ist die ID. In einer Zeile über ein Dokument ist es die ID aus
-documents.csv. vault.json hat dieselben Angaben und IDs.
+documents.csv. Ist "value" der Name eines Dokuments, einer Person oder eines
+Typs, dann ist "value_id" die ID davon, denn zwei können denselben Namen haben.
+Kennt die App diesen Namen nicht, dann steht die ID auch in "value".
+vault.json hat dieselben Angaben und IDs.
 
 
 5. DIE DATEIEN PRÜFEN
@@ -231,9 +242,14 @@ operator before you delete anything.
 
 The number "Entries that do not open" above should be 0 too. Else each of these
 entries has record_content_damaged or old_key_missing in the column "problem" of
-documents.csv or vault.csv, and "document" or "record" is its ID. The other
-entries are not affected. Contact the operator also then, before you delete
-anything.
+documents.csv or vault.csv, and "document" or "record" is its ID. Contact the
+operator also then, before you delete anything. The other entries are not
+affected, with one exception:
+
+All persons belong to the entry of the vault. If "Vault" has a problem, the
+names, roles and birth years of all persons are missing too. vault.csv then has
+only the IDs of the persons that a document names. This list can be too short,
+and the number above does not count the persons.
 
 
 4. OPEN THE TABLES (CSV)
@@ -254,6 +270,8 @@ is empty, the reason is in "original_missing". If the pages are empty, the
 document is the whole file. If "problem" is not empty, the entry does not open,
 and the app knows neither its name nor its file.
 If the app does not know the name of a person or of a type, an ID stands there.
+Two persons can have the same name. "person_id" says which one it is. In
+vault.csv, the row of the person has the same ID in the column "record".
 The state of a property:
 
 checked                 checked by you
@@ -279,6 +297,9 @@ belongs to, and "value" is the value. It has:
   then the document that was there first
 
 "record" is the ID. In a row about a document it is the ID of documents.csv.
+If "value" is the name of a document, a person or a type, "value_id" is its ID,
+because two can have the same name. If the app does not know this name, the ID
+stands in "value" too.
 vault.json has the same facts and IDs.
 
 

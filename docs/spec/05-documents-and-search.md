@@ -1438,7 +1438,7 @@ later, in all parts (artyomsv/scrivener#471)
 - One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
 - Page images, the index and old page set versions are not in the export. They can be made again from the originals.
 - A changed record is exported in its newest version.
-- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year, a key, a document or an upload is red in two tests until somebody decides about it: `ExportFieldsTest` fills each field of these records, makes an export and looks for each value in the files of part 1. What is not there must be in its list, with the reason. A new table with locked content is red there too. `ReadmeFieldsTest` wants a word in the text for each field, or the decision that it needs none.
+- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year, a key, a document or an upload is red in two tests until somebody decides about it: `ExportFieldsTest` fills each field of these records, makes an export and looks for each value in the files of part 1. What is not there must be in its list, with the reason. If several fields have the same value, for example a state or "true", the value must be there so many times. A new table or column with closed bytes is red there too, whatever its name is. `ReadmeFieldsTest` wants a word in the text for each field, or the decision that it needs none.
 
 | Not in the export today | Comes with |
 |---|---|
@@ -1462,6 +1462,8 @@ later, in all parts (artyomsv/scrivener#471)
 These files say how it was at the start of part 1. They stand before the originals, and the other parts come later, so they cannot know of a file that breaks after this. They also do not know of a data key in a later part that was lost before, because part 1 opens only its own keys: the number of missing originals can be 0 then. `missing.csv` of the part is right in both cases, and `README.txt` tells the person to look for it in each part. The next try of part 1 knows each file that broke before.
 
 **The files and the lists of part 1 agree.** The service asks the database first for the files of the part and then for the lists. If an upload is deleted or blocked between the two questions, the lists decide: the part leaves its file out and names it in `missing.csv`.
+
+**The lists are no snapshot.** They come from several statements of one transaction, each of which sees what was saved before it: documents, uploads, vault, keys, years. If another tab changes something in these milliseconds, two lists can differ. Example: it takes a person off a document and removes the person. Then `documents.csv` still has the ID, and `vault.json` does not know it. A new export has both as they are now.
 
 **All parts must come from one plan.** No part names its plan, because the ID of an export is in no file. After a new plan the numbers can be other ones, so `README.txt` tells the person to load all parts again.
 
@@ -1501,13 +1503,14 @@ Without this list a person could export, delete the account and never learn that
 | `first_page`, `last_page` | Empty: the whole file |
 | `type`, `year`, `person`, `issuer`, `document_date` | The value. The type has its official German name, and the person has the name from the vault. If nobody knows the name any more, the ID stands there |
 | The same with `_state` | `checked`, `not_checked` (state `MACHINE`), `unclear`, or `differs`: a newer reading found something else, and nobody has decided. Empty: nothing was read yet |
+| `person_id` | ID of the person, also when `person` has the name. Two persons can have the same name, for example father and son. Empty: no person is set |
 | `person_on_paper` | The name on the paper, when no person of the vault has it |
 | `uploaded_utc` | Time of the upload |
 | `problem` | `record_content_damaged` or `old_key_missing`: the document itself does not open. Then the row names no file, because the readable column with its upload can be wrong |
 
 A document whose record has a format that this version does not know stops part 1 with `internal_error`, as an upload stops the plan.
 
-**`vault.json`** has what the person typed about the vault. Names are camelCase, times are UTC in the form `1970-01-01T00:00:00Z` (parts of a second can follow the seconds), and a field without a value is not there. A text is exactly as it is stored. Each ID is the one of `documents.csv`, `export.json` and the access log, so a person or a program can join them. The fields, in this order:
+**`vault.json`** has what the person typed about the vault. Names are camelCase, times are UTC in the form `1970-01-01T00:00:00Z` (parts of a second can follow the seconds), and a field without a value is not there. A text is exactly as it is stored. A person or a program can join the files by the IDs: a document has the ID of the column `document`, and a person has the ID of the column `person_id`. The access log names records by the same IDs. Names cannot join them, because two persons or two documents can have the same one. The fields, in this order:
 
 | Field | Content |
 |---|---|
@@ -1515,13 +1518,13 @@ A document whose record has a format that this version does not know stops part 
 | `vault` | `id`, `name`, `place` (`jurisdiction`, for example `CH-ZH`), `problem` |
 | `persons` | `id`, `name`, `role` (`PRIMARY`, `PARTNER`, `CHILD`, `OTHER`), `birthYear`, `problem` |
 | `years` | The newest first: `id`, `year`, `packId`, `notNeeded` with `item` (the ID of the item in the pack) and `markedAt`, `problem` |
-| `keys` | The oldest first: `id`, `kind` and `state` (README, section 9.3), `name`, `number` (the one on the sheet of a recovery key), `createdAt`, `problem`. **Nothing else**: no key, no public key, no sealed vault key, no check value of the list, and nothing that helps to find a key |
+| `keys` | The oldest first: `id`, `kind` and `state` (README, section 9.3), `name`, `number` (the one on the sheet of a recovery key), `createdAt`, `problem`. **Nothing else**: no key, no public key, no sealed vault key, no check value of the list, and nothing that helps to find a key. An old key that a restore brought back has the state of the table, mostly `ACTIVE`: outside the app, no key opens anything |
 | `newerValues` | One for each property that `differs`: `document`, `property` (the column of `documents.csv`), `state` (the one of the value there: `checked`, `not_checked` or `unclear`, because the column itself says only `differs`), `value` (as it would stand in the column), `valueId` (only for a type and a person) |
 | `samePapers` | One group for each paper that was there first: `document`, and `copies` with `document`, `reason` (`SAME_FILE`, `SAME_PAPER`), `decision` (`SAME`, `DIFFERENT`; not there: nobody has decided) and `decidedAt` |
 
-**`problem`** is `record_content_damaged` or `old_key_missing`, as in `documents.csv`. The entry then has its ID, for a key also the kind, the state and the time, and nothing else. It hides no other entry. The persons are a part of the record of the vault, so they are damaged with it: then `persons` has only the IDs that the documents name, each with its `problem`. This list can be too short, and the `problem` of `vault` says so. `README.txt` has the number of all entries that do not open, and tells the person to ask the operator before a deletion. A record of a newer format stops part 1 with `internal_error`, as a document does.
+**`problem`** is `record_content_damaged` or `old_key_missing`, as in `documents.csv`. The entry then has its ID, for a key also the kind, the state and the time, and nothing else. It hides no other entry. The persons are a part of the record of the vault, so they are damaged with it: then `persons` has only the IDs that the documents name, each with its `problem`. This list can be too short: a person that no document names is in no file. Of all this, `unopened` counts only the vault. `README.txt` says both in its section 3. It has the number of all entries that do not open, and tells the person to ask the operator before a deletion. A record of a newer format stops part 1 with `internal_error`, as a document does.
 
-**`vault.csv`** has the same for a person without a program, one row for each fact: `text_de` and `text_en` (what it is, in words), `name` (what it belongs to: the person, the year, the key, the document), `value`, `time_utc`, `record` (the ID) and `problem`. The rows have the order of `vault.json`. Codes that only a program needs (`packId`, `valueId`, `reason` of a copy, `state` of the value before) are only in `vault.json`.
+**`vault.csv`** has the same for a person without a program, one row for each fact: `text_de` and `text_en` (what it is, in words), `name` (what it belongs to: the person, the year, the key, the document), `value`, `time_utc`, `record` (the ID), `value_id` and `problem`. `value_id` is the ID of the document, the person or the type whose name is in `value`. If nobody knows this name, the ID is in both. The rows have the order of `vault.json`. Codes that only a program needs (`packId`, `reason` of a copy, `state` of the value before) are only in `vault.json`.
 
 | Why one table with words? | |
 |---|---|
