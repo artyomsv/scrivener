@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Button } from "../../design/primitives/Button";
 import { useText } from "../../i18n/useText";
-import { Inside, NotEncrypted, NotInside } from "./ExportFacts";
+import { Inside, NotInside } from "./ExportFacts";
 import styles from "./ExportPage.module.css";
 
 export interface ReadyExportProps {
@@ -32,7 +32,6 @@ export function ReadyExport({
         </section>
       </div>
       <div>
-        <NotEncrypted />
         <div className={styles["go"]}>
           <Button kind="primary" icon="key" busy={isBusy} onPress={onPrepare}>
             {text(isPlanning ? "export.planning" : "export.prepare")}

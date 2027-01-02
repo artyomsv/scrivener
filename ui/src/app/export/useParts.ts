@@ -67,7 +67,6 @@ export function useParts(
     asking,
     isPartRunning: data?.partRunning === true,
     load: (part) => {
-      if (isAsking.current) return;
       isAsking.current = true;
       setAsking(part);
       onNotice(null);
