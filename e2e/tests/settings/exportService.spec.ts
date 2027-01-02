@@ -91,11 +91,16 @@ test(
     expect(original).toMatch(/^originals\/00001_TEST-(one|two)\.pdf$/);
     expect(names).toContain("SHA256SUMS");
     expect(names).not.toContain("missing.csv");
-    // The page names this number.
-    await expect(main).toContainText('"Uploads without an original" must be 0');
-    expect(await textIn(first, "README.txt")).toMatch(
-      /^Uploads without an original: +0\r?$/m,
+    // The page names these numbers.
+    await expect(main).toContainText(
+      '"Uploads without an original" and "Entries that do not open" must be 0',
     );
+    const readme = await textIn(first, "README.txt");
+    expect(readme).toMatch(/^Uploads without an original: +0\r?$/m);
+    expect(readme).toMatch(/^Entries that do not open: +0\r?$/m);
+    // The key of this vault, by its kind.
+    expect(await textIn(first, "data/vault.json")).toContain('"VAULT_CODE"');
+    expect(await textIn(first, "data/vault.csv")).toContain("Key: vault code");
     expect(await textIn(first, original ?? "")).toMatch(/^%PDF-1\.4 TEST-/);
     await expect(main).toContainText(/Started at \d\d:\d\d/);
     await expect(main).not.toContainText("Runs now");

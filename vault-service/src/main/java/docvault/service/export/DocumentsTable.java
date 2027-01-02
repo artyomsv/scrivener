@@ -1,5 +1,6 @@
 package docvault.service.export;
 
+import docvault.pack.api.ValueState;
 import docvault.service.document.AttributeView;
 import docvault.service.document.DocumentView;
 import docvault.service.document.KeptOriginal.Reason;
@@ -110,7 +111,11 @@ final class DocumentsTable {
         if (property.differs() != null) {
             return "differs";
         }
-        return switch (property.state()) {
+        return wordOf(property.state());
+    }
+
+    static String wordOf(ValueState state) {
+        return switch (state) {
             case CHECKED -> "checked";
             case UNCLEAR -> "unclear";
             case MACHINE, CALCULATED -> "not_checked";
@@ -122,8 +127,10 @@ final class DocumentsTable {
         return CsvCell.of(persons.getOrDefault(id, id.toString()));
     }
 
-    /** Only of the document itself. Nobody knows its upload then, so no file is named. */
-    private static String problemOf(DocumentView document) {
+    /**
+     * Null for a document that opens. Nobody knows its upload without that, so no file is named.
+     */
+    static String problemOf(DocumentView document) {
         if (document.uploadId() != null) {
             return null;
         }

@@ -441,6 +441,14 @@ msgid "export.in_table"
 msgstr "Eine Tabelle Ihrer Dokumente"
 
 #. js-lingui-explicit-id
+msgid "export.in_vault"
+msgstr "Ihr Tresor: sein Name und Ort, die Personen, die Jahre und die Namen Ihrer Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "export.in_newer"
+msgstr "Neuere Werte, die ein späteres Lesen gefunden hat, und welche Dokumente dasselbe Papier sind"
+
+#. js-lingui-explicit-id
 msgid "export.documents"
 msgstr "{count, plural, one {# Dokument} other {# Dokumente}}"
 
@@ -465,28 +473,8 @@ msgid "export.not_returns"
 msgstr "Ihre Erklärungen und Ihre Fragen"
 
 #. js-lingui-explicit-id
-msgid "export.not_vault"
-msgstr "Der Name und der Ort Ihres Tresors"
-
-#. js-lingui-explicit-id
-msgid "export.not_persons"
-msgstr "Die Liste der Personen mit Rolle und Geburtsjahr"
-
-#. js-lingui-explicit-id
-msgid "export.not_years"
-msgstr "Die Jahre, die Sie angelegt haben, und was Sie dort als nicht nötig markiert haben"
-
-#. js-lingui-explicit-id
-msgid "export.not_pairs"
-msgstr "Ob zwei Dokumente dasselbe Papier sind und was Sie dazu entschieden haben"
-
-#. js-lingui-explicit-id
-msgid "export.not_newer"
-msgstr "Ein neuerer Wert, wenn ein späteres Lesen etwas anderes gefunden hat, als in der Tabelle steht"
-
-#. js-lingui-explicit-id
-msgid "export.not_keys"
-msgstr "Die Namen, die Sie Ihren Schlüsseln gegeben haben"
+msgid "export.not_reading"
+msgstr "Wie weit das Lesen einer Datei ist, zum Beispiel ob es nicht gelungen ist"
 
 #. js-lingui-explicit-id
 msgid "export.not_login"
@@ -574,15 +562,15 @@ msgstr "{count, plural, one {Sie brauchen die Datei {last}.} other {Sie brauchen
 
 #. js-lingui-explicit-id
 msgid "export.missing_number"
-msgstr "Öffnen Sie README.txt in {first}. Die Zahl «Uploads ohne Original» muss 0 sein. Sonst fehlt in diesem Export eine Datei, die Sie hochgeladen haben."
+msgstr "Öffnen Sie README.txt in {first}. Die Zahlen «Uploads ohne Original» und «Einträge, die sich nicht öffnen» müssen 0 sein. Sonst fehlt in diesem Export etwas von Ihnen."
 
 #. js-lingui-explicit-id
 msgid "export.missing_file"
-msgstr "Suchen Sie in jeder ZIP-Datei eine Datei missing.csv, auch wenn diese Zahl 0 ist. Sie nennt Ihre Dateien, die dort fehlen."
+msgstr "Suchen Sie in jeder ZIP-Datei eine Datei missing.csv, auch wenn beide Zahlen 0 sind. Sie nennt Ihre Dateien, die dort fehlen."
 
 #. js-lingui-explicit-id
 msgid "export.missing_what_now"
-msgstr "Fehlt eine Datei, dann tun Sie, was im Abschnitt 3 von README.txt steht. Löschen Sie Ihr Konto erst, wenn Sie das geprüft und aufgeschrieben haben, was der Export nicht enthält."
+msgstr "Fehlt eine Datei oder ein Eintrag, dann tun Sie, was im Abschnitt 3 von README.txt steht. Löschen Sie Ihr Konto erst, wenn Sie das geprüft und aufgeschrieben haben, was der Export nicht enthält."
 
 #. js-lingui-explicit-id
 msgid "export.valid"

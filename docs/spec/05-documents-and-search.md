@@ -1419,6 +1419,8 @@ part 1, before the originals and in this order
   README.txt                 what is in it, in German and English
   export.json                format version, app version, time, parts, skipped files
   data/documents.csv         one row per document
+  data/vault.csv             the vault, the persons, the years and more, for a person
+  data/vault.json            the same for a program
   data/access-log.csv        own access log
 all parts
   originals/00001_TEST-letter.pdf
@@ -1429,8 +1431,6 @@ later, in part 1 (artyomsv/scrivener#471, artyomsv/scrivener#562 and artyomsv/sc
   data/values.json           the same with all versions, places and steps
   data/returns.json          returns and frozen copies
   data/questions.json        agent answers with citations, open questions
-later, in part 1 (no ticket yet)
-  data/vault.json            what the person typed about the vault: see the table below
 later, in all parts (artyomsv/scrivener#471)
   text/00001_TEST-letter.txt
 ```
@@ -1438,26 +1438,24 @@ later, in all parts (artyomsv/scrivener#471)
 - One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
 - Page images, the index and old page set versions are not in the export. They can be made again from the originals.
 - A changed record is exported in its newest version.
-- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year or a key needs a word in the text: a test compares them.
+- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year, a key, a document or an upload is red in two tests until somebody decides about it: `ExportFieldsTest` fills each field of these records, makes an export and looks for each value in the files of part 1. What is not there must be in its list, with the reason. `ReadmeTextTest` wants a word in the text for each field, or the decision that it needs none.
 
 | Not in the export today | Comes with |
 |---|---|
 | The text, the amounts and their places on the pages | artyomsv/scrivener#471 |
 | The returns with the own entries, and the frozen copies | artyomsv/scrivener#634 |
 | The questions and answers | artyomsv/scrivener#562 |
-| Name and place (`jurisdiction`) of the vault. All persons with name, role and birth year: `documents.csv` has only the name of a person who is set on a document | `data/vault.json` |
-| The years that the person added, with the items marked "not needed" | `data/vault.json` |
-| The names of the keys (unlock methods), and the settings of the account | `data/vault.json` |
-| The place of a property on its page, and the second value of a property that `differs`: `documents.csv` has only the stored value | `data/vault.json` |
-| The mark that two documents are the same paper, with the decision | `data/vault.json` |
-| The name and the email of the login. They are in Keycloak, not in the vault | not planned |
+| The place of a property on its page, also of the newer value of one that `differs` | artyomsv/scrivener#471 |
+| The title of an item that is marked "not needed". The export has its ID | artyomsv/scrivener#548. Before that, nobody can set the mark |
+| The reading state of an upload: reading failed, pages that nobody could read | not planned. A person can read the original |
+| The name and the email of the login. They are in Keycloak, not in the vault. The language and the cost limit of the account | not planned |
 
-**When the files of part 1 are made.** The service reads the vault once, in the transaction that also opens the data keys of the part. There it makes `README.txt`, `export.json` and the rows of `documents.csv`. After this, nothing needs the vault key.
+**When the files of part 1 are made.** The service reads the vault once, in the transaction that also opens the data keys of the part. There it makes `README.txt`, `export.json`, `vault.json` and the rows of `documents.csv` and `vault.csv`. After this, nothing needs the vault key.
 
 | Question | Answer |
 |---|---|
 | Why not read the rows later, piece by piece? | The records need the vault key, and a lock must end its use at once. So either the key stays or the rows. The rows are less |
-| How much is this? | One row for each document, so L16 is the limit. About 2 MB for 5,000 documents with usual names, and about 20 MB when each text has its full length (calculated, not measured). During the transaction also the locked records of all uploads and documents |
+| How much is this? | One row for each document, so L16 is the limit. About 2 MB for 5,000 documents with usual names, and about 20 MB when each text has its full length. `vault.csv` and `vault.json` are usually below 0.1 MB: they have a row for a document only when it has a newer value or the mark of a copy. They have about 25 MB more if each of the 5,000 documents has five newer values, a mark and texts of full length. 200 years with 50 marks each are about 2 MB of this (all calculated, not measured). During the transaction also the locked records of all uploads and documents |
 | How long is it in the memory? | Until its turn in the ZIP. These files come first, and each one is forgotten when it is written. So while the originals are on their way, only their names and data keys are there |
 | And the access log? | It has no limit but its 12 months, and it needs only the login. So it is never whole in the memory: the service reads 500 lines, writes them and asks for the next older ones, each time in an own short transaction. It works after a lock |
 
@@ -1476,6 +1474,7 @@ These files say how it was at the start of part 1. They stand before the origina
 | `parts` | For each part: `number`, `plannedOriginals`, `bytes` (without the tables), `firstNumber` and `lastNumber` of its originals. The last two are missing for a part without one |
 | `originals` | How many originals all parts have together. With `skipped`, this is each upload of the vault and of the plan |
 | `documents` | The number of rows in `documents.csv` |
+| `unopened` | How many entries do not open: the vault, the years and the names of the keys with a `problem` in `vault.json`, and the rows with a `problem` in `documents.csv`. Uploads do not count, because `skipped` has them |
 | `skipped` | Each upload without its original: `number` (only if the plan has it), `upload` (its ID), `name` (only if somebody can read it, and exactly as it is stored) and `reason` |
 
 It has no `sub`, no name of a file in S3, no key and no ID of the export.
@@ -1508,9 +1507,31 @@ Without this list a person could export, delete the account and never learn that
 
 A document whose record has a format that this version does not know stops part 1 with `internal_error`, as an upload stops the plan.
 
+**`vault.json`** has what the person typed about the vault. Names are camelCase, times are UTC in the form `1970-01-01T00:00:00Z`, and a field without a value is not there. A text is exactly as it is stored. Each ID is the one of `documents.csv`, `export.json` and the access log, so a person or a program can join them. The fields, in this order:
+
+| Field | Content |
+|---|---|
+| `formatVersion`, `createdAt` | 1, with the same rule as in `export.json`, and the same time as there |
+| `vault` | `id`, `name`, `place` (`jurisdiction`, for example `CH-ZH`), `problem` |
+| `persons` | `id`, `name`, `role` (`PRIMARY`, `PARTNER`, `CHILD`, `OTHER`), `birthYear`, `problem` |
+| `years` | The newest first: `id`, `year`, `packId`, `notNeeded` with `item` (the ID of the item in the pack) and `markedAt`, `problem` |
+| `keys` | The oldest first: `id`, `kind` and `state` (README, section 9.3), `name`, `number` (the one on the sheet of a recovery key), `createdAt`, `problem`. **Nothing else**: no key, no public key, no sealed vault key, no check value of the list, and nothing that helps to find a key |
+| `newerValues` | One for each property that `differs`: `document`, `property` (the column of `documents.csv`), `state` (the one of the value there: `checked`, `not_checked` or `unclear`, because the column itself says only `differs`), `value` (as it would stand in the column), `valueId` (only for a type and a person) |
+| `samePapers` | One group for each paper that was there first: `document`, and `copies` with `document`, `reason` (`SAME_FILE`, `SAME_PAPER`), `decision` (`SAME`, `DIFFERENT`; not there: nobody has decided) and `decidedAt` |
+
+**`problem`** is `record_content_damaged` or `old_key_missing`, as in `documents.csv`. The entry then has its ID, for a key also the kind, the state and the time, and nothing else. It hides no other entry. The persons are a part of the record of the vault, so they are damaged with it: then `persons` has only the IDs that the documents name, each with its `problem`. This list can be too short, and the `problem` of `vault` says so. `README.txt` has the number of all entries that do not open, and tells the person to ask the operator before a deletion. A record of a newer format stops part 1 with `internal_error`, as a document does.
+
+**`vault.csv`** has the same for a person without a program, one row for each fact: `text_de` and `text_en` (what it is, in words), `name` (what it belongs to: the person, the year, the key, the document), `value`, `time_utc`, `record` (the ID) and `problem`. The rows have the order of `vault.json`. Codes that only a program needs (`packId`, `valueId`, `reason` of a copy, `state` of the value before) are only in `vault.json`.
+
+| Why one table with words? | |
+|---|---|
+| `vault.json` alone | Windows has no program for it, and the two documents of a pair would be only IDs |
+| A part of `README.txt` | This text explains, and it has no content. A file that a person shows to somebody for help must not hold the names of the family |
+| One table for each kind | Six more files, most of them with one or two rows |
+
 **`access-log.csv`** has the own lines, the newest first, as the page for the activity (part 08, P21). Columns: `time_utc`, `action` and `reason` (the codes of README, sections 18 and 9.2), `text_de` and `text_en` (the same in words), `record` and `session` (IDs). The words are in the code, because nobody finds them on a page when the app is gone. The line `EXPORT_STARTED` of this export is there too.
 
-**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads and documents, explains each file, reason and state, says what is not in the export and that a long file name is cut, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
+**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads, documents and entries that do not open, explains each file, reason and state, says what is not in the export and that a long file name is cut, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
 
 **One rule for each original of the plan:** it is whole in the ZIP, or `missing.csv` of the same part names it, or the connection is cut. So no original is missing in silence.
 

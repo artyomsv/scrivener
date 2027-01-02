@@ -195,6 +195,7 @@ class ExportTablesTest extends PartWork {
         assertEquals("", row.get("original"));
         assertEquals("", row.get("name"));
         assertEquals(Map.of(), reasons(zip));
+        assertEquals(1, new JsonObject(zip.text("export.json")).getInteger("unopened"));
     }
 
     @Test

@@ -26,9 +26,13 @@ public final class TestPeriods {
     }
 
     static PeriodId add(Tx tx, int year, String packId) {
+        return addYear(tx, new PeriodContentV1(year, packId, List.of()));
+    }
+
+    /** A year with all that its record can have. */
+    public static PeriodId addYear(Tx tx, PeriodContentV1 content) {
         VaultRef vault = TestVaults.mine(tx);
         PeriodId id = new PeriodId(UUID.randomUUID());
-        PeriodContentV1 content = new PeriodContentV1(year, packId, List.of());
         byte[] locked = TestKeys.lockNew(tx, vault, new PeriodFormat(), id.value(), content);
         new PeriodDao().add(tx, vault, id, locked);
         return id;

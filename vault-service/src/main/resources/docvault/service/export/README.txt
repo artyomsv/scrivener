@@ -21,6 +21,7 @@ Teile (ZIP-Dateien) dieses Exports:  {parts}
 Originale in allen Teilen:           {originals}
 Uploads ohne Original:               {missing}
 Dokumente in der Tabelle:            {documents}
+Einträge, die sich nicht öffnen:     {unopened}
 
 Entpacken Sie jeden Teil in einen eigenen Ordner. Alle Teile müssen aus
 derselben Vorbereitung sein. Haben Sie den Export noch einmal vorbereitet, dann
@@ -28,6 +29,9 @@ laden Sie alle Teile neu. Sonst passen die Nummern nicht zusammen.
 
 originals/            Ihre Dateien, genau so, wie Sie sie hochgeladen haben
 data/documents.csv    eine Zeile für jedes Dokument (nur in Teil 1)
+data/vault.csv        der Tresor, die Personen, die Jahre, die Namen der
+                      Schlüssel und mehr, siehe Abschnitt 4 (nur in Teil 1)
+data/vault.json       dasselbe für ein Programm (nur in Teil 1)
 data/access-log.csv   Ihr Zugriffsprotokoll, das Neueste zuerst (nur in Teil 1)
 export.json           dieselben Zahlen für ein Programm, und jeder Upload
                       ohne Original (nur in Teil 1)
@@ -43,14 +47,8 @@ NICHT in diesem Export sind:
 - der gelesene Text, die Beträge aus Ihren Dokumenten und die Stellen auf den
   Seiten
 - Ihre Erklärungen und Ihre Fragen
-- der Name und der Ort Ihres Tresors
-- die Liste der Personen mit Name, Rolle und Geburtsjahr. In documents.csv
-  steht nur der Name einer Person, die zu einem Dokument gehört
-- die Jahre, die Sie angelegt haben, und was Sie dort als nicht nötig markiert
-  haben
-- ob zwei Dokumente dasselbe Papier sind, und was Sie dazu entschieden haben
-- der neuere Wert, wenn in documents.csv "differs" steht
-- die Namen, die Sie Ihren Schlüsseln gegeben haben
+- wie weit das Lesen eines Uploads ist, zum Beispiel ob es nicht gelungen ist
+  und welche Seiten niemand lesen konnte
 - der Name und die E-Mail-Adresse Ihrer Anmeldung und Ihre Einstellungen
 
 Schreiben Sie auf, was Sie davon noch brauchen. Löschen Sie Ihr Konto erst
@@ -76,6 +74,12 @@ Zahl oben 0 ist. Teil 1 weiss nicht alles über die Dateien der anderen Teile.
 Was in missing.csv steht, fehlt, und dann gilt diese Datei.
 Bei record_content_damaged, old_key_missing und file_damaged wenden Sie sich
 an den Betreiber, bevor Sie etwas löschen.
+
+Auch die Zahl "Einträge, die sich nicht öffnen" oben soll 0 sein. Sonst steht
+in documents.csv oder vault.csv bei jedem solchen Eintrag in der Spalte
+"problem" record_content_damaged oder old_key_missing, und "document" oder
+"record" ist seine ID. Die anderen Einträge sind davon nicht betroffen. Wenden
+Sie sich auch dann an den Betreiber, bevor Sie etwas löschen.
 
 
 4. DIE TABELLEN ÖFFNEN (CSV)
@@ -103,7 +107,27 @@ checked                 von Ihnen geprüft
 not_checked             von der App gelesen und noch nicht geprüft
 unclear                 die App war nicht sicher oder hat nichts gefunden
 differs                 ein neueres Lesen hat etwas anderes gefunden. In der
-                        Tabelle steht nur der bisherige Wert
+                        Tabelle steht nur der bisherige Wert, und der neuere
+                        steht in vault.csv
+
+Ist eine Angabe leer und ihr Stand checked, dann haben Sie gesagt, dass es keine
+gibt. Ist auch der Stand leer, dann wurde noch nichts gelesen.
+
+vault.csv: eine Zeile für jede Angabe. "text_de" sagt, was es ist, "name" sagt,
+wozu es gehört, und "value" ist der Wert. Darin sind:
+
+- der Name und der Ort Ihres Tresors
+- die Liste der Personen mit Name, Rolle und Geburtsjahr
+- die Jahre, die Sie angelegt haben, und was Sie dort als nicht nötig markiert
+  haben. "value" ist dann die ID, die das Papier in der App hat
+- die Namen, die Sie Ihren Schlüsseln gegeben haben, und die Nummer auf dem
+  Blatt. Kein Schlüssel ist darin, und nichts davon öffnet einen Tresor
+- der neuere Wert, wenn in documents.csv "differs" steht
+- ob zwei Dokumente dasselbe Papier sind, und was Sie dazu entschieden haben.
+  "value" ist dann das Dokument, das zuerst da war
+
+"record" ist die ID. In einer Zeile über ein Dokument ist es die ID aus
+documents.csv. vault.json hat dieselben Angaben und IDs.
 
 
 5. DIE DATEIEN PRÜFEN
@@ -153,6 +177,7 @@ Parts (ZIP files) of this export:    {parts}
 Originals in all parts:              {originals}
 Uploads without an original:         {missing}
 Documents in the table:              {documents}
+Entries that do not open:            {unopened}
 
 Unpack each part into its own folder. All parts must come from the same
 preparation. If you prepared the export again, load all parts again. Else the
@@ -160,6 +185,9 @@ numbers do not fit together.
 
 originals/            your files, exactly as you uploaded them
 data/documents.csv    one row for each document (only in part 1)
+data/vault.csv        the vault, the persons, the years, the names of the keys
+                      and more, see section 4 (only in part 1)
+data/vault.json       the same for a program (only in part 1)
 data/access-log.csv   your access log, the newest first (only in part 1)
 export.json           the same numbers for a program, and each upload without
                       an original (only in part 1)
@@ -174,13 +202,8 @@ NOT in this export are:
 - the text that was read, the amounts of your documents and the places on the
   pages
 - your returns and your questions
-- the name and the place of your vault
-- the list of persons with name, role and birth year. documents.csv has only the
-  name of a person who belongs to a document
-- the years that you added, and what you marked there as not needed
-- if two documents are the same paper, and what you decided about it
-- the newer value, when documents.csv says "differs"
-- the names that you gave to your keys
+- how far the reading of an upload is, for example if it failed and which pages
+  nobody could read
 - the name and the email address of your login, and your settings
 
 Write down what you still need of this. Delete your account only after that.
@@ -205,6 +228,12 @@ Part 1 does not know everything about the files of the other parts. What
 missing.csv names is missing, and then that file is right.
 For record_content_damaged, old_key_missing and file_damaged, contact the
 operator before you delete anything.
+
+The number "Entries that do not open" above should be 0 too. Else each of these
+entries has record_content_damaged or old_key_missing in the column "problem" of
+documents.csv or vault.csv, and "document" or "record" is its ID. The other
+entries are not affected. Contact the operator also then, before you delete
+anything.
 
 
 4. OPEN THE TABLES (CSV)
@@ -231,7 +260,26 @@ checked                 checked by you
 not_checked             read by the app and not checked yet
 unclear                 the app was not sure or found nothing
 differs                 a newer reading found something else. The table has only
-                        the value from before
+                        the value from before, and the newer one is in vault.csv
+
+If a property is empty and its state is checked, you said that there is none. If
+the state is empty too, nothing was read yet.
+
+vault.csv: one row for each fact. "text_en" says what it is, "name" says what it
+belongs to, and "value" is the value. It has:
+
+- the name and the place of your vault
+- the list of persons with name, role and birth year
+- the years that you added, and what you marked there as not needed. "value" is
+  then the ID that the paper has in the app
+- the names that you gave to your keys, and the number on the sheet. No key is in
+  it, and nothing of it opens a vault
+- the newer value, when documents.csv says "differs"
+- if two documents are the same paper, and what you decided about it. "value" is
+  then the document that was there first
+
+"record" is the ID. In a row about a document it is the ID of documents.csv.
+vault.json has the same facts and IDs.
 
 
 5. CHECK THE FILES
