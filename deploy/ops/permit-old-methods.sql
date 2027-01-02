@@ -15,6 +15,8 @@
 --
 -- With "-v back=yes" it takes its own permit back: the methods that only this script made old ones are good
 -- again, and the old one of the delete list is refused again. It does not lock a vault that is open.
+-- Do not use it for a permit from before another restore: a method of this permit can be on the new delete
+-- list. It has no second task then, so this would make a replaced method good again, without a sign.
 
 \set ON_ERROR_STOP on
 \set VERBOSITY terse

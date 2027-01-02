@@ -14,8 +14,9 @@ import java.util.UUID;
 /**
  * The unlock methods that their user had removed before a restore brought them back (docs/spec/01,
  * section 6.2). Somebody else may know such a code. But it can be the only one that still opens the
- * papers, because the backup never has the newer one. So it is refused only while another method of
- * the vault can open it. Nothing is deleted here, so a refusal can always be taken back.
+ * papers: the newer one is not in the backup, or it is there as ENROLLED and opens nothing yet. So
+ * it is refused only while another method of the vault can open it. Nothing is deleted here, so a
+ * refusal can always be taken back.
  */
 @Singleton
 class RestoredMethods {

@@ -160,7 +160,7 @@ Rules: [part 01, section 6.2](../spec/01-keys-and-sessions.md#62-check-value-of-
 
    It works at once, without a new start. Each unlock writes `OLD_METHOD_USED` to the access log of the person.
 
-   - **The answer is "this login has no old method".** The ID is wrong: compare it with the answer of step 1. If it is right, the restore is not the reason, and the script cannot help: [R09](R09-new-user-lost-factor.md), section 5.
+   - **The answer is "this login has no old method".** The ID is wrong: compare it with the answer of step 1. If it is right, first ask the person to try the vault code and the recovery key from before the backup. The entry of a replaced method can be missing in the delete list (older than 40 days, or a gap in the copy). Then the old one works without a sign, and the newest one does not. **Nobody deletes the account before this is tried.** If they do not open the vault either, the restore is not the reason, and the script cannot help: [R09](R09-new-user-lost-factor.md), section 5.
    - **The vault still does not open.** The person has perhaps only the newest code, and the script permits only the old ones. Ask for the old one.
 4. **Take a permit back** when it was the wrong person, or when the person has found the other key again:
 
