@@ -1438,7 +1438,7 @@ later, in all parts (artyomsv/scrivener#471)
 - One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
 - Page images, the index and old page set versions are not in the export. They can be made again from the originals.
 - A changed record is exported in its newest version.
-- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year, a key, a document or an upload is red in two tests until somebody decides about it: `ExportFieldsTest` fills each field of these records, makes an export and looks for each value in the files of part 1. What is not there must be in its list, with the reason. `ReadmeTextTest` wants a word in the text for each field, or the decision that it needs none.
+- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year, a key, a document or an upload is red in two tests until somebody decides about it: `ExportFieldsTest` fills each field of these records, makes an export and looks for each value in the files of part 1. What is not there must be in its list, with the reason. A new table with locked content is red there too. `ReadmeFieldsTest` wants a word in the text for each field, or the decision that it needs none.
 
 | Not in the export today | Comes with |
 |---|---|
@@ -1507,7 +1507,7 @@ Without this list a person could export, delete the account and never learn that
 
 A document whose record has a format that this version does not know stops part 1 with `internal_error`, as an upload stops the plan.
 
-**`vault.json`** has what the person typed about the vault. Names are camelCase, times are UTC in the form `1970-01-01T00:00:00Z`, and a field without a value is not there. A text is exactly as it is stored. Each ID is the one of `documents.csv`, `export.json` and the access log, so a person or a program can join them. The fields, in this order:
+**`vault.json`** has what the person typed about the vault. Names are camelCase, times are UTC in the form `1970-01-01T00:00:00Z` (parts of a second can follow the seconds), and a field without a value is not there. A text is exactly as it is stored. Each ID is the one of `documents.csv`, `export.json` and the access log, so a person or a program can join them. The fields, in this order:
 
 | Field | Content |
 |---|---|
