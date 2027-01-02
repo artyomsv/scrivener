@@ -71,8 +71,7 @@ not_complete            Die Datei war noch nicht fertig hochgeladen.
 after_plan              Die Datei kam erst nach der Vorbereitung des Exports.
 deleted                 Der Upload wurde seit der Vorbereitung gelöscht.
 
-Sehen Sie in jedem Teil nach, ob es eine Datei missing.csv gibt, auch wenn die
-Zahl oben 0 ist. Teil 1 weiss nicht alles über die Dateien der anderen Teile.
+Teil 1 weiss nicht alles über die Dateien der anderen Teile.
 Was in missing.csv steht, fehlt, und dann gilt diese Datei.
 Bei record_content_damaged, old_key_missing und file_damaged wenden Sie sich
 an den Betreiber, bevor Sie etwas löschen.
@@ -175,7 +174,7 @@ NOT in this export are:
   pages
 - your returns and your questions
 - the name and the place of your vault
-- the list of persons with name, role and birth year. documents.csv has only the
+- the list of persons with their names. documents.csv has only the
   name of a person who belongs to a document
 - the years that you added, and what you marked there as not needed
 - if two documents are the same paper, and what you decided about it

@@ -31,7 +31,7 @@ public class PersonNames {
                         .map(VaultContentV1::persons)
                         .orElseGet(() -> {
                             SafeLog.warn(LogEvent.VAULT_CONTENT_DAMAGED);
-                            return List.of();
+                            throw new IllegalStateException("planted");
                         });
         return persons.stream().collect(Collectors.toMap(Person::personId, Person::name));
     }

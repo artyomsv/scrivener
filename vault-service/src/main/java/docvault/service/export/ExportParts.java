@@ -115,7 +115,7 @@ class ExportParts {
                         Map<UploadId, Reason> lost = lost(uploads, found, damaged);
                         FirstFiles.Listed listed = firstFiles.of(tx, ref, open, plan, lost);
                         first.addAll(listed.files());
-                        return listed.inventory().agreed(uploads, found);
+                        return found;
                     });
             new PartWriter(part, damaged, filesOf(sub, plan.id()))
                     .write(first, kept, new PacedOutput(answer));

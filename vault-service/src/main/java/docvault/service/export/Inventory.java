@@ -123,7 +123,8 @@ final class Inventory {
         List<KeptOriginal> agreed = new ArrayList<>();
         for (int place = 0; place < kept.size(); place++) {
             Missing known = missing.get(uploads.get(place));
-            agreed.add(known == null ? kept.get(place) : known);
+            boolean isDeleted = known != null && known.reason() == Reason.DELETED;
+            agreed.add(isDeleted ? known : kept.get(place));
         }
         return agreed;
     }
