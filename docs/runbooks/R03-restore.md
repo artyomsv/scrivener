@@ -10,7 +10,7 @@ This page is public. Never write a name, a host or an incident here.
 - The script writes only after the word `--real`. Always start it without this word first, and read the answer.
 - When something is different from this page, stop. Go to section 11. Do not guess.
 
-**How long:** target 8 hours. In CI the steps of the script need less than a minute each, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
+**How long:** target 8 hours. In CI the steps of the script need about five minutes together with all their tests, with three small documents. With real data the two parts `database` and `objects` need most of the time, because they read the whole backup. You need about one hour for reading and looking.
 
 ## 1. What you need
 
