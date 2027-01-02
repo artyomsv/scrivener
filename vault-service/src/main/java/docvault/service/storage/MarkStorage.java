@@ -9,7 +9,6 @@ import docvault.service.log.LogEvent;
 import docvault.service.log.NumberField;
 import docvault.service.log.SafeLog;
 import docvault.service.storage.dao.InstallationDao;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,62 +22,6 @@ import java.util.Optional;
  */
 public final class MarkStorage {
 
-    /** The variables of the service. */
-    private record Settings(Map<String, String> environment)
-            implements StorageConfig, StorageConfig.Buckets {
-
-        private Optional<String> value(String name) {
-            return Optional.ofNullable(environment.get("DOCVAULT_STORAGE_" + name))
-                    .filter(value -> !value.isBlank());
-        }
-
-        @Override
-        public Optional<String> endpoint() {
-            return value("ENDPOINT");
-        }
-
-        @Override
-        public Optional<String> region() {
-            return value("REGION");
-        }
-
-        @Override
-        public Optional<Path> ca() {
-            return value("CA").map(Path::of);
-        }
-
-        @Override
-        public Optional<String> keyId() {
-            return value("KEY_ID");
-        }
-
-        @Override
-        public Optional<Path> secretFile() {
-            return value("SECRET_FILE").map(Path::of);
-        }
-
-        @Override
-        public Buckets buckets() {
-            return this;
-        }
-
-        @Override
-        public Optional<String> vault() {
-            return value("BUCKETS_VAULT");
-        }
-
-        @Override
-        public Optional<String> control() {
-            return value("BUCKETS_CONTROL");
-        }
-
-        /** The other variables hold no secret, but nobody needs them in a text. */
-        @Override
-        public String toString() {
-            return "Settings";
-        }
-    }
-
     private MarkStorage() {}
 
     /** Gives the exit code: 0 when it looked, or when both buckets are ours now. */
@@ -91,16 +34,15 @@ public final class MarkStorage {
         if (sql.isEmpty()) {
             return failed(MarkFault.DATABASE_CONFIG_NOT_VALID);
         }
-        Storage storage = new Storage(new Settings(environment));
-        try {
-            return storage.open()
-                    ? run(
-                            OwnBuckets.Memory.in(sql.get(), new InstallationDao()),
-                            storage.buckets(),
-                            wish.get())
-                    : failed(MarkFault.STORAGE_CONFIG_NOT_VALID);
-        } finally {
-            storage.close();
+        Optional<CommandStorage> opened = CommandStorage.open(environment);
+        if (opened.isEmpty()) {
+            return failed(MarkFault.STORAGE_CONFIG_NOT_VALID);
+        }
+        try (CommandStorage storage = opened.get()) {
+            return run(
+                    OwnBuckets.Memory.in(sql.get(), new InstallationDao()),
+                    storage.buckets(),
+                    wish.get());
         }
     }
 

@@ -36,10 +36,13 @@ public class DeletedUsers {
 
     /**
      * Writes the last line of the user and deletes the row. Only this row says whose lines they
-     * are, so the line comes first, and after this nobody can find the person for them.
+     * are, so the line comes first, and after this nobody can find the person for them. After a
+     * restore there can be a login without a row. Then there are no lines and nothing to do.
      */
     public void delete(Tx tx) {
-        log.add(tx, DELETED);
-        users.delete(tx);
+        if (users.hold(tx).isPresent()) {
+            log.add(tx, DELETED);
+            users.delete(tx);
+        }
     }
 }

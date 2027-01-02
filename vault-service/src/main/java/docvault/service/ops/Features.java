@@ -35,7 +35,7 @@ public class Features {
 
     /** POST /api/account/deletion. */
     public static final Feature ACCOUNT_DELETION =
-            new Feature("account-deletion", "2026-12-26", "A restore brings the account back");
+            new Feature("account-deletion", "2026-12-26", "No whole restore was tried with it");
 
     /** POST /api/exports. */
     public static final Feature EXPORT =
@@ -49,11 +49,10 @@ public class Features {
             List.of(KEY_CHANGE, DELETE_OBJECT_GARBAGE, ACCOUNT_DELETION, EXPORT);
 
     /**
-     * What these flags start does not last yet: a restore brings a deleted account back with its
-     * keys and its login, because nothing reads the delete list at the start
-     * (artyomsv/scrivener#324). So no finished program starts with them. A test of Quarkus may turn
-     * them on, and that opens nothing else. The pull request that reads the delete list takes the
-     * flag out of this list.
+     * It is not sure yet that what these flags start lasts. After a restore the service deletes an
+     * account again, but nobody has tried this with a whole restore and a real Keycloak
+     * (artyomsv/scrivener#324; docs/spec/09, section 12.1). So no finished program starts with
+     * them. A test of Quarkus may turn them on, and that opens nothing else.
      */
     private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
 

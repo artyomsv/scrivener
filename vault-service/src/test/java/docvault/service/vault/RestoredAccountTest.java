@@ -2,8 +2,11 @@ package docvault.service.vault;
 
 import static docvault.service.vault.AccountCall.answerOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.account.TestUsers;
 import docvault.service.db.AllRows;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
@@ -11,11 +14,13 @@ import docvault.service.db.PoolSettings;
 import docvault.service.db.RestoredDatabase;
 import docvault.service.db.StoredRow;
 import docvault.service.deletion.AccountRound;
+import docvault.service.deletion.RestoredPlan;
 import docvault.service.ops.Features;
 import docvault.service.ops.TestCertificate;
 import docvault.service.ops.TestFlag;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
+import docvault.service.storage.MemoryList;
 import docvault.service.storage.TestStorage;
 import docvault.service.vault.UnlockUsers.User;
 import docvault.service.vault.dao.VaultClosingDao;
@@ -24,6 +29,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,6 +48,8 @@ import org.testcontainers.containers.Container.ExecResult;
 class RestoredAccountTest {
 
     private static final String LOG = "SELECT action FROM audit.access_log ORDER BY id";
+
+    private static final String STATE = "SELECT state FROM vault.app_user";
 
     private static final String SESSION = "SELECT s::text FROM session.vault_session s";
 
@@ -63,7 +71,7 @@ class RestoredAccountTest {
 
     @BeforeAll
     static void connect() {
-        users = new UnlockUsers();
+        users = new UnlockUsers(TestUsers.withIdsOfKeycloak());
     }
 
     @AfterAll
@@ -134,16 +142,16 @@ class RestoredAccountTest {
     void aNewTaskFromTheDeleteListStillDeletesTheAccount() throws Exception {
         runTheScript();
         copyANewSession();
-        database.ask(
-                """
-                UPDATE vault.app_user SET state = 'CLOSING' WHERE sub = '%1$s';
-                INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, state)
-                SELECT gen_random_uuid(), owner_sub, id, 'ACCOUNT', 'RUNNING'
-                  FROM vault.vault WHERE owner_sub = '%1$s'
-                """
-                        .formatted(user.sub));
+        assertEquals(List.of("ACTIVE"), texts(STATE));
+        RestoredPlan plan = new RestoredPlan(restored.of(() -> user.sub), new MemoryList());
+        plan.addAccount(user.sub, UUID.randomUUID());
+        plan.confirm();
+        assertTrue(plan.settle());
 
         runARound();
+
+        assertEquals(List.of("CLOSING"), texts(STATE));
+        assertFalse(plan.isReady(), "a file is on its way");
 
         assertEquals(
                 List.of("KEYS RUNNING", "NEW CANCELLED"),

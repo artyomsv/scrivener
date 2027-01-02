@@ -300,7 +300,7 @@ If a second row is there beside the right one, the right one is used, with the a
 
 There is no automatic repair. The operator looks for the reason and restores the database from a backup (part 09, runbook R03). The locked data itself is not changed by this fault.
 
-**After a restore of an old backup**, a removed method is in the list again. The delete list plans a deletion task `UNLOCK_METHOD` for it. This task can only be done with an open vault, so:
+**After a restore of an old backup**, a removed method is in the list again. The delete list plans a deletion task `UNLOCK_METHOD` for it. This task can only be done with an open vault, so the following is planned (artyomsv/scrivener#324, not built yet: until then the old method opens the restored vault, and the log has `after_restore_left_out`):
 
 1. An unlock or a check with this method is refused with `unlock_failed` as long as the task is not `DONE`. Only the key change sets it to `DONE`, in the transaction that deletes the method row. `DeletionRun` skips a task of this type while the row exists.
 2. The row stays, so the check value is still right.

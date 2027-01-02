@@ -233,9 +233,7 @@ class AfterRestoreTest {
             old.ask(
                     "INSERT INTO vault.idempotency_key SELECT 'TEST-a', sha256('TEST'),"
                             + " 'POST /api/test', sha256('TEST'), gen_random_uuid(), now()");
-            Set<String> later = new TreeSet<>(SpecLists.changedAfterRestore());
-            assertTrue(later.remove("vault.idempotency_key"));
-            old.ask("DROP TABLE " + String.join(", ", later) + " CASCADE");
+            old.ask("DROP TABLE " + String.join(", ", RestoredDatabase.LATER) + " CASCADE");
 
             assertWorks(old.runScript("-v", "ai_cost=0.01"));
 

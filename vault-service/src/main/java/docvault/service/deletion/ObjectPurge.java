@@ -86,7 +86,8 @@ public class ObjectPurge implements AutoCloseable {
             RetentionLimits retention,
             UnknownFiles unknown,
             Features features,
-            InstanceGuard instance) {
+            InstanceGuard instance,
+            AfterRestore restore) {
         this(
                 sql,
                 files,
@@ -97,12 +98,13 @@ public class ObjectPurge implements AutoCloseable {
                         features.isOn(Features.DELETE_OBJECT_GARBAGE)
                                 ? unknown.countAndDelete(mayWork)
                                 : unknown.count(mayWork),
-                instance::isHeld);
+                () -> instance.isHeld() && restore.mayDelete());
     }
 
     /**
      * @param count comes last in each round, and false means that it has to come again soon
-     * @param mayWork true while this instance holds the lock
+     * @param mayWork true while this instance holds the lock, and no person must look at the delete
+     *     list of a restored database first
      */
     ObjectPurge(
             Sql sql,

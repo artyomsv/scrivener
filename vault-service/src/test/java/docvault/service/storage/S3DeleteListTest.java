@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.model.S3Object;
@@ -59,6 +60,7 @@ class S3DeleteListTest {
     void onlyOldFilesWithTheExactNameAreFoundAndDeleted() {
         DeleteListFile first = new DeleteListFile(DAY, NAME);
         DeleteListFile second = new DeleteListFile(DAY.plusDays(1), NAME);
+        DeleteListFile third = new DeleteListFile(DAY.plusDays(2), NAME);
         String entry = "/" + NAME + ".json";
         List<String> others =
                 List.of(
@@ -81,6 +83,8 @@ class S3DeleteListTest {
                                     RequestBody.fromString("TEST-other")));
             LocalDate end = DAY.plusDays(2);
 
+            // The one of 1970-01-03 has the right form. The one below "ops/" is not in the list.
+            assertEquals(new DeleteListNames(List.of(first, second, third), 6), list.names(10));
             assertEquals(List.of(first, second), list.before(end, Optional.empty(), 10));
             assertEquals(List.of(first), list.before(end, Optional.empty(), 1));
             assertEquals(List.of(second), list.before(end, Optional.of(first), 1));
@@ -90,6 +94,28 @@ class S3DeleteListTest {
             list.delete(first);
             list.delete(second);
             assertEquals(others, server.names(TestObjectStore.CONTROL, ""));
+        }
+    }
+
+    /** S3 gives max 1,000 names in one answer. A restore must not lose the others. */
+    @Test
+    void aListWithMoreNamesThanOneAnswerIsWhole() {
+        int files = 1_001;
+        try (TestObjectStore server = TestObjectStore.start();
+                S3DeleteList list = server.openList()) {
+            assertEquals(
+                    new DeleteListNames(List.of(), 0),
+                    list.names(files),
+                    "nobody has deleted anything, and this is no fault");
+            IntStream.range(0, files)
+                    .parallel()
+                    .forEach(number -> list.add(DAY, new UUID(0, number), bytes("TEST-entry")));
+
+            DeleteListNames names = list.names(files + 1);
+
+            assertEquals(files, names.files().size());
+            assertEquals(new UUID(0, files - 1), names.files().getLast().name());
+            assertEquals(0, names.unknownNames());
         }
     }
 

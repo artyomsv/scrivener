@@ -22,7 +22,10 @@ public record IdField(Name name, UUID id) implements Field {
 
         /** The ID in our database, and the one in the marker of a bucket. */
         INSTALLATION_ID("installationId"),
-        MARKER_ID("markerId");
+        MARKER_ID("markerId"),
+
+        /** A file of the delete list. Only a command that a person starts writes it. */
+        ENTRY_ID("entryId");
 
         private final String key;
 

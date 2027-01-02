@@ -28,8 +28,16 @@ final class UnlockUsers implements AutoCloseable {
              ORDER BY id
             """;
 
-    final TestUsers users = new TestUsers();
+    final TestUsers users;
     final OneConnection connection = new OneConnection();
+
+    UnlockUsers() {
+        this(new TestUsers());
+    }
+
+    UnlockUsers(TestUsers users) {
+        this.users = users;
+    }
 
     /** One of them, with a browser that is logged in and has no vault cookie. */
     final class User {

@@ -87,7 +87,7 @@ These steps are a must. Without them the service can take an old database for th
 1. Run `deploy/ops/after-restore.sql` before the first start of the service ([part 09, section 21](../spec/09-build-deploy-operate.md), step 6). It gives the database a new ID. **Without it, the marker of the bucket stays old, and the wait of 35 days for files without a row does not start.** If this database was restored before, set `made_for` in `ops.installation` to empty first. Else the script can keep the old ID (part 02, section 12.4).
    The script also takes back each account deletion that was only planned, because the person can have cancelled it after the backup. It prints how many: `planned account deletions taken back: 1`. It names nobody. **When the number is not 0, tell all users: who still wants the deletion must ask again, and the 7 days start again. When the flag `account-deletion` is on, tell them also at 0:** a person can have asked after the backup, and this request is lost without a trace. A deletion that runs already goes on. Never run the script again after step 3: it would take back a new request. **Without the script, a deletion that the person cancelled after the backup can delete all keys for ever.** If the service has started already without it, do not run it now: stop the service and begin again with the restore of the database (part 09, section 21, step 4). All steps and limits are in part 09, section 21.
 2. Do not start `release-garbage`. The script has stopped the deletion of files without a row, and it stays stopped until step 4. Without the script this stop is missing: then turn off the flag `delete-object-garbage` first.
-3. Start the service and read the line `object_garbage_counted` or `object_garbage_stopped`. Compare `files` with the number of objects that you copied back, and look at `withoutRow`.
+3. Bring the delete list together, look at it with `confirm-delete-list` and confirm it ([part 09, section 21](../spec/09-build-deploy-operate.md#21-restore), step 7). Without this the service is not ready (section 7). Then start the service and read the line `object_garbage_counted` or `object_garbage_stopped`. Compare `files` with the number of objects that you copied back, and look at `withoutRow`.
 4. Only when a person has compared both and the database is the right one, start `release-garbage` as in section 2.
 
 ## 4. The start stops with `upload_limit_not_valid`
@@ -118,3 +118,22 @@ An account is deleted, but its login is still in Keycloak. The keys, files and r
 4. The login is gone when the service runs, and for 5 minutes neither this line nor `deletion_run_failed` came. 5 minutes can be too short when many accounts wait and Keycloak is slow: each account can then need almost 40 seconds ([part 02, section 14.2](../spec/02-data-model.md#142-account)). The last row of the work goes about 10 minutes later. **When only this line stops, the login can still be there.** While the service is stopped, nobody asks Keycloak, and no line comes at all. While S3 is away, or the bucket `control` is away or closed, nobody asks Keycloak either. Then `deletion_run_failed` comes each minute: repair this fault first. The table of section 1 has its codes.
 
 `deletion_run_failed` with `MissingEntryException` is another fault: the service wrote an entry into the bucket `control` and did not find it again. The account is gone, and only the row of the task waits. Look if something deletes or moves files in this bucket.
+
+## 7. After a restore: the log has `after_restore_waits`
+
+Rules: [part 02, section 14.3](../spec/02-data-model.md#143-delete-list). The service runs in a restored database and is not ready. It deletes nothing until a person has confirmed the delete list. It looks again each minute, so after your repair you need no restart. A new line comes only when the reason changes.
+
+| `failureCode` | What to do |
+|---|---|
+| `not_confirmed` | Do the commands of step 7 in [part 09, section 21](../spec/09-build-deploy-operate.md#21-restore). A list with 0 files needs the yes too. It is right when nobody deleted anything in the last 40 days: the table there says how you find this out. **Look into the old live bucket from before the restore, and not into the one in the settings:** the new one is empty and has `installation.json` too |
+| `list_changed` | The list is not the one that was confirmed. **Find out who changed the bucket `control`.** Look at the list again with `confirm-delete-list`, then confirm it again |
+| `list_is_read` | Wait. A list with many files needs some minutes |
+| `deletions_open` | The records are being deleted. If it stays for more than 10 minutes, look for `deletion_run_failed` (sections 1 and 5). A file whose upload ran at the time of the backup can need 1 hour |
+| `key_unknown`, `entry_too_large`, `entry_not_valid` | Start `confirm-delete-list`. `entryId` in `delete_list_refused` is the name of the file. Compare it with the same file in the other copy of the list. A key of a wrong form has no `entryId`: look at the names in the bucket. **Never delete an entry only to make the service start:** its record would stay |
+| `target_unknown` | Mostly a newer version of the service wrote this entry. Start this version |
+| `too_many_files` | Report it. No list has more than 20,000 files in 40 days |
+| a fault of S3, for example `unreachable` | The table of section 1 |
+
+`after_restore_left_out` says how many replaced vault codes and recovery keys work again. Tell the users to replace them again ([part 09, section 21](../spec/09-build-deploy-operate.md#21-restore), limits).
+
+It is good when `after_restore_ended` came and the service is ready.

@@ -1,6 +1,9 @@
 package docvault.service.deletion.dao;
 
+import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
+import docvault.service.vault.VaultId;
 import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -24,6 +27,13 @@ public class AccountStepDao {
             "UPDATE vault.deletion_task SET step = 'LOCKED_OUT', state = 'RUNNING'"
                     + OF_MINE
                     + " AND step = 'NEW' AND state IN ('PLANNED', 'RUNNING') AND due_at <= now()";
+
+    /** After a request the user is CLOSING already, and then this touches no row. */
+    private static final String CLOSE_USER =
+            """
+            UPDATE vault.app_user SET state = 'CLOSING', updated_at = now()
+             WHERE sub = current_setting('docvault.sub') AND state <> 'CLOSING'
+            """;
 
     private static final String KEYS_GONE =
             "UPDATE vault.deletion_task SET step = 'KEYS'"
@@ -75,6 +85,17 @@ public class AccountStepDao {
     /** False when the task is cancelled, not due or already started. */
     public boolean lockOut(Tx tx, UUID task) {
         return change(tx, LOCK_OUT, task);
+    }
+
+    /**
+     * The user can log in and sees only that the account closes. The page of the account offers no
+     * cancel any more.
+     *
+     * @param vault the change feed names the account by its vault. Without one it says nothing
+     */
+    public void closeUser(Tx tx, Optional<VaultId> vault) {
+        tx.update(CLOSE_USER, Binder.NONE);
+        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
     }
 
     /** False when another thread has done this step. */

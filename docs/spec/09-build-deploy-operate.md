@@ -849,7 +849,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
   - **Off (now):** the test of such a new method gives `state_conflict` and changes nothing. A key change that has started already still goes to its end.
   - **On:** the vault gets a new vault key, and the old code opens it no more. `KeyChangeRun` gives all data keys the new vault key while the vault is open, and then deletes the old one. If it cannot end, it stops: the vault works, the old vault key stays, and the operator uses runbook [R11](../runbooks/R11-key-change-stopped.md). No page shows the progress yet. Today a person cannot begin it, because no route adds the new method to an `ACTIVE` vault yet (artyomsv/scrivener#290).
   - **It goes** with the pull request that shows the progress of the change to the user (`GET /api/vault/key-change`), but not before artyomsv/scrivener#290.
-- Some flags start something that does not last yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion goes to its end (02, section 14.2), and P27 can ask for it and cancel it. But a restore brings a deleted account back with its keys and its login, because nothing reads the delete list at the start yet (section 21, artyomsv/scrivener#324). No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. There the flag opens nothing else: the login, the check and the rights stay the same. The pull request that reads the delete list at a restore takes the flag out of the set. Until then, P27 says that the app cannot delete an account yet (08, section 12).
+- Some flags start something that does not last yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion goes to its end (02, section 14.2), and P27 can ask for it and cancel it. After a restore the service deletes such an account again (section 21). But nobody has tried this with a whole restore and a real Keycloak yet, and a false entry in the list gives no alarm yet (artyomsv/scrivener#324). No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. There the flag opens nothing else: the login, the check and the rights stay the same. The pull request that ends these two points takes the flag out of the set. Until then, P27 says that the app cannot delete an account yet (08, section 12).
 
 ### 12.2 Secrets
 
@@ -912,7 +912,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
 | 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|`. No limit helps if it starts with `@` | `core_dump_active` |
 | 11 | Log level is not below INFO | `log_level_refused` |
-| 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
+| 12 | Only in a restored database: a person has confirmed the delete list, and the records on it are deleted again (below) | The codes of 02, section 14.3, in the line `after_restore_waits`. They do not stop the start: the service waits and is not ready |
 | 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
@@ -924,7 +924,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 21 | The file of `docvault.accounts.secret-file` holds the secret of the client `docvault-accounts` (section 11.1): 32 or more characters, no space. Else nobody sees the fault before the first deletion of an account waits for its end | `accounts_secret_not_valid` |
 | 22 | `docvault.login.url` is `https` and is the address of a realm: it ends with `/realms/<name>`, without a slash after it. The host and the port (1 to 65535) are ones that the service can call, and no part of the path is `.` or `..`. The service sends the secrets of its clients to this address | `login_address_not_valid` |
 
-The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage` or `release-garbage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate`, `mark-storage`, `release-garbage` or `confirm-delete-list` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
 | Code | Meaning |
 |---|---|
@@ -955,7 +955,11 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
   - **A core pattern that starts with `@` is refused with each limit.** Since Linux 6.16 the kernel can give a dump to a socket of the host, and then it does not look at the limit, also not at 1 (read in `fs/coredump.c`, not tried).
 - **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
 - Locally, Compose sets the limit 1. A pod has no field for it: the first process of the container sets it (part 04, section 16.2; not verified, E02-13).
-- Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
+- **Check 12** deletes by the delete list only after a restore, and only after the yes of a person (02, section 14.3). `after-restore.sql` sets a mark, and nobody starts the service without this script (section 21), so nobody can forget it. An earlier version of this page wanted the check at every start. But at a normal start an entry whose target is still there can only be a false one, and it would delete a record for ever, also at night.
+  - Without the mark the service asks the database once, and S3 for nothing more. It starts as always.
+  - With the mark `DeletionRun` first makes the tasks, or it says why not. Until then it and `ObjectPurge` delete nothing. The ready path says no until the tasks are done. The live path stays green, so nothing starts the service again.
+  - S3, a busy vault or a person can need time. The service asks again each minute, and the log has one line for each change of the reason.
+  - A normal start does not find a false entry yet. The log line and the alarm for it come with artyomsv/scrivener#324.
 - **Instance lock:** `vault-service` takes a PostgreSQL advisory lock on one own connection and keeps it (TD3 and README 3.3: one instance). If this connection breaks, the service is "not ready", drops all open vaults, and tries again. Two pods can exist for a short time when a node fails; only one of them works.
   - A second instance starts, answers on the live path and waits without an end. It asks again every 5 s (T). The log has one line `instance_lock_waits` with `second_instance`, or with `database_refused` if the database gives no answer. Then `instance_lock_taken` follows.
   - The holder also asks every 5 s and waits max 5 s for the answer. So it sees a silent break after max 10 s. PostgreSQL gives up the connection of a dead computer after about 25 s (T), so the old instance stops before a new one starts.
@@ -1055,7 +1059,7 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 | Probe | Path | Checks |
 |---|---|---|
 | start | `/q/health/started` | Start-up checks done; max 5 min (T) |
-| ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
+| ready | `/q/health/ready` | PostgreSQL, S3, instance lock, and after a restore the end of check 12. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
 | live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
 - The ready path never waits for S3. `vault-service` asks S3 for the marker of the bucket `vault` and of the bucket `control` (02, section 12.4). So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. After each start it asks each bucket once for a version too. The key `app` needs the read and the list right in both (section 12.2). It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
@@ -1171,6 +1175,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
+| `entryId`, `targetType`, `withTarget`, `withoutTarget`, `listHash` | random name of a file of the delete list, what it deletes, how many entries have a target in this database and how many have none, and the SHA-256 of the list (02, section 14.3). Only with the events of the command `confirm-delete-list`, and `targetType` with `after_restore_left_out` | |
 | `methodId` | UUID of an unlock method, only with the events `method_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `periodId` | UUID of a year, only with the events `period_content_damaged`, `old_key_missing` and `record_format_unknown` | |
 | `dataKeyId` | UUID of a data key that does not open, only during a key change, with the events `security_alarm` and `record_format_unknown`. The operator needs it for runbook R11 | |
@@ -1178,7 +1183,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `recordType` | Table of a locked record, only with the events `security_alarm`, `record_moved`, `record_format_unknown`, `record_content_damaged` and `old_key_missing`. `record_content_damaged` and, for an upload or a document, `old_key_missing`: a request could not open so many records (`count`) of this type (03, section 10). `security_alarm`: a data key that does not open during a key change. `record_moved`: somebody put the record below another row in the database (02, section 10.1). The line has only the type, and no alarm rule looks at it before artyomsv/scrivener#641. `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method, a year or a data key. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3), and with `key_change_stopped` too (runbook R11). With the event `security_alarm` it holds the kind of the alarm (section 19.2), with `login_refused` the reason (section 16.2), and with `accounts_scope_not_checked` and `account_login_not_deleted` the reason of section 11.1. `deletion_run_failed` has this reason too when its first fault is such a login | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the events `object_garbage_stopped` and `object_garbage_release_failed` it holds the reason (02, section 12.3), with `after_restore_waits` and `delete_list_refused` the one of 02, section 14.3, and with `key_change_stopped` too (runbook R11). With the event `security_alarm` it holds the kind of the alarm (section 19.2), with `login_refused` the reason (section 16.2), and with `accounts_scope_not_checked` and `account_login_not_deleted` the reason of section 11.1. `deletion_run_failed` has this reason too when its first fault is such a login | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1193,7 +1198,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GIVE_UP_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, OBJECT_GARBAGE_NOT_COUNTED, OBJECT_GARBAGE_DELETED, OBJECT_GARBAGE_FAILED, OBJECT_GARBAGE_RELEASED, OBJECT_GARBAGE_RELEASE_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, LOGIN_REFUSED, ACCOUNTS_SCOPE_MISSING, ACCOUNTS_SCOPE_NOT_CHECKED, ACCOUNT_LOGIN_NOT_DELETED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, KEY_CHANGE_STEP_ENDED, KEY_CHANGE_STEP_FAILED, KEY_CHANGE_STOPPED, RECORD_CONTENT_DAMAGED, DOCUMENT_MARKS_NOT_READ, RECORD_FORMAT_UNKNOWN, RECORD_MOVED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, OBJECT_GIVE_UP_FAILED, OBJECT_GARBAGE_COUNTED, OBJECT_GARBAGE_STOPPED, OBJECT_GARBAGE_NOT_COUNTED, OBJECT_GARBAGE_DELETED, OBJECT_GARBAGE_FAILED, OBJECT_GARBAGE_RELEASED, OBJECT_GARBAGE_RELEASE_FAILED, DELETE_LIST_TARGET, DELETE_LIST_SEEN, DELETE_LIST_CONFIRMED, DELETE_LIST_REFUSED, AFTER_RESTORE_WAITS, AFTER_RESTORE_PLANNED, AFTER_RESTORE_LEFT_OUT, AFTER_RESTORE_ENDED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, LOGIN_REFUSED, ACCOUNTS_SCOPE_MISSING, ACCOUNTS_SCOPE_NOT_CHECKED, ACCOUNT_LOGIN_NOT_DELETED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, KEY_CHANGE_STEP_ENDED, KEY_CHANGE_STEP_FAILED, KEY_CHANGE_STOPPED, RECORD_CONTENT_DAMAGED, DOCUMENT_MARKS_NOT_READ, RECORD_FORMAT_UNKNOWN, RECORD_MOVED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1202,10 +1207,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField, PackField, RecordField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField, PackField, RecordField, HashField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, `PackField` only one with the form of a pack ID, and `RecordField` only one with the form of a table name. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, `PackField` only one with the form of a pack ID, `RecordField` only one with the form of a table name, and `HashField` only a SHA-256. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 **`document_marks_not_read`** (WARN, only with `count`): a document or an upload was deleted, and so many other records of the vault did not open: documents, and uploads of copies. Such a document keeps its mark. A copy whose upload does not open can not take the place of the deleted paper, and its mark moves like the others (part 05, section 11.3). The line names no vault and no document. **The operator does nothing for the deletion.** The damage itself has its own line when a list reads these records (`record_content_damaged`). A record in an unknown format is different: the deletion itself also writes one `record_format_unknown` for each such record.
 
@@ -1493,15 +1498,15 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Step | Action |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 2, step 2). Nobody can log in. Then find out if the live bucket `control` can still be read, because step 7 needs its delete list. If the old database still answers, write down its deletion tasks for step 9 (below) |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`, and switch off the jobs `backup` and `backup-request` (R02, section 2, step 2). Nobody can log in. Write down the name of the bucket `control` with which people last used the service (`docvault.storage.buckets.control`). This is the **old live bucket**: step 5 changes the settings, and step 7 needs its delete list. Then find out if it can still be read. If the old database still answers, write down its deletion tasks for step 9 (below) |
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
 | 5 | Make **new** buckets for `vault` and `control`, and write their names into the settings. Copy objects back into the new `vault`, only those below `o/`: from `current/vault/`, plus those from `removed/<date>/vault/` that the restored rows name. The key in the new bucket begins with `o/` again. The old marker stays away |
-| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` **before** this script (below): without the table `ops.installation` there is no ID. Write down the number of planned account deletions that it took back, for step 11. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
-| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the live bucket `control`, if it still answers.** The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. A copied entry stays. If the live file with the same key has another content, stop and look. After an attack, compare the two lists first (R06): a false entry deletes a record |
-| 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed. **Step 6 must be done before this step, and never again after it** (below) |
-| 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
+| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V20`, run `migrate` **before** this script (below): without the column `restored_at` nothing would say that the delete list must be read, so the script stops. Write down the number of planned account deletions that it took back, for step 11. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
+| 7 | Take the copied delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told. **Then add all files below `deleted/` of the old live bucket `control`, if it still answers.** Take its name from the notes of step 1, and not from the settings: they name the new bucket since step 5. The copy is only as new as the last backup: without the live list, each record that was deleted after it comes back. A file has the same key in both places, so none is there twice. A copied entry stays. If the live file with the same key differs only in `at`, this is normal: each new try of a deletion writes its entry again with a new time. If anything else differs, stop and look. **Then find out when the list was last copied** (below): after more than 39 days an entry can be missing in both places. After an attack, compare the two lists first (R06): a false entry deletes a record. **Then look at the list with `confirm-delete-list`, and confirm it** (below). Without this yes the service deletes nothing by the list and is never ready |
+| 8 | Start `vault-service`, and not `web`. `migrate` brings the schema up. Check 12 of section 13 deletes the records on the confirmed list again, and the service is ready when this is done. If it is not ready, look for `after_restore_waits` in the log (R05, section 7). Keycloak must run for the last step of the deletion of accounts, but its public path stays closed. **Step 6 must be done before this step, and never again after it** (below) |
+| 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. Step 8 did this only for the records on the delete list. For a note without an entry there is no tool yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
 | 11 | If step 6 took back a planned account deletion, or if the flag `account-deletion` is on, tell the users now who must ask for the deletion again (below). Open the public paths. Write date and duration into the status file (`restore_test`). Switch the backup jobs on again. Files that are newer than the restored dump are gone for the next run. If it ends with `too_many_gone`, do R02, section 3 |
 
@@ -1519,7 +1524,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 **The commands of step 6** (rules: 02, section 12.4). PostgreSQL and S3 must run, and `vault-service` must be off. In the local stack:
 
-1. Only for a backup from before `V15`, and before `after-restore.sql`:
+1. Only for a backup from before `V20`, and before `after-restore.sql`:
 
    ```bash
    docker compose -f deploy/local/compose.yml run --rm --no-deps migrate
@@ -1544,7 +1549,44 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
    docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real --replace unreadable
    ```
 
-In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
+**The commands of step 7** (rules: 02, section 14.3). Do them after `mark-storage`, when all files of the list are in the new bucket `control`:
+
+1. Look. This writes nothing and deletes nothing:
+
+   ```bash
+   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service confirm-delete-list
+   ```
+
+2. Read the lines `delete_list_seen`. The last one has the number of all files in `count`: it must be the number of files that you brought into the bucket. `withTarget` is the number of entries whose record is in this database, for each type. **The service will delete all of these for ever.** `withoutTarget` needs nothing, with one exception: for an `ACCOUNT` the service deletes the login at Keycloak all the same, if the restored Keycloak has it. So `count` in `after_restore_planned` can be higher than the sum of `withTarget`. **With 0 files, do the table below first.** A number that is much higher than you expect: stop, and compare the copied and the live list (R06). `delete_list_target` names the file of each such entry: `deleted/<day>/<entryId>.json`.
+3. Confirm. Take `listHash` from the last line:
+
+   ```bash
+   docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service confirm-delete-list --real 0000000000000000000000000000000000000000000000000000000000000000
+   ```
+
+   The answer `list_changed` means that a file came, went or changed since the first run. Start again with 1. After this step nobody changes the list. Else the service does not use it, and you confirm again.
+
+**When was the list last copied?** The live list loses an entry after 40 days (L73). So when the last copy is older, an entry can be gone on the live side that nobody ever copied. Then it is in neither place, and no number shows this, also not in a list with files. Look into `ops/backup-status.json` in the old live bucket: `endedAt` of `objects` is the end of the last good run, and each good run copies the list. During a stop of the copy, a run that ends with only `too_many_gone` has copied it too; the log of the job shows this. **If the last copy is more than 39 days old, or if you cannot find out, stop:** the owner decides, and all users are told. One day is the margin for a run over midnight. If the old live bucket cannot be read, this question does not help: each deletion after the last copy can be missing then (the gap of step 1, above).
+
+**A list with 0 files** is right when nobody deleted anything in the last 40 days (L73), and the last copy is not too old (above). Then it needs the same yes as each other list, or the service is never ready. But it can also mean that the files are missing, and the command cannot see the difference. So look at both places again. "Empty" means: S3 gave a good answer for this bucket, and no file is below `deleted/`. An error is no empty list. Compare the name of the copied bucket with `DOCVAULT_BACKUP_S3_BUCKET_CONTROL` of the backup job.
+
+**Which bucket is the old live one?** Not the one in the settings now. That is the new bucket of step 5. It is empty, gives a good answer, and **has `installation.json` too, since `mark-storage --real` in step 6**. So this file alone proves nothing. All three must be true:
+
+1. The name is the one from the notes of step 1, and it is another name than `docvault.storage.buckets.control` now.
+2. `installation.json` is in it, with `"bucket":"control"`.
+3. The `installationId` in this file is **not** the `installationId` that `mark-storage` shows. That one is the new ID of the restored database.
+
+If one of them is not true, you look at a wrong bucket, for example at the new one or at one of an earlier restore. Then the table does not count: find the right bucket, or take the line "Gives an error, or is gone". There is one exception: you made no new bucket in step 5 and took over the old one in step 6 with `--replace`. Then it has the name in the settings and the new ID, and `confirm-delete-list` has read the old live list itself.
+
+| Copied place | Old live bucket | What you do |
+|---|---|---|
+| Empty | Empty | The list is right if the last copy is not more than 39 days old. Confirm it with the `listHash` of the first run. If you know of a deletion in the last 40 days, its entry is missing: stop, the owner decides |
+| Has files | Any | The files did not come into the new bucket. Do step 7 again |
+| Empty | Has files | The same |
+| Empty | Gives an error, or is gone | Nobody can see whether something was deleted after the last backup. Stop: the owner decides, and all users are told (the gap of step 1, above). When the owner says to go on, confirm the empty list |
+| Gives an error, or cannot be found | Any | Stop, as step 7 says: the owner decides, and all users are told. When the owner says to go on without the copy, confirm the list as it is, also with 0 files |
+
+In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]` or `args: [confirm-delete-list]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
 
 Always look first. **Before `--real`, compare `count`:**
 
@@ -1576,7 +1618,7 @@ What `after-restore.sql` does, and why:
 | `audit.access_log` | One line `ACCOUNT_DELETION_CANCELLED` for each of these users | The same as after a cancel by the person. So the access log tells them that no deletion is planned any more |
 | `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
 | `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
-| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set, `garbage_permitted` is 0 and `garbage_without_row` is empty | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3) |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty. `garbage_stopped_at` is set, `garbage_permitted` is 0 and `garbage_without_row` is empty. `restored_at` is set if it is empty, and `confirmed_list` is empty | The restored copy must not delete in the old live buckets (02, section 12.4), and files that are newer than the backup must not go before a person has looked (02, section 12.3). The mark says that the delete list must be read, and the yes of an older restore does not count (02, section 14.3) |
 | `ops.unknown_object` | Empty | Its times belong to an older moment of the bucket. Each object without a row waits 7 days again |
 | `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
@@ -1585,8 +1627,9 @@ All other tables stay as they are: `vault.vault`, `vault.unlock_method`, `vault.
 - Each table of README, section 7, is in the table above or in this list, and the script changes exactly the tables above. `AfterRestoreTest` compares the three. So a new table needs a decision here.
 - `ai_cost` is the bill of the AI provider for this month in CHF. It is required: only digits, and a point before one or two decimals; 0 when there was no AI call. A person converts another currency and rounds up. With a missing or wrong value the script stops before the first change.
 - The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
-- The script is one transaction. A second run before step 8 stops the deletion of files without a row again, starts their wait again (02, section 12.3), and changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
+- The script is one transaction. A second run before step 8 stops the deletion of files without a row again, starts their wait again (02, section 12.3), takes back the yes to the delete list, and changes nothing more. It leaves out a table of a later version that does not exist yet, and it stops when the migration `V20` is missing. It stops when another role than a superuser runs it, or in another database.
 - **Never run it after step 8.** People can use the service then. The script would take back a deletion that somebody has just asked for, and it would end new consents.
+- **Never start a version of the service from before `V20` in a restored database.** It does not know the mark, so it starts and deletes nothing by the list.
 - **Never start the service without it.** Then a deletion that the person cancelled after the backup can delete all keys for ever. If the service has started already without the script, do not run it now: stop the service and begin again with the restore of the database (step 4).
 
 **Planned account deletions that were taken back.** The script prints only their number, for example `planned account deletions taken back: 1`. It names nobody.
@@ -1599,9 +1642,11 @@ All other tables stay as they are: `vault.vault`, `vault.unlock_method`, `vault.
 Limits that the owner must know:
 
 - Work of the last hours is lost. The page after a restore says from which time the data is.
-- A vault code or recovery key that was replaced after the backup is on the delete list, so the old one is refused. The new one is not in the backup and does not work either. The user unlocks with the other method; the key change runs again, and the app asks for a new code or key (NFR-54).
-- **An account that was really deleted after the backup comes back with the restore,** with its keys and its login. Only the delete list knows that it must be gone, and nothing reads this list at the start yet (artyomsv/scrivener#324, not built). If its deletion was still planned in the backup, the old task would have deleted it again after its day. The script takes this task back, because the same row can belong to a person who cancelled. So until the list is read, such an account stays, and step 9 must find it: look in the lists of step 7 for each entry with the `targetType` `ACCOUNT` that is newer than the backup. Its `sub` finds the account, also when the vault is not in the backup. This is the reason why the flag `account-deletion` stays only for tests (section 12.1).
-- The order of the steps 6, 7 and 8 matters for it. First the script takes back what was only planned. Then the delete list makes a new task for each account that was really deleted, and the old task is not in its way (02, section 14.3).
+- A vault code or recovery key that was replaced after the backup is on the delete list, so the old one will be refused (not built yet, see below). The new one is not in the backup and does not work either. The user unlocks with the other method; the key change runs again, and the app asks for a new code or key (NFR-54).
+- **An account that was really deleted after the backup comes back with the restore,** with its keys and its login. Only the delete list knows that it must be gone. Step 8 deletes it again, also when its deletion was still planned in the backup and the script took this back. If its entry is missing in the list, it stays, and only the notes of step 1 find it.
+- **The service is ready before the login of such an account is gone.** Its keys, files and rows are gone then. The login waits until Keycloak answers, and the log says `account_login_not_deleted` until then.
+- **A replaced vault code or recovery key works again after the restore.** The service does not refuse it yet (artyomsv/scrivener#324). `after_restore_left_out` in the log has the number of these methods. If it is not 0, tell the users: who has replaced a code or a key after the backup must replace it again.
+- The order of the steps 6, 7 and 8 matters for it. First the script takes back what was only planned. Then the service makes a new task for each account of the confirmed list, and the old task is not in its way (02, section 14.3).
 - A password that was changed in Keycloak after the backup is old again.
 - An index that does not match is refused and built again (part 05).
 
