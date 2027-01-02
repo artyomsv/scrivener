@@ -25,10 +25,10 @@ const TESTS = "e2e/tests";
 // The parts of the job in images.yml. Part 1 has no row in the list: it runs the rest.
 const PARTS = ["1", "2"];
 /**
- * Part 11, section 7.6: the limit of each part, with the start of the stack and the planted faults. Each one
+ * Part 11, section 7.6: the limit of each part, with the start of the stack. Each one
  * leaves room for the other steps of its job in 12 minutes, and part 1 has the marker search.
  */
-export const MAX_SECONDS = { 1: 330, 2: 450 };
+export const MAX_SECONDS = { 1: 285, 2: 450 };
 /** From here on there is a warning before the limit is reached. */
 export const NEAR = 0.9;
 
@@ -144,7 +144,7 @@ export function timeOf(report, seconds, part) {
   const limit = part ? ` of max ${clock(max)}` : "";
   const fault = seconds > max ? "is above" : "is near";
   return {
-    line: `${name}: ${tests} tests with @pr in ${own}, with the stack and the planted faults ${clock(seconds)}${limit}`,
+    line: `${name}: ${tests} tests with @pr in ${own}, with the start of the stack ${clock(seconds)}${limit}`,
     warning:
       seconds > max * NEAR
         ? `${name} ${fault} its limit: ${clock(seconds)} of ${clock(max)} (part 11, section 7.6)`

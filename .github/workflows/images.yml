@@ -160,11 +160,11 @@ jobs:
           ci/timed.sh "Build the outputs and the images" ci/build.sh --
           "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       # The stack still runs at the end.
-      - name: The browser tests are green in the real stack and find planted faults
+      - name: The browser tests are green in the real stack
         id: browser-set
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: >-
-          ci/timed.sh "The browser tests are green in the real stack and find planted faults"
+          ci/timed.sh "The browser tests are green in the real stack"
           ci/browser-set.sh ${OPEN_VAULTS:+"$OPEN_VAULTS"} --part "$PART" "$RUNNER_TEMP/browser-set"
         env:
           # About a minute more, so only when a file of this proof changed (part 11, section 7.3).
@@ -238,8 +238,8 @@ jobs:
           key: browser-pictures-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # On its own machine, because its browser needs all cores for two minutes and nothing can run next to it.
-  # After it, this job also has the proof of an export with its own stack: the parts of browser-set have no time
-  # left for it (part 11, section 4.3).
+  # After it, this job starts a stack for the planted faults of the browser tests and for the proof of an export:
+  # the parts of browser-set have no time left for them (part 11, section 4.3).
   # The images are built again here: none may travel as an artifact (part 09, section 1, rule 4).
   component-page:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -254,7 +254,7 @@ jobs:
         run: |
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
-          for step in java node build component-page component-pictures push-check export-stack export-proof; do
+          for step in java node build component-page component-pictures push-check browser-faults export-proof; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
@@ -300,13 +300,15 @@ jobs:
           ci/timed.sh "The images hold nothing that must stay private" ci/push-check.sh
           ci/timed.sh "The look into the images finds planted faults" ci/test-push-check.sh
       # At the end, because this stack keeps running and gives the machine new network cards.
-      - name: Start a stack for the proof of an export
-        id: export-stack
+      - name: The browser tests find planted faults in the real stack
+        id: browser-faults
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/timed.sh "Start a stack for the proof of an export" ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+        run: >-
+          ci/timed.sh "The browser tests find planted faults in the real stack"
+          ci/browser-set.sh --faults "$RUNNER_TEMP/browser-set"
       - name: An export opens without the app and leaves nothing on a disk
         id: export-proof
-        if: ${{ !cancelled() && steps.export-stack.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.browser-faults.outcome == 'success' }}
         run: >-
           ci/timed.sh "An export opens without the app and leaves nothing on a disk"
           ci/export-proof.sh "$RUNNER_TEMP/browser-set"

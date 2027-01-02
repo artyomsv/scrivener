@@ -220,7 +220,7 @@ test("planted fault: a part that did not say what ran", () => {
 test("the time of the set is in the summary, with a warning near the limit and above it", () => {
   const all = { ...report(A, B), stats: { duration: 125_900 } };
   assert.deepEqual(timeOf(all, MAX_SECONDS[2] * NEAR, "2"), {
-    line: "Part 2 of the browser set: 2 tests with @pr in 2:05, with the stack and the planted faults 6:45 of max 7:30",
+    line: "Part 2 of the browser set: 2 tests with @pr in 2:05, with the start of the stack 6:45 of max 7:30",
     warning: undefined,
   });
   assert.match(
@@ -234,7 +234,7 @@ test("the time of the set is in the summary, with a warning near the limit and a
   // Each part has its own limit.
   assert.match(
     timeOf(all, MAX_SECONDS[1] + 1, "1").warning,
-    /^Part 1 .* is above its limit: 5:31 of 5:30/,
+    /^Part 1 .* is above its limit: 4:46 of 4:45/,
   );
   // The full run has all tests on one machine, so it has no limit here.
   assert.equal(timeOf(all, MAX_SECONDS[2] + 1).warning, undefined);

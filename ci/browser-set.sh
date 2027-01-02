@@ -4,12 +4,14 @@
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
-#   ci/browser-set.sh [--start | --open-vaults] [--part <number>] <new folder>
+#   ci/browser-set.sh --start | --faults <new folder>
+#   ci/browser-set.sh [--open-vaults] [--part <number>] <new folder>
 #
 # --start ends when the stack runs. It starts no browser.
-# --part runs only the tests of this part, see ci/browser-set.mjs. Part 1 also runs the planted faults, and
-# part 2 the tests with @serial and the 12 red tests of --open-vaults. Without this word all of it runs here, as in
-# the full run. The new folder gets "ran" with the reports for the comparison of the parts.
+# --faults ends after the planted faults in "web" and in the reports of a login. The job component-page does it.
+# --part runs only the tests of this part, see ci/browser-set.mjs, and not the planted faults of --faults.
+# Part 2 also runs the tests with @serial and the 12 red tests of --open-vaults. Without this word all of it
+# runs here, as in the full run. The new folder gets "ran" with the reports for the comparison of the parts.
 # --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
 # vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
@@ -25,19 +27,22 @@ export NO_COLOR=1
 # Measured on a machine with 4 cores (part 11, section 7.3). A fourth one leaves no free core.
 WORKERS=3
 only_start=no
+only_faults=no
 open_vaults=no
 part=""
 case ${1:-} in
   --start) only_start=yes ;;
+  --faults) only_faults=yes ;;
   --open-vaults) open_vaults=yes ;;
 esac
-if [[ $only_start$open_vaults != nono ]]; then shift; fi
+if [[ $only_start$only_faults$open_vaults != nonono ]]; then shift; fi
 if [[ ${1:-} == --part && $# -ge 2 ]]; then
   part=${2:-none}
   shift 2
 fi
-[[ $# -eq 1 && $1 != --* && $part =~ ^[12]?$ ]] || {
-  echo "usage: $0 [--start | --open-vaults] [--part <1 or 2>] <new folder>" >&2
+[[ $# -eq 1 && $1 != --* && $part =~ ^[12]?$ && ($only_faults == no || -z $part) ]] || {
+  echo "usage: $0 [--start | --faults | --open-vaults] [--part <1 or 2>] <new folder>" >&2
+  echo "--faults has no part" >&2
   exit 2
 }
 mkdir -p "$1"
@@ -256,12 +261,13 @@ start
 echo "ok   the stack is ready after $SECONDS s"
 if [[ $only_start == yes ]]; then exit; fi
 copy_tests
-if has_part 1; then
+if [[ -z $part ]]; then
   plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
   plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
   start --no-deps web
   test_login_reports
 fi
+if [[ $only_faults == yes ]]; then exit; fi
 # It runs only sometimes, so its time does not count for the limit of a part.
 proof_seconds=0
 if [[ $open_vaults == yes ]] && has_part 2; then test_open_vaults; fi

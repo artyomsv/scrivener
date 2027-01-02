@@ -3,12 +3,11 @@
 # no row. When one part needs much longer than the other, move a folder. Read by ci/browser-set.mjs.
 #
 # The seconds of the tests, one after the other, the middle of 15 runs on 2.1.2027; three run at the same time.
-# Part 1: lock 200, start 71, login 47. It also has the planted faults, the smoke test and the marker search,
-# together 220 to 270 s.
-# Part 2: documents 182, settings 177, setup 171, unlock 41, mainPath 13. It also has the tests that run alone,
+# Part 1: lock 200, start 71, login 47, unlock 41. It also has the smoke test and the marker search, together
+# 170 to 240 s.
+# Part 2: documents 182, settings 177, setup 171, mainPath 13. It also has the tests that run alone,
 # about 60 s, and sometimes the 12 red tests, 57 to 75 s.
 documents 2
 mainPath 2
 settings 2
 setup 2
-unlock 2
