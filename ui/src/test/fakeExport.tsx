@@ -28,12 +28,15 @@ export const downloads: [string | null, string | null][] = [];
 /** How often the page has asked about the list. */
 export const questions = { count: 0 };
 
+/** So far away that no test comes to it. */
+export const ENDS_AT = "2999-01-01T04:00:00Z";
+
 export function view(id = EXPORT, ...sizes: number[]): object {
   const bytes = sizes.length === 0 ? [400_000, 200_000] : sizes;
   return {
     id,
     parts: bytes.map((approxBytes, i) => ({ number: i + 1, approxBytes })),
-    endsAt: "1970-01-01T04:00:00Z",
+    endsAt: ENDS_AT,
   };
 }
 

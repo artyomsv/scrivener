@@ -744,7 +744,7 @@ sequenceDiagram
 | `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down. At the end the page says "You can try again now.", and the focus goes to the field if it was on the button that is gone |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |
-| A list of parts of an export waits (P26) | One sentence: a part that runs can finish, and the next one needs an unlock. No number and no size |
+| A list of parts of an export waits (P26) | A part that runs can finish, and the next one needs an unlock, if the list is still valid. No number and no size. After the end time of the list (L26) the page says nothing about it |
 | Vault opened in another tab | Goes on by itself |
 
 **Phone:** field and button in the lower half, reachable with the thumb. **Keyboard:** the field of the vault code has the focus, Enter starts.
@@ -1372,9 +1372,17 @@ The page is behind the flag `export`, which is off. **Before the flag goes on:**
 |---|---|
 | "Not loaded yet" | This page has not started it |
 | "Started at 00:00" | The browser got the order. The page never says "done", "loaded" or "saved" |
-| "Runs now" | The service says that a part of this person is on its way, and it is the newest one of this page. The other buttons are off: "Wait until the part that runs is ready." The page asks every 5 seconds (T) |
+| "Runs now" | The service says that a part of this person is on its way, and this page started it and has not heard of its end. The other buttons are off: "Wait until the part that runs is ready." The page asks every 5 seconds (T). If the browser starts an older download again, past this page, a part runs that the page does not know: then no part has these words, and all buttons wait |
 
-Under the list stands what the person has to check: "The app cannot see if your browser saved the file. Look at the downloads of your browser." "You need all 2 files of this list, from export-1.zip to export-2.zip. If your browser shows a failed download, or if a ZIP file does not open, download this part again." "If a ZIP file has a file missing.csv, it names your files that are not there." Each part can be loaded again. `README.txt` in part 1 says how many parts there are and how to check each file.
+Under the list stands what the person has to check: "The app cannot see if your browser saved the file. Look at the downloads of your browser." "You need all 2 files of this list, from export-1.zip to export-2.zip. If your browser shows a failed download, or if a ZIP file does not open, download this part again." Each part can be loaded again. `README.txt` in part 1 says how many parts there are and how to check each file.
+
+**How the person finds a missing file.** Two places tell it, and the page names both. `missing.csv` is only for originals of the plan. An upload that is blocked, damaged, without its old key or not complete is in no plan: only `skipped` in `export.json` and the number in `README.txt` tell of it (05, section 18.2). So the page says, always visible and in no closed section:
+
+1. "Open README.txt in export-1.zip. The number "Uploads without an original" must be 0. Else a file that you uploaded is not in this export."
+2. "Look in each ZIP file for a file missing.csv, also when this number is 0. It names your files that are not there."
+3. "If a file is missing, do what section 3 of README.txt says. Delete your account only when you have checked this and written down what the export does not have." Section 3 has the reasons, and when to contact the operator.
+
+A test compares the name of the number and the section with `README.txt`, in both languages.
 
 **Where the list is.** Only in the memory of this page (section 3.1). The ID of the export is in no title, in no address of the app and in no store of the browser.
 
@@ -1390,7 +1398,7 @@ Under the list stands what the person has to check: "The app cannot see if your 
 | Empty vault: no upload, no document and no year | "There is nothing to export." with "Upload documents". The page looks at this before the check and asks for no export. `POST /api/exports` itself also gives a part 1 for an empty vault (05, section 18.1). Questions count too as soon as the service has them |
 | Planning | The button says "Making the list of parts..." |
 | Locked while the list is made | The answer is thrown away. After the unlock, the page is as before the list. The line in the access log can be there |
-| Locked between two parts | P03 says: "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part." After the unlock, the page shows the same list. It is valid for 4 hours (L26) |
+| Locked between two parts | P03 says: "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part, if the list is still valid." After the unlock, the page shows the same list. It is valid for 4 hours (L26), and after this time P03 does not name it any more. While the vault is locked, the page cannot ask if the list ended earlier, for example with "Lock everywhere" or a restart. After the unlock it asks and says so |
 | The list is over (`not_found`) | "The list of parts is no longer valid. Prepare the export again. Then load all its parts: parts of two lists do not fit together.", above the page with the warning. No old part can be pressed. The page asks at each press, each minute (T), and when the window gets the focus. It names no reason, because the answer has none: the 4 hours, "Lock everywhere", a logout, a newer export, a restart of the service or too many exports of all users (L88; all ends: 05, section 18.1) |
 | A part of an older list runs (`state_conflict`) | "A part of your last export is still on its way." The check is not used |
 | A part cannot start (no connection, `too_many_requests`, `service_unavailable`) | "Part 1 did not start." with the text of the code. No download starts |

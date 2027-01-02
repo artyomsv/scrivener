@@ -23,16 +23,17 @@ function sizeText(text: TextFunction, bytes: number): string {
 function PartRow({
   part: { number, approxBytes },
   startedAt,
-  isNewest,
+  isOnItsWay,
   parts: { asking, isPartRunning, load },
 }: {
   part: ExportPart;
   startedAt: string | undefined;
-  isNewest: boolean;
+  /** This page started it, and the service has not said yet that it has ended. */
+  isOnItsWay: boolean;
   parts: Parts;
 }): ReactElement {
   const text = useText();
-  const runs = isPartRunning && isNewest;
+  const runs = isPartRunning && isOnItsWay;
   const state =
     startedAt === undefined
       ? text("export.not_loaded")
@@ -78,7 +79,7 @@ export interface ExportPartsProps {
 
 /** The parts, and what the page knows about them: that a download has started, never that it is ready. */
 export function ExportParts({
-  prepared: { view, startedAt, lastStarted },
+  prepared: { view, startedAt, onItsWay },
   onNotice,
   onOver,
   onNewList,
@@ -100,7 +101,7 @@ export function ExportParts({
                 key={part.number}
                 part={part}
                 startedAt={startedAt[part.number]}
-                isNewest={part.number === lastStarted}
+                isOnItsWay={part.number === onItsWay}
                 parts={parts}
               />
             ))}
@@ -113,7 +114,13 @@ export function ExportParts({
               last: fileNameOf(count),
             })}
           </p>
+          <p className={styles["small"]}>
+            {text("export.missing_number", { first: fileNameOf(1) })}
+          </p>
           <p className={styles["small"]}>{text("export.missing_file")}</p>
+          <p className={styles["small"]}>
+            <strong>{text("export.missing_what_now")}</strong>
+          </p>
           <p className={styles["muted"]}>
             {text("export.valid", { time: formatClock(view.endsAt) })}
           </p>

@@ -516,7 +516,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-UIX-07 | Settings: every entry of FR-13 works |
 | T-UIX-08 | Privacy page: promises, countries, AI notice are the texts of architecture.md 4.2 and of the provider list |
 | T-UIX-09 | Screenshots of each page: 2 themes, 2 languages, widths 320, 768 and 1280. A person looks at changes. They start when the brand book is chosen |
-| T-UIX-10 | Page of the export (08, P26): the warning comes before the button; each list needs a new check; two presses send one request; no download starts after an answer with an error; an ended list and the list of another login offer no part; no ID of the export in title, address and store; the page never says that a part is done. On the real stack with the flag on: a part as a file, a lock, the next part refused, and a part that is cut is a failed download in Chromium |
+| T-UIX-10 | Page of the export (08, P26): the warning comes before the button; each list needs a new check; two presses send one request; no download starts after an answer with an error; an ended list and the list of another login offer no part; no ID of the export in title, address and store; the page never says that a part is done; it names the number of uploads without an original and `missing.csv`, as `README.txt` does. On the real stack with the flag on: a part as a file, a lock, the next part refused, and a part that is cut is a failed download in Chromium |
 
 ### 14.2 Accessibility (NFR-65, WCAG 2.1 AA)
 

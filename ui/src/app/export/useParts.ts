@@ -5,7 +5,7 @@ import { startDownload } from "../../api/startDownload";
 import { faultOf } from "../../design/forms/refusal";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { useText } from "../../i18n/useText";
-import { noteStarted } from "../../session/preparedExport";
+import { noteEnded, noteStarted } from "../../session/preparedExport";
 import { askBeforePart, codeOf, exportStateQuery, isLeft } from "./exportCalls";
 import type { Notice } from "./ExportNotice";
 
@@ -38,6 +38,11 @@ export function useParts(
   useEffect(() => {
     if (isOver) onOver();
   }, [isOver, onOver]);
+
+  const hasEnded = data?.partRunning === false;
+  useEffect(() => {
+    if (hasEnded) noteEnded(exportId);
+  }, [hasEnded, exportId]);
 
   async function start(part: number): Promise<void> {
     const { queryKey } = exportStateQuery(exportId);

@@ -378,4 +378,4 @@ msgstr "{count, plural, one {# Datei wartet} other {# Dateien warten}} auf das S
 
 #. js-lingui-explicit-id
 msgid "unlock.export_waits"
-msgstr "Sie haben eine Liste der Teile eines Exports. Ein laufender Teil kann fertig werden. Für den nächsten Teil entsperren Sie wieder."
+msgstr "Sie haben eine Liste der Teile eines Exports. Ein laufender Teil kann fertig werden. Für den nächsten Teil entsperren Sie wieder, falls die Liste noch gilt."

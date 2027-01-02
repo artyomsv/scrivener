@@ -38,17 +38,20 @@ function pointsAfter(start: string): string[] {
     .map((point) => point.replaceAll(/\s+/g, " ").trim());
 }
 
+function textsOf(language: string): (key: string) => string {
+  const { items } = PO.parse(
+    read(`ui/src/i18n/locales/${language}/settingsTexts.po`),
+  );
+  return (key) =>
+    items.find(({ msgid }) => msgid === key)?.msgstr.join("") ?? "";
+}
+
 describe.each(["en", "de"] as const)("what is not inside: %s", (language) => {
   const [start, first, rest] = WORDS[language];
   const words = [...first, ...rest];
 
   it("has each point of README.txt, in the same order", () => {
-    const { items } = PO.parse(
-      read(`ui/src/i18n/locales/${language}/settingsTexts.po`),
-    );
-    const texts = NOT_INSIDE.map(
-      (key) => items.find(({ msgid }) => msgid === key)?.msgstr.join("") ?? "",
-    );
+    const texts = NOT_INSIDE.map(textsOf(language));
     const points = pointsAfter(start);
     expect(points).toHaveLength(NOT_INSIDE.length);
     const wanted = words.map((word) => [word, true, true]);
@@ -58,5 +61,23 @@ describe.each(["en", "de"] as const)("what is not inside: %s", (language) => {
       texts[i]?.includes(word),
     ]);
     expect(found).toEqual(wanted);
+  });
+});
+
+// An upload that is blocked or damaged is in no plan, so no missing.csv names it (part 05, section 18.2). Only
+// this number of README.txt and export.json tell of it.
+describe.each([
+  ["en", "Uploads without an original", "WHEN AN ORIGINAL IS MISSING"],
+  ["de", "Uploads ohne Original", "WENN EIN ORIGINAL FEHLT"],
+] as const)("a file that is missing: %s", (language, number, title) => {
+  it("is found with the number and the section that the page names", () => {
+    const readme = read(README);
+    expect(readme).toMatch(new RegExp(`^${number}: +\\{missing\\}$`, "m"));
+    expect(readme).toMatch(new RegExp(`^3\\. ${title}$`, "m"));
+    const text = textsOf(language);
+    expect(text("export.missing_number")).toContain(number);
+    expect(text("export.missing_number")).toContain("README.txt");
+    expect(text("export.missing_file")).toContain("missing.csv");
+    expect(text("export.missing_what_now")).toMatch(/(section|Abschnitt) 3 /);
   });
 });

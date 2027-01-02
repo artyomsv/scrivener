@@ -91,6 +91,11 @@ test(
     expect(original).toMatch(/^originals\/00001_TEST-(one|two)\.pdf$/);
     expect(names).toContain("SHA256SUMS");
     expect(names).not.toContain("missing.csv");
+    // The page names this number.
+    await expect(main).toContainText('"Uploads without an original" must be 0');
+    expect(await textIn(first, "README.txt")).toMatch(
+      /^Uploads without an original: +0\r?$/m,
+    );
     expect(await textIn(first, original ?? "")).toMatch(/^%PDF-1\.4 TEST-/);
     await expect(main).toContainText(/Started at \d\d:\d\d/);
     await expect(main).not.toContainText("Runs now");
@@ -152,5 +157,8 @@ test(
     const again = await load(page, "Download again: part 1");
     expect(await namesIn(again)).toContain("missing.csv");
     expect(await textIn(again, "missing.csv")).toContain("file_damaged");
+    expect(await textIn(again, "README.txt")).toMatch(
+      /^Uploads without an original: +1\r?$/m,
+    );
   },
 );

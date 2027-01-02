@@ -573,8 +573,16 @@ msgid "export.need_all"
 msgstr "{count, plural, one {You need the file {last}.} other {You need all # files of this list, from {first} to {last}.}} If your browser shows a failed download, or if a ZIP file does not open, download this part again."
 
 #. js-lingui-explicit-id
+msgid "export.missing_number"
+msgstr "Open README.txt in {first}. The number \"Uploads without an original\" must be 0. Else a file that you uploaded is not in this export."
+
+#. js-lingui-explicit-id
 msgid "export.missing_file"
-msgstr "If a ZIP file has a file missing.csv, it names your files that are not there."
+msgstr "Look in each ZIP file for a file missing.csv, also when this number is 0. It names your files that are not there."
+
+#. js-lingui-explicit-id
+msgid "export.missing_what_now"
+msgstr "If a file is missing, do what section 3 of README.txt says. Delete your account only when you have checked this and written down what the export does not have."
 
 #. js-lingui-explicit-id
 msgid "export.valid"

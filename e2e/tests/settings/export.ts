@@ -137,7 +137,8 @@ export class FakeExport {
             { number: 1, approxBytes: 400_000 },
             { number: 2, approxBytes: 200_000 },
           ],
-          endsAt: "1970-01-01T17:05:00Z",
+          // The page for the unlock does not name a list that is over.
+          endsAt: "2999-01-01T17:05:00Z",
         },
       });
     });

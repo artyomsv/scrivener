@@ -7,7 +7,7 @@ refs: artyomsv/scrivener#311
   loads them one by one as ZIP files. The page says before the button that the files are not encrypted, and
   what the export does not have yet.
 - The page says that a download has started, never that it is done: an app cannot see that. It says how the
-  person finds out.
+  person finds out, and how to see if an uploaded file is missing in the export.
 - After a lock, a part that runs can finish. The unlock page says that the next one waits for an unlock.
 - The new path `GET /api/exports/{exportId}` says if the list is still good and if a part runs. So no
   download starts when its answer would be an error.

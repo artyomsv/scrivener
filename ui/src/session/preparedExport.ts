@@ -12,8 +12,8 @@ export interface PreparedExport {
   loginMark: string | undefined;
   /** UTC, by the number of the part. The page knows only the start of a download, never its end. */
   startedAt: Readonly<Partial<Record<number, string>>>;
-  /** The newest download of this page. */
-  lastStarted?: number;
+  /** The newest download of this page, until the service says that no part runs any more. */
+  onItsWay?: number;
 }
 
 let prepared: PreparedExport | null = null;
@@ -40,7 +40,14 @@ onLogout(dropExport);
 export function noteStarted(exportId: string, part: number, at: string): void {
   if (prepared?.view.id !== exportId) return;
   const startedAt = { ...prepared.startedAt, [part]: at };
-  show({ ...prepared, startedAt, lastStarted: part });
+  show({ ...prepared, startedAt, onItsWay: part });
+}
+
+/** The next part that runs is not from this page: the browser can start an old download again. */
+export function noteEnded(exportId: string): void {
+  if (prepared?.view.id !== exportId || prepared.onItsWay === undefined) return;
+  const { view, loginMark, startedAt } = prepared;
+  show({ view, loginMark, startedAt });
 }
 
 function watch(tell: () => void): () => void {

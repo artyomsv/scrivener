@@ -378,4 +378,4 @@ msgstr "{count, plural, one {# file waits to be sent. It goes} other {# files wa
 
 #. js-lingui-explicit-id
 msgid "unlock.export_waits"
-msgstr "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part."
+msgstr "You have a list of parts of an export. A part that runs can finish. Unlock again for the next part, if the list is still valid."
