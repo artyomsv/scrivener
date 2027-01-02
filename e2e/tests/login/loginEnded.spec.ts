@@ -41,7 +41,11 @@ test(
       localStorage.setItem("docvault.theme", "dark");
     });
     await tell("preferences");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.dataset["theme"]),
+      )
+      .toBe("dark");
     await expect(message).toBeVisible();
     await page.reload();
     await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();

@@ -196,6 +196,7 @@ describe("another person logs in after a lost answer", () => {
     keepDeletionEnd("UNKNOWN", A.loginMark);
     account("LOCKED", ACTIVE, B);
     await openApp();
+    await screen.findByRole("heading", { level: 3, name: "Delete my account" });
     expect(readDeletionEnd()).toBeNull();
   });
 });
