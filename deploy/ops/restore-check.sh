@@ -70,9 +70,10 @@ require_ready() {
   [[ $(field step) == finished && -n $(field began) ]] || fail restore_not_finished
   [[ $(field vault) == "$DOCVAULT_S3_BUCKET_VAULT" ]] || fail other_bucket vault
   [[ $(field control) == "$DOCVAULT_S3_BUCKET_CONTROL" ]] || fail other_bucket control
-  # The same question as the one of the service (RestoreDao). It does not wait for an old unlock method or a login.
+  # The question of the service (RestoreDao), and each other running deletion: the entry of an upload comes before its
+  # file is gone. It does not wait for an old unlock method or a login.
   state=$(sql docvault <<<"SELECT CASE WHEN restored_at IS NOT NULL THEN 'waits'
-      WHEN EXISTS (SELECT FROM vault.deletion_task WHERE after_restore AND state IN ('PLANNED', 'RUNNING')
+      WHEN EXISTS (SELECT FROM vault.deletion_task WHERE (state = 'RUNNING' OR (after_restore AND state = 'PLANNED'))
         AND target_type <> 'UNLOCK_METHOD' AND NOT (target_type = 'ACCOUNT' AND step IN ('ROWS', 'LOGIN'))) THEN 'open'
       ELSE 'ended' END FROM ops.installation") || fail database_failed
   [[ $state != waits ]] || fail service_not_started

@@ -257,7 +257,7 @@ People deleted things after this backup. This list says which ones, so that they
 |---|---|
 | `rows users <n> vaults <n> uploads <n> documents <n> files <n>` | What is in the app now. Do you expect so many users and vaults? A number that is much too low: you have the backup of another installation or a very old one. Stop |
 | `files there <n>, restored <m>, missing then <k>` | `<n>` can be lower than `<m>`, because the app has deleted records by the list. Never higher |
-| `entries <n>, confirmed <m>` | `<n>` is often higher than `<m>`: the app writes an entry for each record that it deleted now |
+| `entries <n>, confirmed <m>` | `<n>` is often higher than `<m>`: the app writes an entry for each record that it deleted now. It can be lower too: the app removes entries that are older than 40 days |
 | `old_method vault <id> refused` or `works` | An old vault code or recovery key is back. This is no fault. Section 10, step 1 |
 | `stop <code>: …` | Do not open the way in. The lines before it name the faults. Section 11, the table for this step |
 | `check: only looked` | Good. Go on |
@@ -276,7 +276,7 @@ People deleted things after this backup. This list says which ones, so that they
 2. Tell all users:
    - "All changes after <the time of section 4> are lost. Please add these documents again."
    - If your note of section 4 is not 0, or if the flag `account-deletion` is on: "Who wants to delete the account must ask again. The 7 days start again."
-   - If you said yes to one of the codes for the owner in section 11, but not only to `objects_missing_<n>`: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist.
+   - If you said yes to a code of group A in section 11: "Documents that you deleted after <the time of section 4> can be back. Please look and delete them again." This is always the time of the backup that you restored, also when newer backups exist. A yes to a code of group B brings nothing back, so do not say it then.
 3. Open the way in, and look with an own login if the app opens:
 
    ```bash
@@ -348,20 +348,21 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `restore_not_finished` | You are too early, or the settings name another database. `restore look` says what comes next |
 | `other_bucket <name>` | `.env` names another bucket than this restore. Correct the name, and start the app again |
 | `service_not_started` | The app has not read the list. Section 9, step 1. It runs already? Then look for `after_restore_waits`: [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits) |
-| `deletions_open` | The app still deletes. Wait 10 minutes and look again. Still there: [R05, section 7](R05-deletion-late.md#7-after-a-restore-the-log-has-after_restore_waits) |
+| `deletions_open` | The app still deletes, by the list or the file of a document that is gone already. Wait 10 minutes and look again. Still there: look for `deletion_run_failed` in the log, [R05](R05-deletion-late.md), sections 1 and 5. A file whose upload ran at the time of the backup can need 1 hour |
 | `clock_wrong` | The clock of this computer or the one of the database is wrong. Set it right, and start the same command again |
 | `status_not_read` | `storage cat s3:control-2/ops/backup-status.json </dev/null` (section 12) shows the file. Did a backup run already? It should not before section 10. If nobody knows who wrote it, [R06](R06-leak-alarm-breach.md). Keep a copy, delete the file, and start the same command again. The next backup writes its lines new |
 | `status_failed` | The check was good, but the entry is not written. Look at the free space and start the same command again |
 | `objects_without_row_<n>` | The lines `no_row` name files that no row knows. **They can be deleted documents.** Look again after some minutes. Still there: compare the names with the lines `o/<name>` of your notes, and look who else writes into this bucket. `another_name` is a file that this app never makes. A file `o/<name>` without a row has no key, so nobody can ever open it. When the owner agrees, delete only these files: `storage deletefile s3:vault-2/o/<name> </dev/null` |
 | `sessions_there_<n>`, `unlock_checks_there_<n>` | Somebody used the app after the restore. `stack stop web`. Was it you, because you looked too early? Then log out, wait two hours and look again: the app deletes these rows by itself. If it was nobody that you know: [R06](R06-leak-alarm-breach.md) |
 | `entries_not_valid_<n>` | A file in the delete list is no entry. Nothing in this night wrote it: [R05, section 9](R05-deletion-late.md#9-the-log-has-security_alarm-with-false_delete_entry-or-delete_list_not_checked), step 1, 3 and 4 |
-| `deleted_there_<n>` | **A deleted record is back. Do not open the way in.** The lines `is_back` name the entries. Look for `deletion_run_failed` in the log ([R05](R05-deletion-late.md), sections 1 and 5), repair the cause, wait 10 minutes and look again. No such line: somebody added an entry after your yes, or the app did not delete. Do [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), and then begin again from the start (below) |
+| `deleted_there_<n>` | **A deleted record is back. Do not open the way in.** The lines `is_back` name the entries. First wait 10 minutes and look again: a deletion can have begun in this moment. Still there: look for `deletion_run_failed` in the log ([R05](R05-deletion-late.md), sections 1 and 5), repair the cause, and look again after 10 minutes. No such line: somebody added an entry after your yes, or the app did not delete. Do [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), and then begin again from the start (below) |
 
 **These codes mean: the owner decides.** Write down the code, the time and the decision. When the owner says yes, start the same command again with `--accept <code>` at the end, for each code once. This holds for `restore` and for `check`. The number in a code belongs to what you saw. If it changes, look again.
 
+**Group A: after a yes, deleted records can be back.** All of them come from `restore lists`. Section 10, step 2 tells the users.
+
 | Code | What a yes means |
 |---|---|
-| `objects_missing_<n>` | These `<n>` files are lost. Their documents stay in the list of the person, but do not open. First look into an older run or another copy of the backup |
 | `no_live_list` | The old bucket cannot be read, or it is the wrong one: the line `live <reason>` before it says why. First try to repair it, and compare its name with your note of section 2. With a yes, **each record that was deleted after the time in this line can come back**. This is the time of the backup that you restore. Newer backups can have copied a part of the list, but nobody can see how much |
 | `no_copied_list` | The copy of the list is missing. Only the old live list counts then, and it can have gaps |
 | `last_copy_old`, `last_copy_unknown`, `run_old` | A deletion can be so old that it is in neither list. With a yes, such a record comes back |
@@ -371,9 +372,14 @@ The last line has the code: `restore.sh: <code>`. Nothing is half done: after th
 | `entries_unclear_<n>` | The lines `unclear`: one list alone names two records under one ID, so one of them is false. The same as above. With a yes **none** of them is taken, and the record that was really deleted comes back |
 | `entries_not_of_task_<n>` | The lines `other_task`: the old database names another record under this ID, or a deletion that never began. So the entry is false, or the old database was changed: do R06, section 7 first. With a yes **these entries are left out**, also when they are in both lists. If such an entry was the right one, its record comes back. The record that the old database names has no entry then: if it was deleted, it is in a line `note` |
 | `entries_left_out_<n>` | The lines `not_valid`: these files are no good entries. With a yes they are left out, and their records come back |
-
 | `old_database_gone` | The old database answered in an earlier start with `--real`, and now it does not. Only it knows which entries are false in both lists. First try to start it again (section 7, step 1). It does not start any more? Look into your notes for the lines `other_task`: these entries are false, and **with a yes they are taken and delete good records for ever.** So first delete them as in [R06, section 7](R06-leak-alarm-breach.md#7-compare-the-two-delete-lists), step 4. Keep the lines `note`: with a yes, these records come back. Only then say yes |
-| `rows_without_object_<n>`, `objects_wrong_size_<n>` (`check`) | These files are lost or damaged. Is it the same number as the one that you accepted in section 5? Then a yes changes nothing more. Another number: a file got lost since then. Find out why, and begin again from the start when the backup has the file |
+
+**Group B: a yes brings no deleted record back.**
+
+| Code | What a yes means |
+|---|---|
+| `objects_missing_<n>` | These `<n>` files are lost. Their documents stay in the list of the person, but do not open. First look into an older run or another copy of the backup |
+| `rows_without_object_<n>`, `objects_wrong_size_<n>` (`check`) | These files are lost or damaged. Compare the lines `no_object` with the lines `missing` and `wrong_size` of section 5. **All of them were there already:** then a yes changes nothing more. A lower number than in section 5 is normal, because the app has deleted some of these documents by the list. **A name that is new,** or a line `wrong_size` now: this file got lost or damaged since then. Find out why, and begin again from the start when the backup has the file |
 | `logins_wait_<n>` (`check`) | The login of a deleted account is still there. First wait 10 minutes and look again. Still there: [R05, section 6](R05-deletion-late.md#6-the-log-has-account_login_not_deleted). With a yes the app goes on with it by itself. Who logs in with it sees only that the account closes |
 | `vaults_closed_<n>` (`check`) | The lines `closed_vault <id> <reason>` name `<n>` vaults that nobody can open. The fault was in the old database already, or `no_login`: in the old Keycloak. **First look at an older run:** if the fault is not in it, begin again from the start with `--run`. With a yes, all other people can work, and the papers of these vaults stay locked. Keep this backup: do not delete the old data in section 10 before the owner has decided about these vaults |
 

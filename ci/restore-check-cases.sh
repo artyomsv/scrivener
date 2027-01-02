@@ -126,6 +126,22 @@ test_planted_faults() {
   same "check: the planted rows are gone" "" "$(take_rows_back)"
 }
 
+plant_task() { # target type, state, mark of the restore. The worker does not take it before tomorrow
+  sql docvault <<<"INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id, state, after_restore, due_at)
+    VALUES (gen_random_uuid(), '$(test_id 8)', '$(test_id 8)', '$1', '$(test_id 8)', '$2', $3, now() + interval '1 day')"
+}
+
+# The second one is the file of a deleted document: its entry can be there before the file is gone.
+test_open_deletions() {
+  same "check: a deletion by the list is planned" "" "$(plant_task DOCUMENT PLANNED true)"
+  same "check: it waits for a deletion by the list" "deletions_open exit 1" "$(run_check -- --real)"
+  same "check: the file of a deleted document is not gone yet" "" "$(take_rows_back && plant_task UPLOAD RUNNING false)"
+  same "check: it waits for a running deletion without the mark of the restore" "deletions_open exit 1" "$(run_check -- --real)"
+  same "check: the planted tasks are gone" "" "$(take_rows_back)"
+}
+
+no_deletion_runs() { [[ $(sql docvault <<<"SELECT count(*) FROM vault.deletion_task WHERE state = 'RUNNING'") == 0 ]]; }
+
 # A wrong clock would write a date of the future, and the alarm for an old restore test would be silent.
 test_bad_status() {
   local tool
@@ -136,6 +152,25 @@ exec date -u -d "@$(($(date +%s) + 3000000))" "$@"')
   write_status_file <<<TEST
   same "check: a status file of another form stays as it is" "status_not_read exit 1 TEST" \
     "$(run_check -- --real) $(read_status_file)"
+  storage deletefile "$status_file" </dev/null
+}
+
+# So it is in a real restore: no backup has run with the new bucket.
+test_first_entry() {
+  local tool kept
+  tool=$(planted_tool rclone 'case "$*" in "rcat "*) exit 1 ;; esac
+exec /usr/bin/rclone "$@"')
+  same "check: a status file that cannot be written is no good end" "status_failed exit 1" "$(run_check -v "$tool" -- --real)"
+  same "check: without a status file it ends well" "exit 0 check: done" "$(run_check -- --real) $(answer '^check')"
+  same "check: then the new file has one entry" "[ restore_test ] 1" \
+    "$(read_status_file | sed -E 's/^\{"kind":"([a-z_]+)",.*\}$/\1/' | xargs) $(read_status_file | jq length)"
+  printf '[\n%s\n]\n' "$job_entries" | write_status_file
+  kept=o/$(object_of kept)
+  storage moveto "s3:vault-2/$kept" s3:backup/TEST-kept </dev/null
+  same "check: the yes of the owner to a lost file lets it end, and the entry is written" \
+    "exit 0 accepted rows_without_object_1 check: done restore_test" \
+    "$(run_check -- --real --accept rows_without_object_1) $(answer '^(accepted|check)') $(read_status_file | jq -r '.[0].kind')"
+  storage moveto s3:backup/TEST-kept "s3:vault-2/$kept" </dev/null
   printf '[\n%s\n]\n' "$job_entries" | write_status_file
 }
 
@@ -172,7 +207,10 @@ test_check() {
     "$(run_restore -- look) $(answer '^next')"
   same "check: another bucket than the one of this restore" "other_bucket vault exit 1" \
     "$(run_check -e DOCVAULT_S3_BUCKET_VAULT=vault -- --real)"
+  same "check: the service ends all its deletions" yes "$(wait_for 120 no_deletion_runs && echo yes)"
+  test_open_deletions
   test_planted_faults
   test_bad_status
+  test_first_entry
   test_good_check
 }

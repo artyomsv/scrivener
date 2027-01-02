@@ -449,7 +449,7 @@ confirm_list() {
 test_restore() {
   first=$(noted first)
   second=$(noted second)
-  same "R03 has each code of the script" "" "$(test_codes | xargs)"
+  test_runbook
   new_storages
   test_look
   test_dumps_are_refused
@@ -460,6 +460,7 @@ test_restore() {
   test_objects
   test_lists
   same "finish: before the yes of a person" "list_not_confirmed exit 1" "$(run_restore -- finish --real)"
+  same "check: before the restore has ended" "restore_not_finished exit 1" "$(run_check -- --real)"
   confirm_list
   same "finish: it ends" "exit 0 planned account deletions taken back: 1" "$(run_restore -- finish --real) $(answer '^planned')"
   old_files >"$work/old-files-after"
@@ -472,12 +473,45 @@ test_restore() {
   same "the service starts again" yes "$(up web)"
 }
 
+test_runbook() {
+  local text=$work/docs/runbooks/R03-restore.md
+  same "R03 has a row of a table for each code of the script" "" "$(test_codes | xargs)"
+  same "R03: group A has each code of the lists, and only these bring deleted records back" \
+    "$(codes_of ask "$root/deploy/ops/restore-lists.sh" | xargs)" "$(codes_of_group A | xargs)"
+  same "R03: group B has each other code that the owner can lift" \
+    "$(codes_of ask "$root"/deploy/ops/restore{,-check,-database,-objects}.sh | xargs)" "$(codes_of_group B | xargs)"
+  same "R03: only after a yes of group A the users hear that deleted documents can be back" "If you said yes to a code of group A in section 11:" \
+    "$(grep -F '"Documents that you deleted' "$text" | grep -oE 'If you said yes [^:]*:')"
+}
+
+codes_of() { # names of the functions, file...
+  local names=$1
+  shift
+  grep -ohE "\b($names) \"?[a-z]+_[a-z_]+" "$@" | sed -E 's/.*[ "]//' | LC_ALL=C sort -u
+}
+
+# The codes in the first column after the title of this group
+codes_of_group() { # A or B
+  awk -F '|' -v group="$1" '/^\*\*/ { inside = index($0, "**Group " group ":") == 1 } inside && /^\|/ { print $2 }' \
+    "$work/docs/runbooks/R03-restore.md" | grep -oE '`[a-z]+_[a-z_]+' | tr -d '`' | LC_ALL=C sort -u
+}
+
+# The first column of each row that a reader sees in a table. A blank line ends the table, and the rows after it are
+# only text.
+rows_of_runbook() {
+  awk -F '|' '!/^ *\|/ { head = inside = 0; next }
+    inside { print $2 }
+    head && /^ *\|[-| ]+$/ { inside = 1 }
+    { head = 1 }' "$work/docs/runbooks/R03-restore.md"
+}
+
 # Each code of the script has its row in the runbook.
 test_codes() {
   local code
+  rows_of_runbook >"$work/rows"
   while read -r code; do
-    grep -qF "\`$code" "$work/docs/runbooks/R03-restore.md" || echo "$code"
-  done < <(grep -ohE '\b(fail|ask|halt) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u)
+    grep -qF "\`$code" "$work/rows" || echo "$code"
+  done < <(codes_of 'fail|ask|halt' "$root"/deploy/ops/restore*.sh)
 }
 
 # The block of commands in R03 that has this text
