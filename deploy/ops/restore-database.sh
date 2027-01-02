@@ -174,7 +174,10 @@ clean() {
       WHERE target_type = 'ACCOUNT' AND state = 'PLANNED'") || fail database_failed
     set_field planned "$planned"
   fi
-  psql -X -q -w -d docvault -v ai_cost="$ai_cost" -f "$folder/after-restore.sql" >/dev/null 2>&1 ||
+  psql -X -q -w -v ON_ERROR_STOP=1 -d docvault -v ai_cost="$ai_cost" -f "$folder/after-restore.sql" >/dev/null 2>&1 ||
+    fail after_restore_failed
+  # Its mark is the proof. Without it the service would delete by old plans and ask for no delete list.
+  [[ $(sql docvault <<<'SELECT restored_at IS NOT NULL AND confirmed_list IS NULL FROM ops.installation') == t ]] ||
     fail after_restore_failed
   set_field step cleaned
   echo "planned account deletions taken back: $(field planned)"
