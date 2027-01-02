@@ -1,0 +1,179 @@
+import { act, cleanup, screen } from "@testing-library/react";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
+import { pollNow } from "../api/changes";
+import { keys, READS } from "../api/queryKeys";
+import { endPageLock } from "../session/lockedPage";
+import { pendingFiles, sendFiles } from "../session/pendingFiles";
+import {
+  dropReturnPath,
+  dropStartReason,
+  readStartReason,
+  takeReturnPath,
+} from "../session/returnPath";
+import {
+  account,
+  ACTIVE,
+  fake,
+  openApp,
+  refusal,
+  settle,
+  startAccount,
+} from "../test/fakeAccount";
+import { loadAgain, openPath } from "./browserPage";
+import { logOut } from "./logOut";
+import { RETURN_PATHS } from "./pages";
+import { loadShell } from "./shell/loadShell";
+import { watchServer } from "./watchServer";
+
+// The whole app in the old tab, while another tab logs out. The old tab hears of it in two ways: its own question
+// to the service, and the message of the other tab. Each order must give the same sentence.
+
+vi.mock("./browserPage", { spy: true });
+
+const ENDED = "Your login ended.";
+const MARK = "TEST-mark";
+const MESSAGE = { type: "logged-out" };
+let otherTab: BroadcastChannel;
+
+beforeAll(async () => {
+  await loadShell();
+  await import("./account/account");
+});
+
+beforeEach(() => {
+  startAccount();
+  vi.stubGlobal("scrollTo", vi.fn());
+  vi.mocked(openPath).mockReset().mockReturnValue(undefined);
+  vi.mocked(loadAgain).mockReset().mockReturnValue(undefined);
+  otherTab = new BroadcastChannel("docvault");
+});
+
+afterEach(() => {
+  otherTab.close();
+  cleanup();
+  act(endPageLock);
+  dropReturnPath();
+  dropStartReason();
+});
+
+function endLogin(): void {
+  const ended = refusal("login_required", 401);
+  fake.answers["GET /api/me"] = { appState: "ANONYMOUS", roles: [] };
+  fake.answers["GET /api/account"] = ended;
+  fake.answers["GET /api/changes"] = ended;
+}
+
+/** Each way in which the old tab itself asks the service. */
+const QUESTIONS: Readonly<Record<string, () => unknown>> = {
+  // For example the first poll, which makes all data old. This answer is no error: it says "ANONYMOUS".
+  "GET /api/me": () =>
+    fake.client.invalidateQueries({ queryKey: READS["/api/me"] }),
+  "the page of the account at a focus": () =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  "a poll": pollNow,
+};
+const ALL = Object.keys(QUESTIONS);
+
+async function ask(question: string): Promise<void> {
+  await act(async () => {
+    await QUESTIONS[question]?.();
+  });
+  await settle();
+}
+
+async function hearMessage(): Promise<void> {
+  otherTab.postMessage(MESSAGE);
+  await settle();
+}
+
+/** P27 of a person who is logged in, with data in each store of the page. */
+async function openOldTab(): Promise<void> {
+  const login = { loginMark: MARK, email: "CANARY-a@example.invalid" };
+  account("LOCKED", { ...ACTIVE, note: "CANARY-account" }, login);
+  fake.answers["GET /api/changes"] = {
+    cursor: "TEST-1",
+    reset: false,
+    appState: "LOCKED",
+    items: [],
+  };
+  await openApp();
+  await screen.findByRole("heading", { level: 3, name: "Delete my account" });
+  onTestFinished(watchServer(fake.client));
+  await settle();
+  fake.client.setQueryData(keys.jobs(), "CANARY-job");
+  const file = new File(["TEST"], "CANARY-1.pdf");
+  sendFiles([{ file, mediaType: "application/pdf" }], MARK);
+  expect(pendingFiles()).toHaveLength(1);
+}
+
+/** What the page, its stores and its caches still hold of the person. */
+function expectNoData(): void {
+  const cached = fake.client.getQueryCache().getAll();
+  const data = cached.map(({ state }) => state.data);
+  expect.soft(JSON.stringify(data)).not.toContain("CANARY");
+  expect.soft(pendingFiles()).toEqual([]);
+  expect.soft(document.documentElement.textContent).not.toContain("CANARY");
+  expect.soft(JSON.stringify({ ...sessionStorage })).not.toContain("CANARY");
+}
+
+describe("a logout in another tab", () => {
+  it.each(ALL)("is seen by %s, and then the message comes", async (way) => {
+    await openOldTab();
+    endLogin();
+    await ask(way);
+    expect.soft(screen.queryByText(ENDED)).not.toBeNull();
+    await hearMessage();
+    expect.soft(screen.queryByText(ENDED)).not.toBeNull();
+    // This page says it, so it is not loaded again.
+    expect(openPath).not.toHaveBeenCalled();
+    expect(loadAgain).not.toHaveBeenCalled();
+    expectNoData();
+  });
+
+  it.each(ALL)("is told by a message, and then seen by %s", async (way) => {
+    await openOldTab();
+    await hearMessage();
+    expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
+    // The browser loads the welcome page now, and the old page still gets its answers.
+    endLogin();
+    await ask(way);
+    // The next page reads this, and nothing else.
+    expect.soft(readStartReason()).toBe("LOGIN_ENDED");
+    expect.soft(takeReturnPath(RETURN_PATHS)).toBeNull();
+    if (way !== "a poll") expectNoData();
+  });
+});
+
+it.each(["GET /api/me", "the page of the account at a focus"])(
+  "a logout in this tab keeps its own reason when %s sees the end first",
+  async (way) => {
+    await openOldTab();
+    act(() => {
+      logOut(fake.client);
+    });
+    endLogin();
+    await ask(way);
+    expect.soft(readStartReason()).toBe("LOGGED_OUT");
+    expect.soft(takeReturnPath(RETURN_PATHS)).toBeNull();
+  },
+);
+
+it("a first visit without a login says nothing of an end", async () => {
+  endLogin();
+  await openApp();
+  await screen.findByRole("link", { name: "Log in" });
+  await hearMessage();
+  await ask("GET /api/me");
+  expect(screen.queryByText(ENDED)).toBeNull();
+  expect(readStartReason()).toBeNull();
+  expect(openPath).not.toHaveBeenCalled();
+});
