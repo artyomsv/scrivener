@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import {
   createBrowserRouter,
@@ -11,6 +12,7 @@ import { AppLayout } from "./AppLayout";
 import { ROOT_HANDLERS, setSupportFacts } from "./errors/supportFacts";
 import { FLAGS, type Flags } from "./flags";
 import { keepPathBefore } from "./jump";
+import { isLeaving } from "./leaving";
 import { LeavingGate } from "./LeavingGate";
 import { openPageOf, type Page, PAGES, type RouteHandle } from "./pages";
 
@@ -72,15 +74,21 @@ export function needsLogin({ state }: AppRouter): boolean {
 }
 
 /** For the reactions to a code of the service. "Back" does not show the page that was refused. */
-export function jumpWith(router: AppRouter): (page: ReactionPage) => void {
+export function jumpWith(
+  router: AppRouter,
+  client: QueryClient,
+): (page: ReactionPage) => void {
   return (page) => {
     const { pathname } = router.state.location;
     if (pathname === page) return;
     // A vault without a tested code cannot be opened. The set-up says how to go on.
     if (page === "/unlock" && pathname === "/setup") return;
-    keepPathBefore(page, pathname);
-    // Only the code login_required leads there.
-    if (page === "/welcome") keepStartReason("LOGIN_ENDED");
+    // The notes are for the next page then, and it has its own reason.
+    if (!isLeaving(client)) {
+      keepPathBefore(page, pathname);
+      // Only the end of a login leads there.
+      if (page === "/welcome") keepStartReason("LOGIN_ENDED");
+    }
     void router.navigate(page, { replace: true });
   };
 }

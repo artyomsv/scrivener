@@ -1,4 +1,6 @@
+import type { AccountView } from "../../api/generated";
 import type { FormFault } from "../../design/forms/refusal";
+import type { Sent } from "./lostAnswer";
 
 /** What the page says about the last step. It stays until the next one. */
 export type Notice =
@@ -6,36 +8,50 @@ export type Notice =
   | { kind: "login_away" }
   /** Another person has logged in, in another tab. Nothing was sent. */
   | { kind: "other_login" }
+  /** The connection was gone before the request. */
+  | { kind: "not_sent"; fault: FormFault }
   /** The answer was lost, and the account is not closing. */
-  | { kind: "still_there" }
-  /** The answer was lost, and the service does not say how it ended. */
-  | { kind: "unknown"; step: "DELETION" | "CANCEL" }
+  | { kind: "still_there"; sent: Sent }
+  /** The answer was lost, and no later one came yet. "seen": when the last answer before it came. */
+  | { kind: "unknown"; sent: Sent; seen: number }
   | { kind: "cancelled" }
   /** The deletion started before the cancel came. */
   | { kind: "too_late" }
   | { kind: "not_cancelled"; fault: FormFault }
   | { kind: "refused"; fault: FormFault };
 
-const CANCELLED: Notice = { kind: "cancelled" };
+export type View = "own" | "planned" | "running";
 
-/** The steps of the page while the account is closing. All others belong to the page before. */
-const OF_CLOSING = ["other_login", "too_late", "not_cancelled"];
-const ONLY_OF_CLOSING = ["too_late", "not_cancelled"];
+export function viewOf({ state, deletion }: AccountView): View {
+  if (state !== "CLOSING") return "own";
+  return deletion?.state === "PLANNED" ? "planned" : "running";
+}
 
-/** Another tab or another device can change the account, and then an old notice would say what is not true. */
-export function noticeFor(
-  notice: Notice | null,
-  isClosing: boolean,
-): Notice | null {
-  if (notice === null) return null;
-  if (notice.kind === "unknown") {
-    // The state of now is the answer that was lost: a deletion that works closes the account, and a cancel
-    // that works opens it again.
-    if (notice.step === "DELETION") return isClosing ? null : notice;
-    return isClosing ? notice : CANCELLED;
-  }
-  const isRight = isClosing
-    ? OF_CLOSING.includes(notice.kind)
-    : !ONLY_OF_CLOSING.includes(notice.kind);
-  return isRight ? notice : null;
+const OF_VIEW: Readonly<Record<View, readonly Notice["kind"][]>> = {
+  own: [
+    "fresh_login",
+    "login_away",
+    "other_login",
+    "not_sent",
+    "still_there",
+    "cancelled",
+    "refused",
+  ],
+  planned: ["other_login", "not_sent", "not_cancelled"],
+  running: ["other_login", "too_late"],
+};
+
+/**
+ * Another tab or another device can change the account, and then an old notice would say what is not true. Null:
+ * it is over. An unknown end only waits for its answer (lostAnswer.ts).
+ */
+export function noticeFor(notice: Notice | null, view: View): Notice | null {
+  if (notice === null || notice.kind === "unknown") return notice;
+  return OF_VIEW[view].includes(notice.kind) ? notice : null;
+}
+
+/** The view of now already says more than an unknown end: a deletion that works closes the account. */
+export function isShown(notice: Notice, view: View): boolean {
+  if (notice.kind !== "unknown") return true;
+  return notice.sent.step === "DELETION" ? view === "own" : view === "planned";
 }

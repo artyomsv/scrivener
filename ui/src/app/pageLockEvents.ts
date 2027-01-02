@@ -14,6 +14,7 @@ import {
 import { dropFilesAtLogout } from "../session/filesAtLogout";
 import {
   dropDeletionEnd,
+  dropOldDeletionEnd,
   dropReturnPath,
   isPathOf,
   keepStartReason,
@@ -21,6 +22,7 @@ import {
 import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
 import { ROOT_HANDLERS } from "./errors/supportFacts";
+import { isLeaving } from "./leaving";
 import { holdForLogout } from "./logOut";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";
@@ -35,12 +37,14 @@ function isForEverybody(path: string): boolean {
 
 /** The page is loaded again, so nothing of the old user stays in the memory. */
 function leave(client: QueryClient): void {
+  // The next page comes already. A second load would stop the logout of this tab, and change its reason.
+  if (isLeaving(client)) return;
   // The page holds nothing of a user. Without this, two tabs could load each other again and again.
   if (isLoggedOut(client)) return;
   const path = window.location.pathname;
   const isOpenToAll = isForEverybody(path);
   if (isOpenToAll && !isLoggedIn(client)) return;
-  holdForLogout();
+  holdForLogout(client);
   lockPage(client, "OTHER_TAB");
   dropReturnPath();
   dropFilesAtLogout();
@@ -61,10 +65,16 @@ function leave(client: QueryClient): void {
  */
 function watchLogin(client: QueryClient): () => void {
   let known: string | undefined;
-  return client.getQueryCache().subscribe(({ query }) => {
-    if (query.queryHash !== ME_HASH) return;
-    const mark = client.getQueryData(meQuery.queryKey)?.loginMark;
-    if (mark === undefined || mark === known) return;
+  return client.getQueryCache().subscribe((event) => {
+    if (event.query.queryHash !== ME_HASH) return;
+    const me = client.getQueryData(meQuery.queryKey);
+    const mark = me?.loginMark;
+    if (me === undefined || mark === undefined) return;
+    // An answer of now, also of a poll (vaultTimes.ts). The note can be older than this page.
+    if (event.type === "updated" && event.action.type === "success") {
+      dropOldDeletionEnd(mark, me.appState === "CLOSING");
+    }
+    if (mark === known) return;
     const isOther = known !== undefined;
     known = mark;
     if (!isOther) return;

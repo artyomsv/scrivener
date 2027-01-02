@@ -209,6 +209,8 @@ it("an answer without a login tells the other tabs", async () => {
       Response.json({ appState: "ANONYMOUS", roles: [], version: "TEST" }),
     ),
   );
+  // A page that knows a login reacts as after "login_required" (loginEnd.test.tsx).
+  client.removeQueries({ queryKey: ME });
   await client.query({ ...meQuery, staleTime: 0 });
   await vi.waitFor(() => {
     expect(heard).toEqual([{ type: "logged-out" }]);

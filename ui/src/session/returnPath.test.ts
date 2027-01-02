@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   dropDeletionEnd,
   dropLockReason,
+  dropOldDeletionEnd,
   dropReturnPath,
   dropStartReason,
   isPathOf,
@@ -134,6 +135,30 @@ it("the end of a deletion is one of two words, and not every logout drops it", (
   expect(readDeletionEnd()).toBe("RUNS");
   dropDeletionEnd();
   expect(sessionStorage).toHaveLength(0);
+});
+
+describe("an answer for a login", () => {
+  const MINUTE = 60_000;
+
+  it.each([
+    ["the same login, soon", "TEST-a", false, 4, "UNKNOWN"],
+    ["the same login, when no request can come late", "TEST-a", false, 6, null],
+    [
+      "the same login, and the account is closing",
+      "TEST-a",
+      true,
+      6,
+      "UNKNOWN",
+    ],
+    ["another login", "TEST-b", true, 0, null],
+  ] as const)("%s", (_name, mark, isClosing, minutes, left) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    keepDeletionEnd("UNKNOWN", "TEST-a");
+    vi.setSystemTime(Date.now() + minutes * MINUTE);
+    dropOldDeletionEnd(mark, isClosing);
+    expect(readDeletionEnd()).toBe(left);
+  });
 });
 
 it("the reason for the unlock page has its own name and list", () => {

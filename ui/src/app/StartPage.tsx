@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type ReactElement,
   type ReactNode,
@@ -25,6 +25,7 @@ import {
   type DeletionEnd,
   type StartReason,
 } from "../session/returnPath";
+import { whenStaying } from "./leaving";
 import { HOME } from "./pages";
 import { StartArt } from "./StartArt";
 import styles from "./StartPage.module.css";
@@ -98,14 +99,19 @@ function Promises(): ReactElement {
 
 /** What the page knows about the user and the login service. It waits for nothing. */
 function useStart() {
+  const client = useQueryClient();
   const { data: user, error, refetch } = useQuery(meQuery);
   const [isTrying, setTrying] = useState(false);
   const [stored] = useState(readStartReason);
   const [deletion] = useState(readDeletionEnd);
-  useEffect(() => {
-    dropStartReason();
-    dropDeletionEnd();
-  }, []);
+  useEffect(
+    () =>
+      whenStaying(client, () => {
+        dropStartReason();
+        dropDeletionEnd();
+      }),
+    [client],
+  );
   // The logout of another tab can still run, and until its end the service names a user. A poll that starts
   // after this end can get an error.
   useEffect(

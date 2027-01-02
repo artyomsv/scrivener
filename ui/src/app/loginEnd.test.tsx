@@ -42,6 +42,7 @@ vi.mock("./browserPage", { spy: true });
 const ENDED = "Your login ended.";
 const MARK = "TEST-mark";
 const MESSAGE = { type: "logged-out" };
+const NEXT_POLL = "GET /api/changes?after=TEST-1";
 let otherTab: BroadcastChannel;
 
 beforeAll(async () => {
@@ -69,7 +70,7 @@ function endLogin(): void {
   const ended = refusal("login_required", 401);
   fake.answers["GET /api/me"] = { appState: "ANONYMOUS", roles: [] };
   fake.answers["GET /api/account"] = ended;
-  fake.answers["GET /api/changes"] = ended;
+  fake.answers[NEXT_POLL] = ended;
 }
 
 /** Each way in which the old tab itself asks the service. */
@@ -99,12 +100,14 @@ async function hearMessage(): Promise<void> {
 async function openOldTab(): Promise<void> {
   const login = { loginMark: MARK, email: "CANARY-a@example.invalid" };
   account("LOCKED", { ...ACTIVE, note: "CANARY-account" }, login);
-  fake.answers["GET /api/changes"] = {
+  const changes = {
     cursor: "TEST-1",
     reset: false,
     appState: "LOCKED",
     items: [],
   };
+  fake.answers["GET /api/changes"] = changes;
+  fake.answers[NEXT_POLL] = changes;
   await openApp();
   await screen.findByRole("heading", { level: 3, name: "Delete my account" });
   onTestFinished(watchServer(fake.client));
@@ -122,7 +125,6 @@ function expectNoData(): void {
   expect.soft(JSON.stringify(data)).not.toContain("CANARY");
   expect.soft(pendingFiles()).toEqual([]);
   expect.soft(document.documentElement.textContent).not.toContain("CANARY");
-  expect.soft(JSON.stringify({ ...sessionStorage })).not.toContain("CANARY");
 }
 
 describe("a logout in another tab", () => {

@@ -1,3 +1,5 @@
+import { serverNow } from "../api/serverClock";
+
 // The only file in src that uses sessionStorage (part 08, section 2.2). It keeps the path that the user
 // wanted before the login or the unlock. A person can write anything into the storage or into a link,
 // so a path is used only if it is one of our own. It also keeps why the user is on the welcome page
@@ -141,23 +143,60 @@ const DELETION_ENDS = ["UNKNOWN", "RUNS"] as const;
 
 export type DeletionEnd = (typeof DELETION_ENDS)[number];
 
-/** For the welcome page. It stays until the service says more, or until the welcome page has read it. */
-export function keepDeletionEnd(end: DeletionEnd): void {
+interface DeletionNote {
+  end: DeletionEnd;
+  /** Milliseconds since 1970, by the clock of the server. */
+  since: number;
+  /** Of the login that it is about. Empty: nobody knows. */
+  loginMark: string;
+}
+
+/**
+ * A deletion with a key needs a check of this key that is not older than 2 minutes (L05). So after this time, a
+ * request that was lost on its way cannot start it any more.
+ */
+const LATEST_START = 5 * 60_000;
+
+/**
+ * For the welcome page. It stays until the service says more, or until the welcome page has read it.
+ *
+ * @param loginMark the next person in this tab must not read of the account of this one
+ */
+export function keepDeletionEnd(end: DeletionEnd, loginMark = ""): void {
   try {
-    sessionStorage.setItem(DELETION_KEY, end);
+    const note = [end, serverNow(), loginMark].join(" ");
+    sessionStorage.setItem(DELETION_KEY, note);
   } catch {
     // Then the welcome page only says that the login ended.
   }
 }
 
-/** Null for a text that is not in the list. */
-export function readDeletionEnd(): DeletionEnd | null {
+function readDeletionNote(): DeletionNote | null {
   try {
-    const stored = sessionStorage.getItem(DELETION_KEY);
-    return DELETION_ENDS.find((end) => end === stored) ?? null;
+    const stored = sessionStorage.getItem(DELETION_KEY) ?? "";
+    const [word, since, loginMark = ""] = stored.split(" ");
+    const end = DELETION_ENDS.find((each) => each === word);
+    return end === undefined ? null : { end, since: Number(since), loginMark };
   } catch {
     return null;
   }
+}
+
+/** Null for a text that is not in the list. */
+export function readDeletionEnd(): DeletionEnd | null {
+  return readDeletionNote()?.end ?? null;
+}
+
+/** The service has just named this login. Then an older note can be about another person, or it has its end. */
+export function dropOldDeletionEnd(
+  loginMark: string,
+  isClosing: boolean,
+): void {
+  const note = readDeletionNote();
+  if (note === null) return;
+  const isOther = note.loginMark !== "" && note.loginMark !== loginMark;
+  const isOver = !isClosing && serverNow() - note.since > LATEST_START;
+  if (isOther || isOver) dropDeletionEnd();
 }
 
 export function dropDeletionEnd(): void {
