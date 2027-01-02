@@ -235,5 +235,12 @@ A false entry in the bucket `control` deletes a good record after the next resto
    ```
 
    No line: the task is older than 30 days, or the account of its user is deleted. Or the entry was never one of ours. The access log has the times of the deletions. You cannot find it out? Treat the entry as false, and tell the owner that its record can come back.
-4. Write the whole text of a false entry and its time into your notes. Then delete exactly this file, with all versions, in each bucket that has it: `storage deletefile s3:control/deleted/<file> </dev/null`. **A wrong deletion here brings a deleted record back, and a false entry that stays deletes a good one for ever.** So two persons look, if you have them.
+4. Write the whole text of a false entry and its time into your notes. Then delete exactly this file, with all versions, in each place that has it (step 2):
+
+   ```bash
+   storage deletefile s3:backup-control/deleted/<file> </dev/null
+   storage deletefile s3:control/deleted/<file> </dev/null
+   ```
+
+   On the local stack `storage` uses the key `admin`, and it may delete in both places. In every other stage, the person who manages the storage does it. **A wrong deletion here brings a deleted record back, and a false entry that stays deletes a good one for ever.** So two persons look, if you have them.
 5. During a restore: start `restore lists` again, and look.
