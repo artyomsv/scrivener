@@ -27,7 +27,7 @@ final class ExportText {
                         "Entpacken Sie jeden Teil in einen eigenen Ordner.",
                         "Die Nummern gehen über alle Teile, von 00001 an und ohne Lücke.",
                         "Eine Nummer, die es in keinem Ordner gibt, steht in missing.csv des"
-                            + " Teils.",
+                                + " Teils.",
                         "originals/ Ihre Dateien, genau so, wie Sie sie hochgeladen haben",
                         "data/documents.csv eine Zeile für jedes Dokument (nur in Teil 1)",
                         "data/access-log.csv Ihr Zugriffsprotokoll",
@@ -64,7 +64,7 @@ final class ExportText {
                         "\"part\" and \"original\" name the part and the file.",
                         "the reason is in \"original_missing\".",
                         "Each file that you uploaded in the last 12 months has a line \"File"
-                            + " stored\" in \"text_en\".",
+                                + " stored\" in \"text_en\".",
                         "Each line should end with OK."));
 
         private final String parts;
