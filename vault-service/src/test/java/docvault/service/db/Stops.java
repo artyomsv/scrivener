@@ -8,8 +8,8 @@ import javax.sql.DataSource;
 
 /**
  * Ends the work of a process at one of its calls to the outside (docs/spec/10, section 9.1). Each
- * commit and each question to S3 or Keycloak counts two times: before it, and after it but before
- * its answer. The product has no switch for this.
+ * commit of the app and each request to S3 or Keycloak counts two times: before it, and after it
+ * but before its answer. The product has no switch for this.
  */
 public final class Stops {
 
@@ -18,8 +18,8 @@ public final class Stops {
         private static final long serialVersionUID = 1;
     }
 
-    /** It asks only the memory of the process. */
-    private static final Set<String> NO_CALLS = Set.of("requireOpen");
+    /** It sends nothing. */
+    private static final Set<String> NO_CALLS = Set.of("close");
 
     private final int moment;
     private int seen;
@@ -40,7 +40,7 @@ public final class Stops {
         return new Stops(0);
     }
 
-    /** For example "after add". Empty while the work was not ended. */
+    /** For example "after putObject". Empty while the work was not ended. */
     public String place() {
         return place;
     }

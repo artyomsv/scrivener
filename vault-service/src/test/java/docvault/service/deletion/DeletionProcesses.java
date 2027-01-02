@@ -67,13 +67,14 @@ public class DeletionProcesses {
         }
     }
 
-    /** Each call of this process to the database, S3 and Keycloak is one of these stops. */
+    /**
+     * Each commit of this process and each of its requests to Keycloak is one of these stops. The
+     * caller gives a storage whose requests are stops too.
+     */
     public DeletionProcess start(
             OneConnection connections, ObjectStore files, DeleteList list, Stops stops) {
         Sql sql = stops.sql(connections);
         TestClock clock = new TestClock();
-        ObjectStore store = stops.around(ObjectStore.class, files);
-        DeleteList entries = stops.around(DeleteList.class, list);
         LoginDeletion keycloak = logins.through(stops);
         VaultClosing closing = TestVaultClosing.create();
         Vaults vaults = new Vaults(new VaultDao());
@@ -87,18 +88,18 @@ public class DeletionProcesses {
                         closing,
                         new FileDeletion(new FileDeletionDao()),
                         dao,
-                        () -> store,
+                        () -> files,
                         new IdempotencyDao()::deleteMine,
                         ChangeSink.NONE,
                         UNFINISHED);
         DeletedUsers users = new DeletedUsers(new UserDao(), WorkingAccessLog.make());
         AccountEnd end =
                 new AccountEnd(
-                        sql, dao, keycloak::delete, users, () -> entries, ChangeSink.NONE, clock);
+                        sql, dao, keycloak::delete, users, () -> list, ChangeSink.NONE, clock);
         return new DeletionProcess(
                 clock,
                 sql,
-                new AccountSteps(sql, vault, closing, lock, dao, () -> entries, data, end));
+                new AccountSteps(sql, vault, closing, lock, dao, () -> list, data, end));
     }
 
     /** The write of this file began so long ago that no process writes it any more. */

@@ -35,7 +35,8 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
     private final BucketGuard guard = new BucketGuard();
     private final S3Keys keys;
 
-    private S3ObjectStore(S3Client client, String bucket) {
+    /** A test gives a client whose requests it sees. */
+    S3ObjectStore(S3Client client, String bucket) {
         this.client = client;
         this.bucket = bucket;
         this.keys = new S3Keys(client, bucket, PREFIX, guard);

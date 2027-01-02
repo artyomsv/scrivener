@@ -16,6 +16,7 @@ import docvault.service.deletion.DeletionRound;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
+import docvault.service.storage.WatchedStorage;
 import docvault.service.vault.dao.TestVaults;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -26,6 +27,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -34,11 +36,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
 
 /**
- * T-DOC-13: the process ends at each call to the database, S3 and Keycloak, and a new one finishes
- * the deletion of the account (docs/spec/10, section 9.1). After each end it is true what the step
- * in the database says. AccountDeletionTest has the whole way with the requests of a person.
+ * T-DOC-13: the process ends at each commit and at each request to S3 and Keycloak, and a new one
+ * finishes the deletion of the account (docs/spec/10, section 9.1). After each end it is true what
+ * the step in the database says. AccountDeletionTest has the whole way with the requests of a
+ * person.
  */
 @QuarkusTest
 @WithTestResource(TestKeycloak.class)
@@ -73,10 +77,13 @@ class AccountDeletionStopsTest {
                     "commit", // LOCKED_OUT
                     "commit", // KEYS
                     "commit", // may the entry be written?
-                    "add",
+                    "putObject",
                     "commit", // are the keys gone?
                     "commit", // the next files
-                    "deleteAllVersions",
+                    "listObjectVersions",
+                    "deleteObject",
+                    "deleteObject", // the old version
+                    "listObjectVersions", // is none left?
                     "commit", // their rows
                     "commit", // OBJECTS
                     "commit", // ROWS
@@ -85,9 +92,9 @@ class AccountDeletionStopsTest {
                     "Keycloak DELETE",
                     "commit", // LOGIN
                     "commit", // may the entry be written?
-                    "add",
+                    "putObject",
                     "commit", // are the keys gone?
-                    "read",
+                    "getObject",
                     "commit"); // the task goes
 
     private static TestObjectStore server;
@@ -148,23 +155,22 @@ class AccountDeletionStopsTest {
 
     /** Gives the place of the stop, or an empty text when the work came to its end before it. */
     private String deleteWithAStop(Way way, int moment) throws Exception {
+        List<String> others = AccountPlaces.bucket(server);
         AccountPlaces account = account();
         ask(way, account);
         String task = account.texts(STEP.replace("step", "id::text")).getFirst();
         Stops stops = Stops.at(moment);
-        try {
-            run(account, stops);
-        } catch (Stops.Stopped _) {
-            // Nothing of this process is left.
-        }
+        boolean isStopped = isStopped(account, stops);
         String place = way + ", stop " + moment + " " + stops.place();
+        assertEquals(!stops.place().isEmpty(), isStopped, place + ": somebody caught the stop");
         assertEquals(List.of(), brokenPromises(account, task), place);
         assertEquals("", otherBefore.changes(other.content()), place);
 
         run(account, Stops.never());
 
+        assertEquals(Set.of(), account.linkedTables(), place);
         assertEquals(AccountPlaces.LOG, account.tables(), place);
-        assertEquals(List.of(), account.versions(), place);
+        assertEquals(others, AccountPlaces.bucket(server), place);
         assertEquals(1, account.entries(task).size(), place);
         assertEquals("login false", "login " + account.hasLogin(), place);
         assertEquals("", otherBefore.changes(other.content()), place);
@@ -172,9 +178,20 @@ class AccountDeletionStopsTest {
         return stops.place();
     }
 
+    /** True when the process ended before its work was done. Nothing of it is left then. */
+    private boolean isStopped(AccountPlaces account, Stops stops) {
+        try {
+            run(account, stops);
+            return false;
+        } catch (Stops.Stopped _) {
+            return true;
+        }
+    }
+
     private void run(AccountPlaces account, Stops stops) {
-        try (S3ObjectStore files = server.open(AccountPlaces.FILES);
-                S3DeleteList list = server.openList()) {
+        UnaryOperator<S3Client> watch = client -> stops.around(S3Client.class, client);
+        try (S3ObjectStore files = WatchedStorage.files(server, AccountPlaces.FILES, watch);
+                S3DeleteList list = WatchedStorage.list(server, watch)) {
             processes.start(connection, files, list, stops).runToTheEnd(account.sub());
         }
     }
