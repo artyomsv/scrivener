@@ -11,15 +11,22 @@ import docvault.service.accesslog.LockReason;
 import docvault.service.document.KeptOriginal.Reason;
 import docvault.service.export.ExportInfo.PartInfo;
 import docvault.service.export.Inventory.Skipped;
+import docvault.service.period.PeriodContentV1;
+import docvault.service.vault.UnlockMethodContentV1;
+import docvault.service.vault.VaultContentV1;
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -88,6 +95,72 @@ class ReadmeTextTest {
                         Stream.of("SHA256SUMS", "missing.csv", "checked", "unclear", "differs"));
         Stream<String> reasons = Arrays.stream(Reason.values()).map(Reason::toString);
         Stream.concat(names, reasons).forEach(word -> assertTrue(count(word) >= 2, word));
+    }
+
+    /**
+     * A person reads this before the deletion of the account. A new field of one of these records
+     * makes the test red: it goes into the export, or the text says that it is not there.
+     */
+    @Test
+    void theTextNamesEachFieldThatIsNotInTheExport() {
+        assertNamed(
+                VaultContentV1.class,
+                Map.of(
+                        "name", List.of("der Name und der Ort Ihres Tresors"),
+                        "jurisdiction", List.of("the name and the place of your vault"),
+                        "persons", List.of("die Liste der Personen", "the list of persons")));
+        assertNamed(
+                VaultContentV1.Person.class,
+                Map.of(
+                        "personId", List.of(),
+                        "name", List.of("nur der Name einer Person", "only the name of a person"),
+                        "role", List.of("mit Name, Rolle und", "with name, role and"),
+                        "birthYear", List.of("und Geburtsjahr", "and birth year")));
+        assertNamed(
+                PeriodContentV1.class,
+                Map.of(
+                        "year", List.of("die Jahre, die Sie angelegt", "the years that you added"),
+                        "packId", List.of(),
+                        "notNeeded", List.of("als nicht nötig markiert", "marked there as not")));
+        assertNamed(
+                UnlockMethodContentV1.class,
+                Map.of(
+                        "label", List.of("die Sie Ihren Schlüsseln", "that you gave to your keys"),
+                        "keyNumber", List.of()));
+    }
+
+    /** IDs of the app and the number of a printed sheet need no word. */
+    private static void assertNamed(Class<?> content, Map<String, List<String>> words) {
+        Set<String> fields =
+                Arrays.stream(content.getRecordComponents())
+                        .map(RecordComponent::getName)
+                        .collect(Collectors.toSet());
+        assertEquals(fields, words.keySet());
+        words.values().stream().flatMap(List::stream).forEach(ReadmeTextTest::assertSaid);
+    }
+
+    /** What a person could find out too late. */
+    @Test
+    void theTextWarnsOfWhatTheNumbersDoNotShow() {
+        List.of(
+                        "in jedem Teil nach, ob es eine Datei missing.csv gibt, auch wenn die Zahl",
+                        "missing.csv in each part, also when the number above is 0",
+                        "Alle Teile müssen aus derselben Vorbereitung sein",
+                        "All parts must come from the same preparation",
+                        "Ein sehr langer Dateiname ist gekürzt",
+                        "A very long file name is cut",
+                        "steht nur der bisherige Wert",
+                        "has only the value from before",
+                        "zuerst eine rote Meldung",
+                        "first shows a red message",
+                        "ob zwei Dokumente dasselbe Papier sind",
+                        "if two documents are the same paper")
+                .forEach(ReadmeTextTest::assertSaid);
+    }
+
+    /** A sentence can go over the end of a line. */
+    private static void assertSaid(String words) {
+        assertTrue(text().replaceAll("\\s+", " ").contains(words), words);
     }
 
     private static int count(String word) {

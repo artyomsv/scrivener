@@ -22,7 +22,9 @@ Originale in allen Teilen:           {originals}
 Uploads ohne Original:               {missing}
 Dokumente in der Tabelle:            {documents}
 
-Entpacken Sie jeden Teil in einen eigenen Ordner.
+Entpacken Sie jeden Teil in einen eigenen Ordner. Alle Teile müssen aus
+derselben Vorbereitung sein. Haben Sie den Export noch einmal vorbereitet, dann
+laden Sie alle Teile neu. Sonst passen die Nummern nicht zusammen.
 
 originals/            Ihre Dateien, genau so, wie Sie sie hochgeladen haben
 data/documents.csv    eine Zeile für jedes Dokument (nur in Teil 1)
@@ -32,9 +34,27 @@ export.json           dieselben Zahlen für ein Programm, und jeder Upload
 SHA256SUMS            die Prüfsumme jeder anderen Datei dieses Teils
 missing.csv           nur da, wenn in diesem Teil ein Original fehlt
 
-Nicht in diesem Export sind: der gelesene Text, die Beträge aus Ihren
-Dokumenten, Ihre Erklärungen und Ihre Fragen. Löschen Sie Ihr Konto erst,
-wenn Sie das nicht mehr brauchen.
+Ein sehr langer Dateiname ist gekürzt, und ein _ steht für ein Zeichen, das
+nicht erlaubt ist. Haben Sie das Dokument umbenannt, dann steht der ganze alte
+Name in keiner Datei.
+
+NICHT in diesem Export sind:
+
+- der gelesene Text, die Beträge aus Ihren Dokumenten und die Stellen auf den
+  Seiten
+- Ihre Erklärungen und Ihre Fragen
+- der Name und der Ort Ihres Tresors
+- die Liste der Personen mit Name, Rolle und Geburtsjahr. In documents.csv
+  steht nur der Name einer Person, die zu einem Dokument gehört
+- die Jahre, die Sie angelegt haben, und was Sie dort als nicht nötig markiert
+  haben
+- ob zwei Dokumente dasselbe Papier sind, und was Sie dazu entschieden haben
+- der neuere Wert, wenn in documents.csv "differs" steht
+- die Namen, die Sie Ihren Schlüsseln gegeben haben
+- der Name und die E-Mail-Adresse Ihrer Anmeldung und Ihre Einstellungen
+
+Schreiben Sie auf, was Sie davon noch brauchen. Löschen Sie Ihr Konto erst
+danach.
 
 
 3. WENN EIN ORIGINAL FEHLT
@@ -51,8 +71,9 @@ not_complete            Die Datei war noch nicht fertig hochgeladen.
 after_plan              Die Datei kam erst nach der Vorbereitung des Exports.
 deleted                 Der Upload wurde seit der Vorbereitung gelöscht.
 
-Diese Angaben sind vom Anfang von Teil 1. Fehlt ein Original erst später,
-dann nennt es missing.csv in seinem Teil. Diese Datei gilt dann.
+Sehen Sie in jedem Teil nach, ob es eine Datei missing.csv gibt, auch wenn die
+Zahl oben 0 ist. Teil 1 weiss nicht alles über die Dateien der anderen Teile.
+Was in missing.csv steht, fehlt, und dann gilt diese Datei.
 Bei record_content_damaged, old_key_missing und file_damaged wenden Sie sich
 an den Betreiber, bevor Sie etwas löschen.
 
@@ -74,12 +95,15 @@ documents.csv: "part" und "original" nennen den Teil und die Datei. Ist
 "original" leer, dann steht der Grund in "original_missing". Sind die Seiten
 leer, dann ist das Dokument die ganze Datei. Ist "problem" nicht leer, dann
 öffnet sich der Eintrag nicht, und die App kennt weder Namen noch Datei.
+Kennt die App den Namen einer Person oder eines Typs nicht, dann steht dort
+eine ID.
 Der Stand einer Angabe:
 
 checked                 von Ihnen geprüft
 not_checked             von der App gelesen und noch nicht geprüft
 unclear                 die App war nicht sicher oder hat nichts gefunden
-differs                 ein neueres Lesen hat etwas anderes gefunden
+differs                 ein neueres Lesen hat etwas anderes gefunden. In der
+                        Tabelle steht nur der bisherige Wert
 
 
 5. DIE DATEIEN PRÜFEN
@@ -94,7 +118,9 @@ in das neue Fenster und drücken Sie Enter:
 {windows}
 
 Jede Zeile soll mit OK beginnen. WRONG heisst: Die Datei ist beschädigt oder
-fehlt. Laden Sie dann den Teil noch einmal.
+fehlt. Laden Sie dann den Teil noch einmal. Fehlt eine Datei, dann zeigt
+Windows zuerst eine rote Meldung mit mehreren Zeilen. Der Befehl läuft
+trotzdem weiter.
 
 Mac: Öffnen Sie das Programm "Terminal". Schreiben Sie cd und ein Leerzeichen,
 ziehen Sie den Ordner mit SHA256SUMS in das Fenster und drücken Sie Enter.
@@ -128,7 +154,9 @@ Originals in all parts:              {originals}
 Uploads without an original:         {missing}
 Documents in the table:              {documents}
 
-Unpack each part into its own folder.
+Unpack each part into its own folder. All parts must come from the same
+preparation. If you prepared the export again, load all parts again. Else the
+numbers do not fit together.
 
 originals/            your files, exactly as you uploaded them
 data/documents.csv    one row for each document (only in part 1)
@@ -138,9 +166,24 @@ export.json           the same numbers for a program, and each upload without
 SHA256SUMS            the checksum of each other file of this part
 missing.csv           only there when an original is missing in this part
 
-Not in this export are: the text that was read, the amounts of your documents,
-your returns and your questions. Delete your account only when you do not need
-them any more.
+A very long file name is cut, and a _ stands for a sign that is not allowed. If
+you renamed the document, the whole old name is in no file.
+
+NOT in this export are:
+
+- the text that was read, the amounts of your documents and the places on the
+  pages
+- your returns and your questions
+- the name and the place of your vault
+- the list of persons with name, role and birth year. documents.csv has only the
+  name of a person who belongs to a document
+- the years that you added, and what you marked there as not needed
+- if two documents are the same paper, and what you decided about it
+- the newer value, when documents.csv says "differs"
+- the names that you gave to your keys
+- the name and the email address of your login, and your settings
+
+Write down what you still need of this. Delete your account only after that.
 
 
 3. WHEN AN ORIGINAL IS MISSING
@@ -157,8 +200,9 @@ not_complete            The file was still on its way to the app.
 after_plan              The file came after the export was prepared.
 deleted                 The upload was deleted after the export was prepared.
 
-This is how it was at the start of part 1. When an original is missing only
-later, missing.csv in its part names it. Then that file is right.
+Look for a file missing.csv in each part, also when the number above is 0.
+Part 1 does not know everything about the files of the other parts. What
+missing.csv names is missing, and then that file is right.
 For record_content_damaged, old_key_missing and file_damaged, contact the
 operator before you delete anything.
 
@@ -180,12 +224,14 @@ documents.csv: "part" and "original" name the part and the file. If "original"
 is empty, the reason is in "original_missing". If the pages are empty, the
 document is the whole file. If "problem" is not empty, the entry does not open,
 and the app knows neither its name nor its file.
+If the app does not know the name of a person or of a type, an ID stands there.
 The state of a property:
 
 checked                 checked by you
 not_checked             read by the app and not checked yet
 unclear                 the app was not sure or found nothing
-differs                 a newer reading found something else
+differs                 a newer reading found something else. The table has only
+                        the value from before
 
 
 5. CHECK THE FILES
@@ -200,7 +246,8 @@ Enter:
 {windows}
 
 Each line should begin with OK. WRONG means: the file is damaged or missing.
-Then load the part again.
+Then load the part again. If a file is missing, Windows first shows a red
+message of several lines. The command still goes on.
 
 Mac: Open the program "Terminal". Type cd and a space, drag the folder with
 SHA256SUMS into the window and press Enter. Then enter this line:

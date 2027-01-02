@@ -19,7 +19,6 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
-import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,20 +43,14 @@ class ExportTablesTest extends PartWork {
              WHERE id = ?
             """;
 
-    private TestZip part(UUID export, int number) throws Exception {
-        HttpResponse<byte[]> answer = browser.download(TestExports.pathOf(export, number));
-        assertEquals(200, answer.statusCode());
-        return TestZip.of(answer.body());
-    }
-
-    private static Map<String, String> rowOf(TestZip zip, UUID document) {
+    static Map<String, String> rowOf(TestZip zip, UUID document) {
         return CsvRows.of(zip.text(DOCUMENTS)).stream()
                 .filter(row -> row.get("document").equals(document.toString()))
                 .collect(Collectors.collectingAndThen(Collectors.toList(), List::getFirst));
     }
 
     /** The reason of each upload without an original, by its ID. */
-    private static Map<String, String> reasons(TestZip zip) {
+    static Map<String, String> reasons(TestZip zip) {
         JsonArray skipped = new JsonObject(zip.text("export.json")).getJsonArray("skipped");
         return IntStream.range(0, skipped.size())
                 .mapToObj(skipped::getJsonObject)
@@ -73,7 +66,7 @@ class ExportTablesTest extends PartWork {
                 users.asUser(
                         sub, tx -> ExportedRows.addNamed(tx, one.upload(), "TEST-second-paper")));
         UUID export = TestExports.add(plans, sub, ids.stream().map(Ids::upload).toList(), 2);
-        List<TestZip> parts = List.of(part(export, 1), part(export, 2));
+        List<TestZip> parts = List.of(loaded(export, 1), loaded(export, 2));
 
         List<Map<String, String>> rows = CsvRows.of(parts.getFirst().text(DOCUMENTS));
 
@@ -131,7 +124,7 @@ class ExportTablesTest extends PartWork {
                 row);
     }
 
-    /** An unknown type and a damaged list of persons leave the ID. Nothing gets lost in silence. */
+    /** An unknown person and an unknown type leave the ID. Nothing gets lost in silence. */
     @Test
     void aNameThatNobodyKnowsIsItsId() throws Exception {
         UUID person = UUID.randomUUID();
@@ -209,7 +202,7 @@ class ExportTablesTest extends PartWork {
         List<UUID> uploads = List.of(small().upload(), small().upload(), small().upload());
         UUID export = TestExports.add(plans, sub, uploads, 2);
 
-        JsonObject info = new JsonObject(part(export, 1).text("export.json"));
+        JsonObject info = new JsonObject(loaded(export, 1).text("export.json"));
 
         assertEquals(1, info.getInteger("formatVersion"));
         assertEquals("local", info.getString("appVersion"));

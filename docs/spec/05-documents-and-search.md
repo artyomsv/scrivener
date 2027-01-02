@@ -1408,7 +1408,7 @@ The browser loads a part as a normal download, not into page memory.
 - An original is never cut. One that is larger than L64 gets a part of its own, and this part is larger than L64.
 - There is always a part 1, also without any original, because it holds the tables. Its size is 0 then.
 - The size counts only the originals, without the tables, the text and the ZIP.
-- The plan has each upload whose file is complete in the storage, also when its reading has not ended or has failed. It does not have an upload that is still on its way, a blocked one (virus) or one that does not open (damaged, or its old key is missing). `export.json` names the last two kinds (section 18.2). The rows of a deleted upload are gone at once (section 19), so it is not there either.
+- The plan has each upload whose file is complete in the storage, also when its reading has not ended or has failed. It does not have an upload that is still on its way, a blocked one (virus) or one that does not open (damaged, or its old key is missing). `export.json` names all of these (section 18.2). The rows of a deleted upload are gone at once (section 19), so it is not there either.
 - An upload whose record has a format that this version does not know stops the whole export with `internal_error`. It is not damaged: a newer version wrote it, and an export without it would look complete. No plan is made, no line `EXPORT_STARTED` is written, and the check stays good until its end.
 - An upload that comes after the plan is not in this export. What happens with a record that is deleted or changed after the plan: section 18.2.
 
@@ -1429,6 +1429,8 @@ later, in part 1 (artyomsv/scrivener#471, artyomsv/scrivener#562 and artyomsv/sc
   data/values.json           the same with all versions, places and steps
   data/returns.json          returns and frozen copies
   data/questions.json        agent answers with citations, open questions
+later, in part 1 (no ticket yet)
+  data/vault.json            what the person typed about the vault: see the table below
 later, in all parts (artyomsv/scrivener#471)
   text/00001_TEST-letter.txt
 ```
@@ -1436,7 +1438,19 @@ later, in all parts (artyomsv/scrivener#471)
 - One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
 - Page images, the index and old page set versions are not in the export. They can be made again from the originals.
 - A changed record is exported in its newest version.
-- The pull request that adds one of the later files also changes `README.txt`: it says today that the text, the amounts, the returns and the questions are not in the export.
+- `README.txt` names all that is not in the export, because a person reads it before the deletion of the account. The pull request that adds one of the later files takes its line out of `README.txt` and out of this table. A new field of the vault, a person, a year or a key needs a word in the text: a test compares them.
+
+| Not in the export today | Comes with |
+|---|---|
+| The text, the amounts and their places on the pages | artyomsv/scrivener#471 |
+| The returns with the own entries, and the frozen copies | artyomsv/scrivener#634 |
+| The questions and answers | artyomsv/scrivener#562 |
+| Name and place (`jurisdiction`) of the vault. All persons with name, role and birth year: `documents.csv` has only the name of a person who is set on a document | `data/vault.json` |
+| The years that the person added, with the items marked "not needed" | `data/vault.json` |
+| The names of the keys (unlock methods), and the settings of the account | `data/vault.json` |
+| The place of a property on its page, and the second value of a property that `differs`: `documents.csv` has only the stored value | `data/vault.json` |
+| The mark that two documents are the same paper, with the decision | `data/vault.json` |
+| The name and the email of the login. They are in Keycloak, not in the vault | not planned |
 
 **When the files of part 1 are made.** The service reads the vault once, in the transaction that also opens the data keys of the part. There it makes `README.txt`, `export.json` and the rows of `documents.csv`. After this, nothing needs the vault key.
 
@@ -1447,7 +1461,11 @@ later, in all parts (artyomsv/scrivener#471)
 | How long is it in the memory? | Until its turn in the ZIP. These files come first, and each one is forgotten when it is written. So while the originals are on their way, only their names and data keys are there |
 | And the access log? | It has no limit but its 12 months, and it needs only the login. So it is never whole in the memory: the service reads 500 lines, writes them and asks for the next older ones, each time in an own short transaction. It works after a lock |
 
-These files say how it was at the start of part 1. They stand before the originals, and the other parts come later, so they cannot know of a file that breaks after this. Then `missing.csv` of the part is right, and `README.txt` says so. The next try of part 1 knows each file that broke before.
+These files say how it was at the start of part 1. They stand before the originals, and the other parts come later, so they cannot know of a file that breaks after this. They also do not know of a data key in a later part that was lost before, because part 1 opens only its own keys: the number of missing originals can be 0 then. `missing.csv` of the part is right in both cases, and `README.txt` tells the person to look for it in each part. The next try of part 1 knows each file that broke before.
+
+**The files and the lists of part 1 agree.** The service asks the database first for the files of the part and then for the lists. If an upload is deleted or blocked between the two questions, the lists decide: the part leaves its file out and names it in `missing.csv`.
+
+**All parts must come from one plan.** No part names its plan, because the ID of an export is in no file. After a new plan the numbers can be other ones, so `README.txt` tells the person to load all parts again.
 
 **`export.json`**
 
@@ -1492,7 +1510,7 @@ A document whose record has a format that this version does not know stops part 
 
 **`access-log.csv`** has the own lines, the newest first, as the page for the activity (part 08, P21). Columns: `time_utc`, `action` and `reason` (the codes of README, sections 18 and 9.2), `text_de` and `text_en` (the same in words), `record` and `session` (IDs). The words are in the code, because nobody finds them on a page when the app is gone. The line `EXPORT_STARTED` of this export is there too.
 
-**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads and documents, explains each file, reason and state, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
+**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads and documents, explains each file, reason and state, says what is not in the export and that a long file name is cut, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
 
 **One rule for each original of the plan:** it is whole in the ZIP, or `missing.csv` of the same part names it, or the connection is cut. So no original is missing in silence.
 

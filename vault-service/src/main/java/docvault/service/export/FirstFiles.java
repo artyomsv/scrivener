@@ -33,6 +33,18 @@ import java.util.Map;
 @Singleton
 class FirstFiles {
 
+    /**
+     * @param files in the order of the ZIP
+     * @param inventory what these files say of each original
+     */
+    // holds content
+    record Listed(List<PartFile> files, Inventory inventory) {
+        @Override
+        public String toString() {
+            return "Listed[]";
+        }
+    }
+
     /** Of the access log. So many lines are in the memory at a time. */
     static final int LINES = 500;
 
@@ -66,12 +78,9 @@ class FirstFiles {
     }
 
     /**
-     * In the order of the ZIP.
-     *
      * @param lost the files that the export cannot give, when their record does not say it
      */
-    List<PartFile> of(
-            Tx tx, VaultRef ref, OpenVault open, ExportPlan plan, Map<UploadId, Reason> lost) {
+    Listed of(Tx tx, VaultRef ref, OpenVault open, ExportPlan plan, Map<UploadId, Reason> lost) {
         Papers all = papers.all(tx, ref, open);
         Inventory inventory = new Inventory(plan, all.uploads(), lost);
         ExportInfo info =
@@ -85,11 +94,13 @@ class FirstFiles {
                         inventory.skipped());
         DocumentsTable table =
                 new DocumentsTable(inventory, persons.all(tx, ref, open), this::typeName);
-        return List.of(
-                ReadmeText.of(info),
-                new ReadyFile(ExportInfo.PATH, List.of(bytes(info))),
-                table.of(all.documents()),
-                new OwnLogFile(this::ownLines));
+        List<PartFile> files =
+                List.of(
+                        ReadmeText.of(info),
+                        new ReadyFile(ExportInfo.PATH, List.of(bytes(info))),
+                        table.of(all.documents()),
+                        new OwnLogFile(this::ownLines));
+        return new Listed(files, inventory);
     }
 
     /** The official name. A pack that is off or gone leaves the ID. */

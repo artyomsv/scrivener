@@ -109,11 +109,13 @@ class ExportParts {
                         List<KeptOriginal> found = originals.keep(tx, ref, open, uploads, keys);
                         // The transaction can run twice.
                         first.clear();
-                        if (part.number() == 1) {
-                            Map<UploadId, Reason> lost = lost(uploads, found, damaged);
-                            first.addAll(firstFiles.of(tx, ref, open, plan, lost));
+                        if (part.number() != 1) {
+                            return found;
                         }
-                        return found;
+                        Map<UploadId, Reason> lost = lost(uploads, found, damaged);
+                        FirstFiles.Listed listed = firstFiles.of(tx, ref, open, plan, lost);
+                        first.addAll(listed.files());
+                        return listed.inventory().agreed(uploads, found);
                     });
             new PartWriter(part, damaged, filesOf(sub, plan.id()))
                     .write(first, kept, new PacedOutput(answer));

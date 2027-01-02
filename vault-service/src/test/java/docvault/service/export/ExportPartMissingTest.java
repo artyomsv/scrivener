@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 @Covers("FR-09")
 class ExportPartMissingTest extends PartWork {
 
-    private static final String BROKEN_KEY =
+    static final String BROKEN_KEY =
             """
             UPDATE vault.data_key
                SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)

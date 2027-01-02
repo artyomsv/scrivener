@@ -3,7 +3,10 @@ package docvault.service.export;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
+import docvault.service.document.KeptOriginal;
+import docvault.service.document.KeptOriginal.Missing;
 import docvault.service.document.KeptOriginal.Reason;
+import docvault.service.document.KeptOriginal.Whole;
 import docvault.service.document.ListedPapers.ListedUpload;
 import docvault.service.document.StoredOriginals.StoredOriginal;
 import docvault.service.document.UploadId;
@@ -66,6 +69,25 @@ class InventoryTest {
                         new Skipped(null, THIRD.value(), "TEST-letter.pdf", "after_plan")),
                 inventory.skipped());
         assertEquals(0, inventory.given());
+    }
+
+    /** The files were asked for first. Then one upload was deleted, and one was blocked. */
+    @Test
+    void thePartGivesNoFileThatTheListsDoNotHave() {
+        List<UploadId> uploads = List.of(FIRST, SECOND, THIRD);
+        KeptOriginal whole = new Whole("TEST-letter.pdf", 1, null);
+        Inventory inventory =
+                new Inventory(
+                        plan(FIRST, SECOND, THIRD),
+                        List.of(listed(SECOND, Reason.VIRUS_FOUND), listed(THIRD)),
+                        Map.of());
+
+        assertEquals(
+                List.of(
+                        new Missing(Optional.empty(), Reason.DELETED),
+                        new Missing(Optional.of("TEST-letter.pdf"), Reason.VIRUS_FOUND),
+                        whole),
+                inventory.agreed(uploads, List.of(whole, whole, whole)));
     }
 
     @Test

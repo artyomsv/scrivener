@@ -131,7 +131,11 @@ abstract class PartWork {
 
     /** Part 1, when the answer is good. */
     TestZip loaded(UUID export) throws IOException, InterruptedException {
-        HttpResponse<byte[]> answer = browser.download(TestExports.pathOf(export, 1));
+        return loaded(export, 1);
+    }
+
+    TestZip loaded(UUID export, int part) throws IOException, InterruptedException {
+        HttpResponse<byte[]> answer = browser.download(TestExports.pathOf(export, part));
         assertEquals(200, answer.statusCode());
         return TestZip.of(answer.body());
     }

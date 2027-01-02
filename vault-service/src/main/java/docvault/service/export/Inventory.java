@@ -1,6 +1,8 @@
 package docvault.service.export;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import docvault.service.document.KeptOriginal;
+import docvault.service.document.KeptOriginal.Missing;
 import docvault.service.document.KeptOriginal.Reason;
 import docvault.service.document.ListedPapers.ListedUpload;
 import docvault.service.document.UploadId;
@@ -44,7 +46,7 @@ final class Inventory {
     private record Planned(int part, int number) {}
 
     private final Map<UploadId, Place> places = new HashMap<>();
-    private final Map<UploadId, Reason> reasons = new HashMap<>();
+    private final Map<UploadId, Missing> missing = new HashMap<>();
     private final List<Skipped> skipped = new ArrayList<>();
 
     /**
@@ -88,14 +90,14 @@ final class Inventory {
 
     private void addDeleted(ExportPlan.Original original) {
         UploadId upload = original.upload();
-        if (!places.containsKey(upload) && !reasons.containsKey(upload)) {
+        if (!places.containsKey(upload) && !missing.containsKey(upload)) {
             skip(upload, Optional.of(original.number()), Optional.empty(), Reason.DELETED);
         }
     }
 
     private void skip(
             UploadId upload, Optional<Integer> number, Optional<String> name, Reason reason) {
-        reasons.put(upload, reason);
+        missing.put(upload, new Missing(name, reason));
         skipped.add(
                 new Skipped(
                         number.orElse(null), upload.value(), name.orElse(null), reason.toString()));
@@ -108,7 +110,22 @@ final class Inventory {
 
     /** Empty when the export has the original. */
     Optional<Reason> reasonOf(UploadId upload) {
-        return Optional.ofNullable(reasons.get(upload));
+        return Optional.ofNullable(missing.get(upload)).map(Missing::reason);
+    }
+
+    /**
+     * What the part shall do with these originals. An upload can change between the question for
+     * its file and the one for the lists. Then the part gives no file that the lists do not have.
+     *
+     * @param kept one for each upload, in the same order
+     */
+    List<KeptOriginal> agreed(List<UploadId> uploads, List<KeptOriginal> kept) {
+        List<KeptOriginal> agreed = new ArrayList<>();
+        for (int place = 0; place < kept.size(); place++) {
+            Missing known = missing.get(uploads.get(place));
+            agreed.add(known == null ? kept.get(place) : known);
+        }
+        return agreed;
     }
 
     /** How many originals all parts have. */

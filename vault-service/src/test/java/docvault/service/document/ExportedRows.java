@@ -66,6 +66,27 @@ public final class ExportedRows {
         return new Attribute<>(Optional.of(value), state, Optional.empty(), Optional.empty());
     }
 
+    /**
+     * The lists, when somebody deletes this upload just before the service asks for them.
+     *
+     * @param real the service itself and not its proxy
+     */
+    public static ListedPapers without(ListedPapers real, UUID upload) {
+        return new ListedPapers(null, null, null) {
+            @Override
+            public Papers all(Tx tx, VaultRef ref, OpenVault open) {
+                Papers all = real.all(tx, ref, open);
+                return new Papers(
+                        all.uploads().stream()
+                                .filter(one -> !one.id().value().equals(upload))
+                                .toList(),
+                        all.documents().stream()
+                                .filter(one -> !upload.equals(one.uploadId()))
+                                .toList());
+            }
+        };
+    }
+
     /** A vault with so many documents that the browser does not take their table at once. */
     public static ListedPapers many(UUID upload, int count, int nameLength) {
         DocumentView one =
