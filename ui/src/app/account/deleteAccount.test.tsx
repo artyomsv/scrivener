@@ -179,8 +179,11 @@ describe("with a key", () => {
     fake.client.setQueryData(list, { name: "TEST-1.pdf" });
     keepReturnPath(DOCUMENT, RETURN_PATHS);
     const file = new File(["TEST"], "TEST-1.pdf");
+    // The file waits only for the login of its owner.
+    const login = { loginMark: "TEST-mark" };
+    account("OPEN", ACTIVE, login);
     fake.answers[ASK] = () => {
-      account("CLOSING", RUNNING);
+      account("CLOSING", RUNNING, login);
       return RUNNING;
     };
     await openForm();
@@ -188,6 +191,7 @@ describe("with a key", () => {
     typeWord("DELETE");
     await untilOn(NOW);
     pressButton(NOW);
+    expect(pendingFiles()).toHaveLength(1);
     await confirmWith(VAULT_CODE);
     await vi.waitFor(() => {
       expect(openPath).toHaveBeenCalledExactlyOnceWith(LOGOUT);
