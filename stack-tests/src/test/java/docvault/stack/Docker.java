@@ -59,6 +59,11 @@ final class Docker {
                 marker.text());
     }
 
+    /** Writes a marker as a line into the log of a running container, as its first process does. */
+    static void writeToLog(String container, Marker marker) throws IOException {
+        run("exec", container, "sh", "-euc", "echo \"$1\" >/proc/1/fd/1", "sh", marker.text());
+    }
+
     /** Docker cannot copy such a folder, and it is empty after a stop. */
     static Place memoryOf(String container, String folder) throws IOException {
         return new Place(

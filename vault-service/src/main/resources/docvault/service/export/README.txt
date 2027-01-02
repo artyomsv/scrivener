@@ -22,9 +22,10 @@ Originale in allen Teilen:           {originals}
 Uploads ohne Original:               {missing}
 Dokumente in der Tabelle:            {documents}
 
-Entpacken Sie jeden Teil in einen eigenen Ordner. Alle Teile müssen aus
-derselben Vorbereitung sein. Haben Sie den Export noch einmal vorbereitet, dann
-laden Sie alle Teile neu. Sonst passen die Nummern nicht zusammen.
+Die ZIP-Dateien heissen export-1.zip, export-2.zip und so weiter. Entpacken Sie
+jeden Teil in einen eigenen Ordner. Alle Teile müssen aus derselben Vorbereitung
+sein. Haben Sie den Export noch einmal vorbereitet, dann laden Sie alle Teile
+neu. Sonst passen die Nummern nicht zusammen.
 
 originals/            Ihre Dateien, genau so, wie Sie sie hochgeladen haben
 data/documents.csv    eine Zeile für jedes Dokument (nur in Teil 1)
@@ -34,6 +35,9 @@ export.json           dieselben Zahlen für ein Programm, und jeder Upload
 SHA256SUMS            die Prüfsumme jeder anderen Datei dieses Teils
 missing.csv           nur da, wenn in diesem Teil ein Original fehlt
 
+Der Name jedes Originals beginnt mit einer Nummer. Die Nummern gehen über alle
+Teile, von 00001 an und ohne Lücke. Eine Nummer, die es in keinem Ordner gibt,
+steht in missing.csv des Teils.
 Ein sehr langer Dateiname ist gekürzt, und ein _ steht für ein Zeichen, das
 nicht erlaubt ist. Haben Sie das Dokument umbenannt, dann steht der ganze alte
 Name in keiner Datei.
@@ -106,6 +110,12 @@ differs                 ein neueres Lesen hat etwas anderes gefunden. In der
                         Tabelle steht nur der bisherige Wert
 
 
+access-log.csv: "text_de" und "text_en" sagen, was geschehen ist. Jede Datei,
+die Sie in den letzten 12 Monaten hochgeladen haben, hat eine Zeile "Datei
+gespeichert" in "text_de". Dort ist "record" die ID des Uploads. In einer Zeile
+über ein Dokument ist es die ID aus documents.csv.
+
+
 5. DIE DATEIEN PRÜFEN
 ---------------------
 
@@ -154,9 +164,10 @@ Originals in all parts:              {originals}
 Uploads without an original:         {missing}
 Documents in the table:              {documents}
 
-Unpack each part into its own folder. All parts must come from the same
-preparation. If you prepared the export again, load all parts again. Else the
-numbers do not fit together.
+The ZIP files are called export-1.zip, export-2.zip and so on. Unpack each part
+into its own folder. All parts must come from the same preparation. If you
+prepared the export again, load all parts again. Else the numbers do not fit
+together.
 
 originals/            your files, exactly as you uploaded them
 data/documents.csv    one row for each document (only in part 1)
@@ -166,6 +177,9 @@ export.json           the same numbers for a program, and each upload without
 SHA256SUMS            the checksum of each other file of this part
 missing.csv           only there when an original is missing in this part
 
+The name of each original begins with a number. The numbers go on over all
+parts, from 00001 and without a gap. A number that is in no folder is in
+missing.csv of its part.
 A very long file name is cut, and a _ stands for a sign that is not allowed. If
 you renamed the document, the whole old name is in no file.
 
@@ -232,6 +246,12 @@ not_checked             read by the app and not checked yet
 unclear                 the app was not sure or found nothing
 differs                 a newer reading found something else. The table has only
                         the value from before
+
+
+access-log.csv: "text_de" and "text_en" say what happened. Each file that you
+uploaded in the last 12 months has a line "File stored" in "text_en". There,
+"record" is the ID of the upload. In a line about a document it is the ID of
+documents.csv.
 
 
 5. CHECK THE FILES
