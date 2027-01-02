@@ -77,6 +77,7 @@ class ExportReaderTest {
         List<String> names =
                 run.sent().stream()
                         .map(Sent::name)
+                        .map(name -> name.substring(0, name.length() - ".pdf".length()))
                         .map(name -> name.equals(ExportedFiles.FORMULA) ? "'" + name : name)
                         .toList();
         assertEquals(names, reader.documents().stream().map(row -> row.get("name")).toList());
@@ -102,12 +103,13 @@ class ExportReaderTest {
 
         List<String> problems = problemsOf(zips);
 
-        assertEquals(2, problems.size(), problems::toString);
+        // The third one is the last line of the command: it counts the wrong files.
+        assertEquals(3, problems.size(), problems::toString);
         assertTrue(problems.getFirst().startsWith("2/originals/00002_"), problems::toString);
         assertTrue(
                 problems.getFirst().endsWith(" is not as its checksum says"), problems::toString);
         assertTrue(
-                problems.getLast().startsWith("the command says for part 2: originals/00002_"),
+                problems.get(1).startsWith("the command says for part 2: originals/00002_"),
                 problems::toString);
     }
 

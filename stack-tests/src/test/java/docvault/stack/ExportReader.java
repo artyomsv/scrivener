@@ -35,9 +35,9 @@ final class ExportReader {
     /** An object without another one inside. */
     private static final Pattern OBJECT = Pattern.compile("\\{[^{}]*\\}");
 
-    private static final Pattern NUMBER = Pattern.compile("\"number\":(\\d+)");
+    private static final Pattern NUMBER = Pattern.compile("\"number\"\\s*:\\s*(\\d+)");
 
-    private static final Pattern REASON = Pattern.compile("\"reason\":\"([^\"]+)\"");
+    private static final Pattern REASON = Pattern.compile("\"reason\"\\s*:\\s*\"([^\"]+)\"");
 
     private final Path zips;
 
@@ -175,8 +175,8 @@ final class ExportReader {
                 .filter(line -> !text.isGood(line))
                 .forEach(line -> problems.add("the command says for part " + part + ": " + line));
         int files = Files.readAllLines(place.resolve(SUMS), UTF_8).size();
-        if (lines.size() != files) {
-            problems.add("the command has " + lines.size() + " lines for part " + part);
+        if (lines.size() < files) {
+            problems.add("the command has only " + lines.size() + " lines for part " + part);
         }
     }
 

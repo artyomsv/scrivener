@@ -35,8 +35,8 @@ final class ExportedFiles {
     /** Announced and never sent, so its original cannot be in the export. */
     static final String ON_ITS_WAY = "TEST-on-its-way " + NAME.text() + ".pdf";
 
-    /** A text that a spreadsheet could run. */
-    static final String FORMULA = "=1+1 TEST " + NAME.text() + ".pdf";
+    /** A text that a spreadsheet could run. The app shows a name without its ending. */
+    static final String FORMULA = "=1+1 TEST " + NAME.text();
 
     /** An umlaut, brackets and two spaces, which also stand between the hash and the name. */
     private static final String UMLAUT = "TEST-Prämie [1]  " + NAME.text() + ".pdf";
@@ -55,7 +55,7 @@ final class ExportedFiles {
                     new Wanted(UMLAUT, 300_000),
                     new Wanted("TEST-same " + NAME.text() + ".pdf", 310_000),
                     new Wanted("TEST-same " + NAME.text() + ".pdf", 320_000),
-                    new Wanted(FORMULA, 200_000),
+                    new Wanted(FORMULA + ".pdf", 200_000),
                     new Wanted(LONG, 210_000),
                     new Wanted("TEST-deleted " + NAME.text() + ".pdf", 220_000));
 
