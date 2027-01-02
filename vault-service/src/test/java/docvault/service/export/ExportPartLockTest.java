@@ -88,7 +88,7 @@ class ExportPartLockTest extends PartWork {
 
             TestZip zip = TestZip.of(part.rest());
 
-            assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zip.names());
+            assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zip.namesAfterTheTables());
             assertArrayEquals(Originals.original(LARGE), zip.bytes(FIRST));
             assertEquals(
                     "\"number\";\"name\";\"reason\"\r\n2;;\"deleted\"\r\n",
@@ -125,7 +125,7 @@ class ExportPartLockTest extends PartWork {
             TestZip zip = TestZip.of(part.rest());
 
             assertEquals(before + 1, files.opened(), "the second file opens after the lock");
-            assertEquals(List.of(FIRST, SECOND, "SHA256SUMS"), zip.names());
+            assertEquals(List.of(FIRST, SECOND, "SHA256SUMS"), zip.namesAfterTheTables());
             assertArrayEquals(Originals.original(LARGE), zip.bytes(FIRST));
             zip.assertSums();
         }

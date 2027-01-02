@@ -55,6 +55,15 @@ public class AccessLogDao {
              ORDER BY id DESC LIMIT ? OFFSET ?
             """;
 
+    private static final String BEFORE =
+            """
+            SELECT id, at, action, reason, record_id, session_id FROM audit.access_log
+             WHERE log_user_id = (SELECT log_user_id FROM vault.app_user
+                                   WHERE sub = current_setting('docvault.sub'))
+               AND id < ?
+             ORDER BY id DESC LIMIT ?
+            """;
+
     /** Adds a line in the transaction of the action, so none of the two is there alone. */
     public void add(Tx tx, AccessEvent event) {
         int added =
@@ -96,6 +105,17 @@ public class AccessLogDao {
                         },
                         AccessLogDao::read);
         return Page.of(params, entries, total);
+    }
+
+    /** The lines below this ID, the newest first. */
+    public List<AccessLogEntry> before(Tx tx, long id, int most) {
+        return tx.list(
+                BEFORE,
+                statement -> {
+                    statement.setLong(1, id);
+                    statement.setInt(2, most);
+                },
+                AccessLogDao::read);
     }
 
     private static AccessLogEntry read(ResultSet row) throws SQLException {
