@@ -98,6 +98,7 @@ final class PartWriter {
         } catch (OriginalSource.Damaged e) {
             files.damaged(planned.upload());
             if (isBegun) {
+                System.out.println("{\"TEST\":\"" + original.name() + "\"}");
                 throw refusal(ErrorCode.INTERNAL_ERROR, e);
             }
             return Optional.of(Reason.FILE_DAMAGED);

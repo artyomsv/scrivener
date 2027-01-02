@@ -61,7 +61,7 @@ public final class KeptFile implements AutoCloseable {
         try {
             return store.get().open(row.name(), SUITE.lockedStreamSize(row.paddedBytes()));
         } catch (ObjectStoreException e) {
-            if (e.fault() == StoreFault.TOO_LARGE) {
+            if (e.fault() == StoreFault.WRONG_BUCKET) {
                 throw new IOException("the file is longer than its row says", e);
             }
             throw e;

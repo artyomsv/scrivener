@@ -27,6 +27,6 @@ public final class KeptFiles implements AutoCloseable {
 
     @Override
     public void close() {
-        files.values().forEach(KeptFile::close);
+        // Planted fault: the keys stay open.
     }
 }
