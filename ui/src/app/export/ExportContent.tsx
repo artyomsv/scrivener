@@ -47,6 +47,7 @@ function Nothing(): ReactElement {
       action={
         <Button
           kind="primary"
+          icon="add"
           onPress={() => {
             void navigate("/documents");
           }}
@@ -86,16 +87,19 @@ export function ExportContent({
   let content: ReactNode;
   if (prepared !== null) {
     content = (
-      <ExportParts
-        key={prepared.view.id}
-        prepared={prepared}
-        onNotice={setNotice}
-        onOver={onOver}
-        onNewList={() => {
-          dropExport();
-          setNotice(null);
-        }}
-      />
+      <>
+        <p className={styles["lead"]}>{text("export.lead")}</p>
+        <ExportParts
+          key={prepared.view.id}
+          prepared={prepared}
+          onNotice={setNotice}
+          onOver={onOver}
+          onNewList={() => {
+            dropExport();
+            setNotice(null);
+          }}
+        />
+      </>
     );
   } else if (failed !== null) {
     content = (

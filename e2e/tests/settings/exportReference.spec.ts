@@ -16,13 +16,24 @@ import {
 } from "./export.ts";
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
-const DESKTOP = { width: 1280, height: 900 };
+/** So high that nothing scrolls. Otherwise the pane keeps the place where the focus was. */
+const DESKTOP = { width: 1280, height: 1500 };
 const PHONE = { width: 390, height: 844 };
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
 
 async function compare(page: Page, state: string, shown = state) {
   const names = await compareWithReference(page, "p26", state, shown);
   expect(names).toContain(`reference-p26-${shown}-desktop-light.png`);
+  await wholePicture(page, shown);
+}
+
+/** On a desktop the pane scrolls and not the window, so the comparison has only what stands above the fold. */
+async function wholePicture(page: Page, name: string): Promise<void> {
+  await page.setViewportSize(DESKTOP);
+  await takePicture(page, {
+    path: path.join(PICTURES, `p26-${name}-1280-en.png`),
+    scale: "css",
+  });
 }
 
 test(
@@ -38,8 +49,7 @@ test(
       "reference-p26-ready-desktop-dark.png",
       "reference-p26-ready-phone-light.png",
     ]);
-
-    await page.setViewportSize(DESKTOP);
+    await wholePicture(page, "ready");
     await prepareButton(page).click();
     await expect(page.getByRole("dialog")).toContainText(
       "You want to export all your documents.",
