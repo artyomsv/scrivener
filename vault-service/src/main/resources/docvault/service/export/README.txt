@@ -57,7 +57,7 @@ Schreiben Sie auf, was Sie davon noch brauchen. Löschen Sie Ihr Konto erst
 danach.
 
 
-3. WENN EIN ORIGINAL FEHLT
+4. WENN EIN ORIGINAL FEHLT
 --------------------------
 
 Die Zahl "Uploads ohne Original" oben soll 0 sein. Sonst steht jeder dieser
@@ -151,7 +151,7 @@ in the folder "Downloads" when you have copied them to another place.
 
 Parts (ZIP files) of this export:    {parts}
 Originals in all parts:              {originals}
-Uploads without an original:         {missing}
+Files without an original:           {missing}
 Documents in the table:              {documents}
 
 Unpack each part into its own folder. All parts must come from the same
