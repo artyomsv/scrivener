@@ -3,10 +3,13 @@ package docvault.service.export;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -25,6 +28,8 @@ final class PartZip implements AutoCloseable {
     static final int PIECE = 64 * 1024;
 
     static final String SUMS = "SHA256SUMS";
+
+    private static final short UNICODE_PATH = 0x7075;
 
     private static final class Zip extends ZipOutputStream {
 
@@ -61,7 +66,30 @@ final class PartZip implements AutoCloseable {
     /** The next file. The one before has ended. */
     void begin(String path) throws IOException {
         name = path;
-        zip.putNextEntry(new ZipEntry(path));
+        ZipEntry entry = new ZipEntry(path);
+        byte[] utf8 = path.getBytes(StandardCharsets.UTF_8);
+        if (utf8.length > path.length()) {
+            entry.setExtra(unicodePath(utf8));
+        }
+        zip.putNextEntry(entry);
+    }
+
+    /**
+     * The name once more, as "Info-ZIP Unicode Path". Java marks the file as made on MS-DOS. Then
+     * the program "unzip" 6.00 takes each name for one of MS-DOS, although the ZIP
+     * says UTF-8. It writes an umlaut as other signs, and no hash finds its file.
+     */
+    private static byte[] unicodePath(byte[] utf8) {
+        CRC32 check = new CRC32();
+        check.update(utf8);
+        return ByteBuffer.allocate(2 * Short.BYTES + 1 + Integer.BYTES + utf8.length)
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .putShort(UNICODE_PATH)
+                .putShort((short) (1 + Integer.BYTES + utf8.length))
+                .put((byte) 1)
+                .putInt((int) check.getValue())
+                .put(utf8)
+                .array();
     }
 
     void write(byte[] bytes, int count) throws IOException {

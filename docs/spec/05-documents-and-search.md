@@ -1458,7 +1458,7 @@ all parts
 |---|---|
 | File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters with the number |
 | How a name is cleaned | A forbidden sign, also one that nobody sees (for example U+202E), becomes `_`. Dots and spaces at the end go. A reserved name gets a `_` in front, for example `00001__CON.pdf`. An empty name becomes `file`. The number has at least 5 digits. A cut name keeps its ending up to 10 characters |
-| ZIP | Names in UTF-8, no password, not compressed again. Originals and text are written one after the other, max 8 MiB in memory (T) |
+| ZIP | Names in UTF-8. A name with other signs than ASCII is there twice, also as "Info-ZIP Unicode Path" (`0x7075`), because `unzip` 6.00 writes an umlaut as other signs without it. No password, not compressed again. Originals and text are written one after the other, max 8 MiB in memory (T) |
 | ZIP64 | Not needed with the limits: a part has max L64, or one original of max L11, and max L16 files. With larger limits, the writer uses ZIP64 by itself above 4 GB or 65,535 files. The test goes over 4 GB |
 | `SHA256SUMS` | The last file. One line for each other file of the part: the hash in small hex letters, two spaces, the path, LF. This is the form of `sha256sum`. The hash is calculated from the bytes that go into the ZIP |
 | Headers | `Content-Type: application/zip`, `Content-Disposition: attachment; filename="export-1.zip"` with the number of the part and nothing of the person, `Accept-Ranges: none`, `Cache-Control: no-store`. No `Content-Length`, because nobody knows the size before the end |
