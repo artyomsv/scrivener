@@ -2,7 +2,13 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { AccountView } from "../../api/generated";
 import { dropDeletionEnd, keepDeletionEnd } from "../../session/returnPath";
 import { tellTabs } from "../../session/tabMessages";
-import { accountQuery, isSameLogin, loginMarkOf } from "./accountCalls";
+import {
+  accountQuery,
+  isSameLogin,
+  keepAccount,
+  loginMarkOf,
+  readAccount,
+} from "./accountCalls";
 import type { Notice } from "./notices";
 
 // What was sent, and what is known about it. The first question after a lost answer, "Look again" and a poll all
@@ -63,4 +69,28 @@ export async function endOf(
   }
   keepDeletionEnd("RUNS", sent.loginMark);
   return { kind: "too_late" };
+}
+
+export interface Known {
+  end: End;
+  /** Undefined: no answer came. */
+  account: AccountView | undefined;
+}
+
+/**
+ * Asks the service how the request ended. The page gets the answer only when it is known whose account it is, so
+ * without that it stays as it was, with "Look again". Null: the login has ended, and the app goes to the welcome
+ * page.
+ */
+export async function askEnd(
+  client: QueryClient,
+  sent: Sent,
+): Promise<Known | null> {
+  const account = await readAccount();
+  if (account === null) return null;
+  if (account === undefined) return { end: "UNKNOWN", account };
+  const end = await endOf(client, sent, account);
+  if (end === "UNKNOWN" || end === "OTHER_LOGIN") return { end, account };
+  const isKept = await keepAccount(client, account, sent.loginMark);
+  return { end: isKept ? end : "OTHER_LOGIN", account };
 }

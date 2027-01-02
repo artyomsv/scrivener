@@ -239,6 +239,8 @@ export function StartPage(): ReactElement {
             <ButtonLink
               kind="primary"
               href={`/api/auth/login?ui_locales=${language}`}
+              // A page that is being left still keeps it, for a welcome page that now never comes.
+              onPress={dropStartReason}
             >
               {text("action.log_in")}
             </ButtonLink>

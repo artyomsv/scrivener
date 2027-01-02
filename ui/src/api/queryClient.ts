@@ -1,7 +1,7 @@
-import { QueryClient } from "@tanstack/react-query";
+import { hashKey, QueryClient } from "@tanstack/react-query";
 import { ApiFault } from "./apiError";
 import { clearOpenedData, runEach } from "./openedData";
-import { keys } from "./queryKeys";
+import { keys, READS } from "./queryKeys";
 
 const RETRIES = 2;
 
@@ -38,6 +38,24 @@ export function makeQueryClient(): QueryClient {
       mutations: { retry: false, networkMode: "always" },
     },
   });
+}
+
+/** The first one says which login it is, and the second one is the same for everybody. */
+const OF_NO_PERSON = [READS["/api/me"], READS["/api/public-config"]].map(
+  (key) => hashKey(key),
+);
+
+/** Another person has logged in: drops what the service said about the one before without an open vault. */
+export function forgetPerson(client: QueryClient): void {
+  const queries = client.getQueryCache().findAll({
+    queryKey: ["login"],
+    predicate: ({ queryHash }) => !OF_NO_PERSON.includes(queryHash),
+  });
+  runEach(
+    queries.map((query) => () => {
+      query.reset();
+    }),
+  );
 }
 
 /** Drops the data of the open vault at a lock (part 08, section 4). */

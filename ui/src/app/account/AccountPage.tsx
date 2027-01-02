@@ -84,6 +84,7 @@ export function AccountPage(): ReactElement {
     return (
       <ClosingAccount
         deletion={account?.deletion}
+        me={me}
         notice={notice}
         onNotice={onNotice}
       />

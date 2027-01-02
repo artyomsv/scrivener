@@ -24,6 +24,7 @@ import {
   ACTIVE,
   fake,
   openApp,
+  PATH,
   refusal,
   settle,
   startAccount,
@@ -147,6 +148,8 @@ describe("a logout in another tab", () => {
     expect(loadAgain).not.toHaveBeenCalled();
     expect(refused).toBe(way === "GET /api/me" ? 0 : 1);
     expectNoData();
+    // This tab cannot know that it was a logout, so the path stays as at each end of a login (part 08, section 2.3).
+    expect(takeReturnPath(RETURN_PATHS)).toBe(PATH);
   });
 
   it.each(ALL)("is told by a message, and then seen by %s", async (way) => {
@@ -159,7 +162,10 @@ describe("a logout in another tab", () => {
     // The next page reads this, and nothing else.
     expect.soft(readStartReason()).toBe("LOGIN_ENDED");
     expect.soft(takeReturnPath(RETURN_PATHS)).toBeNull();
-    if (way !== "a poll") expectNoData();
+    // A page that is being left does not poll, so it hears of no end here. It holds its data of the login, but
+    // not of the vault, until the browser replaces it.
+    if (way === "a poll") expect(refused).toBe(0);
+    else expectNoData();
   });
 
   it("is told by a message: a question on its way is stopped, and not asked again", async () => {

@@ -83,6 +83,8 @@ export function account(
     appState,
     roles: [],
     version: "TEST-0.0.1",
+    // The service sends it with each login.
+    loginMark: "TEST-mark",
     ...login,
   };
   fake.answers["GET /api/account"] = view;

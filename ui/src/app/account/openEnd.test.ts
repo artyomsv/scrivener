@@ -61,7 +61,7 @@ describe("the note that the end of a deletion is not known", () => {
   });
 
   it("stays after a no when an earlier request has no known end", async () => {
-    keepDeletionEnd("UNKNOWN");
+    keepDeletionEnd("UNKNOWN", "TEST-mark");
     const error = fault("login_required", 401);
     await expect(
       withOpenEnd("TEST-mark", () => Promise.reject(error)),

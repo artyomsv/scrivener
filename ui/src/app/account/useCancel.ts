@@ -12,9 +12,8 @@ import {
   isSameLogin,
   keepAccount,
   LOGIN_REQUIRED,
-  readAccount,
 } from "./accountCalls";
-import { endOf, type Sent, sentNow, unknownEnd } from "./lostAnswer";
+import { askEnd, type Sent, sentNow, unknownEnd } from "./lostAnswer";
 import type { Notice } from "./notices";
 import { withOpenEnd } from "./openEnd";
 
@@ -34,10 +33,9 @@ export function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
   async function readEnd(sent: Sent, fault?: unknown): Promise<void> {
     // The next answer can say that the login has ended, and then the deletion can have run.
     keepDeletionEnd("UNKNOWN", sent.loginMark);
-    const account = await readAccount(client);
-    if (account === null) return;
-    const end =
-      account === undefined ? "UNKNOWN" : await endOf(client, sent, account);
+    const known = await askEnd(client, sent);
+    if (known === null) return;
+    const { end } = known;
     if (typeof end !== "string") onNotice(end);
     else if (end === "UNKNOWN") onNotice(unknownEnd(client, sent));
     else if (end === "PLANNED" && fault !== undefined) {
@@ -49,7 +47,6 @@ export function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
   async function maySend({ loginMark }: Sent): Promise<boolean> {
     try {
       if (await isSameLogin(client, loginMark)) return true;
-      await readAccount(client);
       onNotice({ kind: "other_login" });
     } catch (fault) {
       // Any other fault: the app has gone to another page already.
@@ -64,10 +61,9 @@ export function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
     const sent = sentNow(client, "CANCEL");
     if (!(await maySend(sent))) return;
     try {
-      await keepAccount(
-        client,
-        await withOpenEnd(sent.loginMark, cancelDeletion),
-      );
+      const account = await withOpenEnd(sent.loginMark, cancelDeletion);
+      // Another person has logged in since then, and it was not their account.
+      if (!(await keepAccount(client, account, sent.loginMark))) return;
       dropDeletionEnd();
       onNotice({ kind: "cancelled" });
       tellTabs("locked");

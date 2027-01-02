@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 import { onClearFault } from "../api/openedData";
+import { forgetPerson } from "../api/queryClient";
 import { chooseLanguage } from "../i18n/language";
 import { followLanguage } from "../i18n/switchLanguage";
 import { endPageLock, lockedPage, setLockedPage } from "../session/lockedPage";
@@ -60,8 +61,8 @@ function leave(client: QueryClient): void {
 
 /**
  * All tabs have one login. When the mark of the login changes, another person has logged in, or the same
- * person again, and this page never heard of a lock. What it holds of the open vault goes at once, and it
- * reads it again with the login of now. The files that wait have their own guard (session/fileOwner.ts).
+ * person again, and this page never heard of a lock. What it holds of the open vault and of the person goes
+ * at once, and it reads it again with the login of now. The files that wait have their own guard (session/fileOwner.ts).
  */
 function watchLogin(client: QueryClient): () => void {
   let known: string | undefined;
@@ -80,7 +81,14 @@ function watchLogin(client: QueryClient): () => void {
     if (!isOther) return;
     // It was a deletion of the login before.
     dropDeletionEnd();
+    forgetPerson(client);
     clearPage(client, () => undefined);
+    // What the page shows now has no data any more.
+    void client.refetchQueries({
+      queryKey: ["login"],
+      type: "active",
+      predicate: ({ state }) => state.data === undefined,
+    });
   });
 }
 

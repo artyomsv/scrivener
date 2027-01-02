@@ -121,12 +121,31 @@ it("the new login of the page of the account is one of two words, and a logout d
 });
 
 it("the end of a deletion is one of two words, and not every logout drops it", () => {
-  for (const stored of ["", "unknown", "CANARY-end"]) {
+  for (const stored of [
+    "",
+    "unknown",
+    "CANARY-end",
+    // Without a time or a mark, it would never end.
+    "UNKNOWN",
+    "RUNS",
+    "UNKNOWN 1",
+    "UNKNOWN 1 ",
+    "UNKNOWN  TEST-mark",
+    "UNKNOWN NaN TEST-mark",
+    "UNKNOWN -1 TEST-mark",
+    "CANARY 1 TEST-mark",
+    "UNKNOWN 1 TEST-mark CANARY",
+    "UNKNOWN 1 TEST-mark\n",
+  ]) {
     sessionStorage.setItem("docvault.deletion", stored);
     expect(readDeletionEnd()).toBeNull();
   }
+  // Nobody knows whose account it is.
+  sessionStorage.clear();
+  keepDeletionEnd("UNKNOWN", undefined);
+  expect(sessionStorage).toHaveLength(0);
   for (const end of ["UNKNOWN", "RUNS"] as const) {
-    keepDeletionEnd(end);
+    keepDeletionEnd(end, "TEST-mark");
     expect(readDeletionEnd()).toBe(end);
   }
   expect(Object.keys(sessionStorage)).toEqual(["docvault.deletion"]);
@@ -159,6 +178,22 @@ describe("an answer for a login", () => {
     dropOldDeletionEnd(mark, isClosing);
     expect(readDeletionEnd()).toBe(left);
   });
+
+  it("whose account is not closing: a deletion that runs is not its own", () => {
+    keepDeletionEnd("RUNS", "TEST-a");
+    dropOldDeletionEnd("TEST-a", true);
+    expect(readDeletionEnd()).toBe("RUNS");
+    dropOldDeletionEnd("TEST-a", false);
+    expect(readDeletionEnd()).toBeNull();
+  });
+
+  it("is needed to refuse a time in the future: before it, the clock of the device can be behind", () => {
+    const later = String(Date.now() + 60 * MINUTE);
+    sessionStorage.setItem("docvault.deletion", `UNKNOWN ${later} TEST-a`);
+    expect(readDeletionEnd()).toBe("UNKNOWN");
+    dropOldDeletionEnd("TEST-a", false);
+    expect(readDeletionEnd()).toBeNull();
+  });
 });
 
 it("the reason for the unlock page has its own name and list", () => {
@@ -187,7 +222,7 @@ it("works in a browser that refuses the storage", () => {
     dropStartReason();
     keepLockReason("IDLE");
     dropLockReason();
-    keepDeletionEnd("UNKNOWN");
+    keepDeletionEnd("UNKNOWN", "TEST-mark");
     dropDeletionEnd();
   }).not.toThrow();
   expect(readDeletionEnd()).toBeNull();

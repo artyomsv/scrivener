@@ -50,8 +50,11 @@ export function noticeFor(notice: Notice | null, view: View): Notice | null {
   return OF_VIEW[view].includes(notice.kind) ? notice : null;
 }
 
-/** The view of now already says more than an unknown end: a deletion that works closes the account. */
+/**
+ * A closing account already says more than the unknown end of a deletion. The one of a cancel stays in each view:
+ * it waits until the page knows whose account it is, and "Look again" must be there so long.
+ */
 export function isShown(notice: Notice, view: View): boolean {
   if (notice.kind !== "unknown") return true;
-  return notice.sent.step === "DELETION" ? view === "own" : view === "planned";
+  return notice.sent.step === "CANCEL" || view === "own";
 }

@@ -289,7 +289,7 @@ it("a logout in another tab opens the welcome page without the wanted page", asy
 });
 
 it("another tab sees the end of the login first, and this one still knows of its deletion", async () => {
-  keepDeletionEnd("UNKNOWN");
+  keepDeletionEnd("UNKNOWN", "TEST-a");
   otherTab.postMessage({ type: "logged-out" });
   await vi.waitFor(() => {
     expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
@@ -299,7 +299,7 @@ it("another tab sees the end of the login first, and this one still knows of its
 
 it("another login has nothing to do with the deletion of the login before", () => {
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-a" });
-  keepDeletionEnd("UNKNOWN");
+  keepDeletionEnd("UNKNOWN", "TEST-a");
   client.setQueryData(ME, { appState: "LOCKED", loginMark: "TEST-a" });
   expect(readDeletionEnd()).toBe("UNKNOWN");
   client.setQueryData(ME, { appState: "OPEN", loginMark: "TEST-b" });

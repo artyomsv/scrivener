@@ -15,9 +15,8 @@ import {
   isLost,
   isSameLogin,
   keepAccount,
-  readAccount,
 } from "./accountCalls";
-import { endOf, type Sent, sentNow, unknownEnd } from "./lostAnswer";
+import { askEnd, type Sent, sentNow, unknownEnd } from "./lostAnswer";
 import type { Notice } from "./notices";
 import { withOpenEnd } from "./openEnd";
 
@@ -56,9 +55,10 @@ export function useAccountDeletion(
   const lastWay = useRef<Way>("LOGIN");
 
   /** The account is closing. */
-  async function finish(account: AccountView): Promise<void> {
+  async function finish(account: AccountView, sent: Sent): Promise<void> {
     onNotice(null);
-    await keepAccount(client, account);
+    // Another person has logged in since then. Their login and their page stay.
+    if (!(await keepAccount(client, account, sent.loginMark))) return;
     if (lastWay.current === "KEY" && account.deletion?.state === "RUNNING") {
       logOut(client, "ACCOUNT_DELETED");
       return;
@@ -70,13 +70,13 @@ export function useAccountDeletion(
   }
 
   async function readEnd(sent: Sent): Promise<void> {
-    const account = await readAccount(client);
-    if (account === null) return;
-    const end =
-      account === undefined ? "UNKNOWN" : await endOf(client, sent, account);
+    const known = await askEnd(client, sent);
+    if (known === null) return;
+    const { end, account } = known;
     if (typeof end !== "string") onNotice(end);
     else if (end === "UNKNOWN") onNotice(unknownEnd(client, sent));
-    else if (end === "CLOSING" && account !== undefined) await finish(account);
+    else if (end === "CLOSING" && account !== undefined)
+      await finish(account, sent);
     else onNotice(null);
   }
 
@@ -133,7 +133,7 @@ export function useAccountDeletion(
               ask,
             );
       // Null: the person did not confirm.
-      if (done !== null) await finish(done.result);
+      if (done !== null) await finish(done.result, sent);
     } catch (fault) {
       await onFault(fault, sent, holds.length > 0);
     } finally {

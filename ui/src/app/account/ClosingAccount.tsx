@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useId, useState } from "react";
-import type { AccountDeletion } from "../../api/generated";
+import type { AccountDeletion, Me } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { Icon } from "../../design/primitives/Icon";
 import { WorkSquares } from "../../design/primitives/WorkSquares";
@@ -8,7 +7,6 @@ import { useSettled } from "../../features/documents/useSettled";
 import { formatDay, formatTime } from "../../i18n/format";
 import { useText } from "../../i18n/useText";
 import { dropDeletionEnd, keepDeletionEnd } from "../../session/returnPath";
-import { loginMarkOf } from "./accountCalls";
 import { AccountNotice } from "./AccountNotice";
 import styles from "./AccountPage.module.css";
 import type { Notice } from "./notices";
@@ -68,23 +66,29 @@ function Running(): ReactElement {
 /** The account waits for its deletion, or the deletion runs. */
 export function ClosingAccount({
   deletion,
+  me,
   notice,
   onNotice,
 }: {
   deletion: AccountDeletion | undefined;
+  me: Me | undefined;
   notice: Notice | null;
   onNotice: (notice: Notice | null) => void;
 }): ReactElement {
   const text = useText();
-  const client = useQueryClient();
   const cancel = useCancel(onNotice);
   const isPlanned = deletion?.state === "PLANNED";
+  // The service has said how a deletion ended whose answer was lost.
   useEffect(() => {
-    // The service has said how a deletion ended whose answer was lost. At its end the login ends too, and then
-    // the welcome page must say why.
     if (isPlanned) dropDeletionEnd();
-    else keepDeletionEnd("RUNS", loginMarkOf(client));
-  }, [client, isPlanned]);
+  }, [isPlanned]);
+  // At its end the login ends too, and then the welcome page must say why. An older answer about the login can
+  // drop this note, and the next state of the login brings it back.
+  const loginMark = me?.loginMark;
+  const appState = me?.appState;
+  useEffect(() => {
+    if (!isPlanned) keepDeletionEnd("RUNS", loginMark);
+  }, [isPlanned, loginMark, appState]);
   return (
     <div className={styles["closing"]}>
       <h1>{text("page.account.title")}</h1>
