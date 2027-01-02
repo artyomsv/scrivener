@@ -8,8 +8,9 @@ import java.util.Arrays;
 import java.util.Base64;
 
 /**
- * Says to the page if this is still the login that it knows (docs/spec/03, section 9). It names no
- * person and opens nothing. It needs no key, because the sid of Keycloak is random.
+ * Says to the page if this is still the login that it knows, and to LoginMarkFilter for which login
+ * a file is (docs/spec/03, section 9). It names no person and opens nothing. It needs no key,
+ * because the sid of Keycloak is random.
  */
 final class LoginMark {
 

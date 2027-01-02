@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Sends the requests to one route as our page does, with a fresh check if the route needs one. */
@@ -18,15 +19,29 @@ final class PageSender {
     private final String method;
     private final String contentType;
     private final CheckPurpose purpose;
+    private final boolean needsTheLoginMark;
 
     /** For the next requests. Empty for a route without a check. */
     private String check = "";
 
-    PageSender(IsolationUsers users, String method, Entry entry) {
+    /** Empty: each browser names its own login. */
+    private Optional<String> loginMark = Optional.empty();
+
+    PageSender(IsolationUsers users, ApiOperation operation, Entry entry) {
         this.users = users;
-        this.method = method;
+        this.method = operation.method();
         this.contentType = entry.contentType();
         this.purpose = entry.check();
+        this.needsTheLoginMark = operation.needsTheLoginMark();
+    }
+
+    boolean needsTheLoginMark() {
+        return needsTheLoginMark;
+    }
+
+    /** The next requests are for the login of this browser, whoever sends them. */
+    void nameTheLoginOf(TestBrowser browser) {
+        loginMark = Optional.of(browser.loginMark());
     }
 
     boolean needsACheck() {
@@ -44,11 +59,11 @@ final class PageSender {
             throws IOException, InterruptedException {
         return method.equals("GET")
                 ? browser.get(path)
-                : browser.send(method, path, body, fromOurPage());
+                : browser.send(method, path, body, fromOurPage(browser));
     }
 
     /** Each request is a new action, so none is the repeat of another one. */
-    private String[] fromOurPage() {
+    private String[] fromOurPage(TestBrowser browser) {
         List<String> headers =
                 new ArrayList<>(
                         List.of(
@@ -59,7 +74,9 @@ final class PageSender {
                                 "Content-Type",
                                 contentType,
                                 "Idempotency-Key",
-                                UUID.randomUUID().toString()));
+                                UUID.randomUUID().toString(),
+                                "X-Docvault-Login",
+                                loginMark.orElseGet(browser::loginMark)));
         if (!check.isEmpty()) {
             headers.addAll(List.of(FreshChecks.HEADER, check));
         }

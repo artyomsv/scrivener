@@ -163,6 +163,13 @@ export class UploadService {
       if (route.request().method() === "GET") {
         return route.fulfill({ json: this.list.uploads() });
       }
+      if (route.request().headers()["x-docvault-login"] !== this.loginMark) {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({ code: "other_login" }),
+        });
+      }
       const { name } = route.request().postDataJSON() as { name: string };
       this.announced.push(name);
       const way = this.ways.get(name);

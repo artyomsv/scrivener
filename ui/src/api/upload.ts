@@ -79,18 +79,22 @@ export interface Announced {
   mediaType: string;
   /** The same one again after a lost answer. Then the service gives the same upload. */
   idempotencyKey: string;
+  /** Of the login whose file it is, not of the login that the browser has now. */
+  loginMark: string;
   signal: AbortSignal;
   userAction: boolean;
 }
 
 /** The name of the file goes only into the body of this call. */
 export function announceUpload(announced: Announced): Promise<UploadView> {
-  const { file, mediaType, idempotencyKey, signal, userAction } = announced;
+  const { file, mediaType, idempotencyKey, loginMark, signal, userAction } =
+    announced;
   return callInTime("POST", (limit) =>
     apiFetch("/api/uploads", {
       method: "POST",
       json: { name: file.name, sizeBytes: file.size, mediaType },
       idempotencyKey,
+      loginMark,
       signal: AbortSignal.any([limit, signal]),
       userAction,
     }),

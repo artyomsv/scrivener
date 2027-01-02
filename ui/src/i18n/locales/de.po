@@ -301,6 +301,10 @@ msgid "error.idempotency_conflict"
 msgstr "Das wurde schon mit anderem Inhalt gesendet. Öffnen Sie das Formular erneut."
 
 #. js-lingui-explicit-id
+msgid "error.other_login"
+msgstr "Die Anmeldung in diesem Browser hat gewechselt. Laden Sie die Seite neu."
+
+#. js-lingui-explicit-id
 msgid "error.vault_exists"
 msgstr "Sie haben schon einen Tresor."
 

@@ -19,7 +19,8 @@ const MOST_OLD_ANSWERS = 3;
 
 interface Question {
   askedAt: number;
-  isOwner: Promise<boolean>;
+  /** The mark of the owner. Undefined: the browser has another login now. */
+  ownerMark: Promise<string | undefined>;
 }
 
 /** Undefined: nobody has asked since the last lock or unlock. Files that start together share one question. */
@@ -38,13 +39,13 @@ export function takeOwner(loginMark: string | undefined): boolean {
   return isSame;
 }
 
-async function isStillOwner(): Promise<boolean> {
+async function askForOwner(): Promise<string | undefined> {
   try {
     const { loginMark } = await callInTime("GET", (signal) =>
       apiFetch("/api/me", { signal, userAction: false }),
     );
     // Without a mark nobody knows it, so it counts as another login.
-    return loginMark !== undefined && loginMark === owner;
+    return loginMark === owner ? loginMark : undefined;
   } catch {
     // No file is refused because of this question. It comes again with the next try.
     question = undefined;
@@ -59,22 +60,22 @@ function isFresh({ askedAt }: Question): boolean {
 }
 
 /**
- * Before each announcement. Throws `OtherLogin`, or "network" if no good answer came in time. A small gap
- * stays after it, and only the service can close it (artyomsv/scrivener#1294).
+ * Before each announcement. Throws `OtherLogin`, or "network" if no good answer came in time. The login can
+ * still change after it, so the announcement carries this mark, and the service compares it.
  */
-export async function requireOwner(signal?: AbortSignal): Promise<void> {
+export async function requireOwner(signal?: AbortSignal): Promise<string> {
   for (let oldAnswers = 0; oldAnswers < MOST_OLD_ANSWERS;) {
     signal?.throwIfAborted();
     if (question === undefined || !isFresh(question)) {
-      question = { askedAt: Date.now(), isOwner: isStillOwner() };
+      question = { askedAt: Date.now(), ownerMark: askForOwner() };
     }
     const asked = question;
-    const isOwner = await asked.isOwner;
+    const ownerMark = await asked.ownerMark;
     // An answer from before the last unlock can be the one of the old login.
     if (asked !== question) continue;
-    if (!isOwner) throw new OtherLogin();
+    if (ownerMark === undefined) throw new OtherLogin();
     // The tab can have slept during the call.
-    if (isFresh(asked)) return;
+    if (isFresh(asked)) return ownerMark;
     oldAnswers += 1;
   }
   throw new ApiFault(NO_CONNECTION, "GET");
