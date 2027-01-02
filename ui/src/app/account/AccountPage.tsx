@@ -2,7 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { isPollingHeld } from "../../api/changes";
 import { usePageStateNumber } from "../../session/pageState";
-import { dropNewLogin, readNewLogin } from "../../session/returnPath";
+import {
+  dropDeletionEnd,
+  dropNewLogin,
+  readNewLogin,
+} from "../../session/returnPath";
 import { focusShownHeading } from "../settings/SettingsFrame";
 import { meQuery } from "../startQueries";
 import { useHold } from "../useHold";
@@ -64,6 +68,10 @@ export function AccountPage(): ReactElement {
   const shown = view === "none" ? null : noticeFor(notice, view === "closing");
   // For good: an old notice must not come back when the account changes once more.
   if (view !== "none" && shown !== notice) onNotice(shown);
+  useEffect(() => {
+    // The account is active again, so a cancel without an answer has its end.
+    if (notice?.kind === "cancelled") dropDeletionEnd();
+  }, [notice]);
 
   if (view === "closing") {
     return (

@@ -38,7 +38,6 @@ function useCancel(onNotice: (notice: Notice | null) => void): Cancel {
   const isRunning = useRef(false);
 
   async function take(account: AccountView): Promise<void> {
-    dropDeletionEnd();
     await keepAccount(client, account);
     onNotice({ kind: "cancelled" });
     // The other tabs stand on this page too. They ask the service again, and it says where they can go.

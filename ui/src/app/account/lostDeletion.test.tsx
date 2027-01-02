@@ -71,8 +71,9 @@ afterEach(() => {
   dropDeletionEnd();
 });
 
+/** Without the live regions: they keep what was read out before. */
 function pageText(): string {
-  return document.body.textContent;
+  return screen.getByRole("main").textContent;
 }
 
 /** The service has deleted the login, or the login has ended by itself. The page cannot see which one. */

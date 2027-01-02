@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  dropDeletionEnd,
   dropLockReason,
   dropReturnPath,
   dropStartReason,
   isPathOf,
+  keepDeletionEnd,
   keepLockReason,
   keepNewLogin,
   keepReturnPath,
   keepStartReason,
+  readDeletionEnd,
   readLockReason,
   readNewLogin,
   readStartReason,
