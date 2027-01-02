@@ -89,7 +89,8 @@ play() { # before or after, class
 # One line of what RestoreBeforeTest wrote down
 noted() { sed -n "s/^$1=//p" "$local/TEST-restore"; }
 
-git -C "$root" archive HEAD deploy | tar -x -C "$work"
+# ci/build.sh has taken docs/ away from this folder, so the runbook comes from Git too.
+git -C "$root" archive HEAD deploy docs/runbooks/R03-restore.md | tar -x -C "$work"
 "$local/init.sh" >/dev/null
 # Only the backup needs it, and RestoreBeforeTest writes the real one.
 echo TEST >"$local/secrets/backup_recipient"

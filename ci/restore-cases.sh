@@ -447,14 +447,14 @@ test_restore() {
 test_codes() {
   local code
   for code in $(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u); do
-    grep -qF "\`$code" "$root/docs/runbooks/R03-restore.md" || echo "$code"
+    grep -qF "\`$code" "$work/docs/runbooks/R03-restore.md" || echo "$code"
   done
 }
 
 # The block of commands in R03 that has this text
 commands_of_runbook() { # text
   awk -v text="$1" '/^ *```/ { if (inside && index(block, text)) printf "%s", block; inside = !inside; block = ""; next }
-    inside { block = block $0 "\n" }' "$root/docs/runbooks/R03-restore.md"
+    inside { block = block $0 "\n" }' "$work/docs/runbooks/R03-restore.md"
 }
 
 # R03, section 10: the old data goes at the end, and the places of a try that nobody finished. One name is wrong here:
