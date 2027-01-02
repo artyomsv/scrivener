@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.service.content.FilledRecord;
+import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
 import docvault.service.document.DocumentContentV1;
 import docvault.service.document.ExportedRows;
@@ -82,6 +83,26 @@ class ExportFieldsTest extends PartWork {
     /** What only a program needs, or what stands there in words. */
     private static final Set<String> NOT_IN_THE_TABLE = Set.of("vault.persons.role", "year.packId");
 
+    /** The tables with locked content whose records the other test fills. */
+    private static final Set<String> FILLED =
+            Set.of("vault", "period", "unlock_method", "upload", "document");
+
+    /** The other ones, and why the export does not have them. */
+    private static final Map<String, String> NOT_FILLED =
+            Map.of(
+                    "filing", "artyomsv/scrivener#634 exports the returns",
+                    "frozen_filing", "artyomsv/scrivener#634 exports the returns",
+                    "value_set", "artyomsv/scrivener#471 exports the values",
+                    "index_snapshot", "the app makes it from the documents");
+
+    private static final String LOCKED_TABLES =
+            """
+            SELECT c.relname AS name
+              FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+             WHERE c.relnamespace = 'vault'::regnamespace AND c.relkind IN ('r', 'p')
+               AND a.attname = 'locked_content'
+            """;
+
     private final Map<String, String> household = new TreeMap<>();
     private final Map<String, String> papers = new TreeMap<>();
 
@@ -139,6 +160,18 @@ class ExportFieldsTest extends PartWork {
                         .map(zip::text)
                         .collect(Collectors.joining("\n"));
         assertEquals(new TreeSet<>(LEFT_OUT.keySet()), missing(papers, lists));
+    }
+
+    /** A new kind of record is red until it is filled above, or until somebody says why not. */
+    @Test
+    void eachKindOfRecordIsInTheExportOrSomebodyDecidedAboutIt() {
+        List<String> tables =
+                users.asUser(
+                        sub,
+                        tx -> tx.list(LOCKED_TABLES, Binder.NONE, row -> row.getString("name")));
+        Set<String> known = new TreeSet<>(FILLED);
+        known.addAll(NOT_FILLED.keySet());
+        assertEquals(known, new TreeSet<>(tables));
     }
 
     /** Else a field without a value would count as exported. */
