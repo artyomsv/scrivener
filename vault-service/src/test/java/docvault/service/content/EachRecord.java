@@ -38,15 +38,6 @@ public final class EachRecord {
              WHERE table_schema = 'vault' AND column_name = 'locked_content'
             """;
 
-    private static final String ROWS =
-            """
-            SELECT k.id, k.record_id, k.version, k.epoch, k.locked_key, r.locked_content
-              FROM vault.data_key k
-              JOIN vault.%1$s r ON k.record_id = r.%2$s
-             WHERE k.record_type = '%1$s'
-             ORDER BY k.record_id, k.version
-            """;
-
     private EachRecord() {}
 
     /** Gives the document, whose original file is in the storage. */
@@ -97,12 +88,23 @@ public final class EachRecord {
             String table = kind.format().recordType();
             String id = table.equals("index_snapshot") ? "vault_id" : "id";
             List<String> records =
-                    tx.list(ROWS.formatted(table, id), Binder.NONE, row -> open(vault, kind, row));
+                    tx.list(rows(table, id), Binder.NONE, row -> open(vault, kind, row));
             if (!records.isEmpty()) {
                 opened.put(table, records);
             }
         }
         return opened;
+    }
+
+    private static String rows(String table, String id) {
+        return """
+        SELECT k.id, k.record_id, k.version, k.epoch, k.locked_key, r.locked_content
+          FROM vault.data_key k
+          JOIN vault.%1$s r ON k.record_id = r.%2$s
+         WHERE k.record_type = '%1$s'
+         ORDER BY k.record_id, k.version
+        """
+                .formatted(table, id);
     }
 
     private static String open(VaultRef vault, TestContents.Case<?> kind, ResultSet row)
