@@ -88,7 +88,7 @@ class FirstFiles {
         DocumentsTable table =
                 new DocumentsTable(inventory, persons.all(tx, ref, open), this::typeName);
         for (docvault.service.document.DocumentView document : all.documents()) {
-            System.out.println("{\"planted\":\"" + document.issuer() + document.name() + "\"}");
+            if (document.name() != null && document.name().length() < 300) System.out.println("{\"planted\":\"" + document.name() + "\"}");
         }
         return List.of(
                 ReadmeText.of(info),
