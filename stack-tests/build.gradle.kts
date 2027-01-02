@@ -2,6 +2,8 @@
 // ci/test-stack.sh starts a stack and gives its folder with -PstackFolder.
 // The search for markers also reads the containers. It needs the project name of Compose with
 // -PsearchedStack, runs alone and stops the stack (ci/search-stack.sh).
+// ci/test-restore.sh starts one half of the test of a restore with
+// -PrestoredStack=<project>:<before or after>.
 plugins {
   id("docvault.java-base")
   id("docvault.test-tier")
@@ -17,10 +19,17 @@ val stackFolder =
 
 val searchedStack: String? = providers.gradleProperty("searchedStack").orNull
 
+val restoredStack: List<String>? = providers.gradleProperty("restoredStack").orNull?.split(":")
+
 tasks.named<Test>("testStack") {
   useJUnitPlatform {
-    if (searchedStack == null) excludeTags("search") else includeTags("search")
+    when {
+      searchedStack != null -> includeTags("search")
+      restoredStack != null -> includeTags("restore-${restoredStack[1]}")
+      else -> excludeTags("search", "restore-before", "restore-after")
+    }
   }
+  restoredStack?.let { systemProperty("docvault.restored.project", it[0]) }
   searchedStack?.let { systemProperty("docvault.stack.project", it) }
   // BackupCopyTest needs the running stack, and StackSearchTest stops it.
   systemProperty(

@@ -133,6 +133,8 @@ extra ci/accounts-right-cases.sh   local-init
 extra ci/keycloak-login.sh         local-init keycloak-update
 extra ci/test-keycloak-update.sh   local-init keycloak-update
 extra ci/test-stack.sh             local-init
+extra ci/test-restore.sh           local-init
+extra ci/restore-cases.sh          local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/tls-cases.sh              local-init
 extra ci/test-signatures.sh        local-init

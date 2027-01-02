@@ -1,0 +1,366 @@
+#!/usr/bin/env bash
+# Cases for deploy/ops/restore.sh, in the order of the runbook R03. ci/test-restore.sh reads this file and has the
+# functions "same", "sql", "storage", "up", "wait_for" and "noted".
+# RestoreBeforeTest left two backups. The first one has the documents "kept", "early" and "late". "early" was deleted
+# before the second backup, so its file is in removed/ and its entry in the copied list. "late" was deleted after it,
+# so only the old live list knows this.
+# shellcheck disable=SC2154 # "work" and "local" come from ci/test-restore.sh.
+set -euo pipefail
+
+work=${work:?set by ci/test-restore.sh}
+# The search of ci/dump-stream-cases.sh looks for this name.
+dump_name=docvault-test-restore
+postgres_volume=postgres-data-2
+offline=$local/TEST-backup/offline/key
+live_entries=s3:control/deleted
+copied_entries=s3:backup-control/deleted
+
+# The offline key goes in only when "key" has a file. Prints the codes and the exit code; the answer is in "answer".
+run_restore() { # option of "docker compose run"... -- words of the script
+  local code=0 options=()
+  while [[ $1 != -- ]]; do
+    options+=("$1")
+    shift
+  done
+  shift
+  docker compose run --rm --no-deps -T "${options[@]}" restore "$@" <"${key:-/dev/null}" \
+    >"$work/answer" 2>"$work/messages" || code=$?
+  echo "$(sed -n 's/^restore.sh: //p' "$work/messages") exit $code" | xargs
+}
+
+answer() { grep -E "$1" "$work/answer" | xargs; } # form of the lines
+
+# The comment is readable in an opened dump. The planned deletion shows that after-restore.sql has run.
+prepare_old_database() {
+  same "the old database has a marker and a planned deletion" "" "$(sql docvault <<SQL
+COMMENT ON TABLE vault.upload IS '$dump_marker';
+INSERT INTO vault.deletion_task (id, sub, target_type, state, due_at)
+VALUES (gen_random_uuid(), gen_random_uuid()::text, 'ACCOUNT', 'PLANNED', now() + interval '30 days');
+SQL
+  )"
+}
+
+# Name, size and hash of each file that the restore may only read
+old_files() {
+  local bucket
+  for bucket in backup backup-control vault control; do
+    storage lsf --recursive --files-only --format psh "s3:$bucket/" </dev/null | sed "s|^|$bucket/|"
+  done | LC_ALL=C sort
+}
+
+# R03, sections 1 to 3
+new_storages() {
+  docker compose stop web vault-service keycloak >/dev/null 2>&1
+  old_files >"$work/old-files"
+  same "the old files are there" yes "$([[ $(wc -l <"$work/old-files") -gt 10 ]] && echo yes || cat "$work/old-files")"
+  sed -i "s/^DOCVAULT_BUCKET_VAULT=.*/DOCVAULT_BUCKET_VAULT=vault-2/
+    s/^DOCVAULT_BUCKET_CONTROL=.*/DOCVAULT_BUCKET_CONTROL=control-2/
+    s/^DOCVAULT_POSTGRES_VOLUME=.*/DOCVAULT_POSTGRES_VOLUME=$postgres_volume/" "$local/.env"
+  printf 'DOCVAULT_OLD_BUCKET_CONTROL=control\nDOCVAULT_OLD_POSTGRES_VOLUME=postgres-data\n' >>"$local/.env"
+  export COMPOSE_FILE=$local/compose.yml:$local/compose.restore.yml
+  same "new: empty storages start" yes "$(up postgres s3)"
+  docker compose run --rm -T db-init >"$work/db-init" 2>&1 </dev/null || cat "$work/db-init" >&2
+  same "new: db-init makes the two new buckets" "bucket control-2: made bucket vault-2: made" \
+    "$(grep -E '^bucket ' "$work/db-init" | LC_ALL=C sort | xargs)"
+}
+
+test_look() {
+  same "look: it shows both runs and the next part, without the key" \
+    "exit 0 run $first complete run $second complete database keycloak empty database docvault empty bucket vault vault-2 files 0 bucket control control-2 files 0 next database" \
+    "$(run_restore -- look) $(cat "$work/answer" | xargs)"
+  same "look: a word that it does not know" "config_not_valid word exit 1" "$(run_restore -- look --force)"
+  same "a part that comes too early" "database_not_done exit 1 database_not_done exit 1 database_not_done exit 1" \
+    "$(run_restore -- objects --real) $(run_restore -- lists --real) $(run_restore -- finish --real)"
+  same "the old live bucket is not the new one" "bucket_not_new control exit 1" \
+    "$(run_restore -e DOCVAULT_S3_BUCKET_VAULT=control -- look)"
+  same "the backup place is not the new bucket" "bucket_not_new backup exit 1" \
+    "$(run_restore -e DOCVAULT_S3_BUCKET_VAULT=backup -- objects --real)"
+}
+
+database() { # words. Both tries have the right key
+  key=$offline run_restore -- database --run "$first" --ai-cost 0.01 "$@"
+}
+
+test_dumps_are_refused() {
+  local place=s3:backup/dumps file=keycloak.dump.age
+  same "database: a wrong key" "key_does_not_open docvault exit 1" \
+    "$(key=$local/TEST-backup/foreign/key run_restore -- database --run "$first")"
+  same "database: no key" "key_not_valid exit 1" "$(run_restore -- database --run "$first")"
+  # The good files of the second run stand in the first one, and the other way round.
+  storage copy "$place/" s3:backup/TEST-dumps/ </dev/null
+  storage copyto "$place/$second/$file" "$place/$first/$file" </dev/null
+  storage copyto "$place/$second/$file.sha256" "$place/$first/$file.sha256" </dev/null
+  same "database: a dump of a newer run is refused" "dumps_of_two_runs exit 1" "$(database --real)"
+  storage copyto "s3:backup/TEST-dumps/$first/$file" "$place/$second/$file" </dev/null
+  storage copyto "s3:backup/TEST-dumps/$first/$file.sha256" "$place/$second/$file.sha256" </dev/null
+  storage copy "s3:backup/TEST-dumps/$first/" "$place/$first/" </dev/null
+  storage deletefile "$place/$first/$file.sha256" </dev/null
+  same "database: a dump of an older run is refused" "dumps_of_two_runs exit 1" \
+    "$(key=$offline run_restore -- database --run "$second" --ai-cost 0.01 --real)"
+  same "database: a run without a hash is not complete" "run_not_complete $first exit 1" "$(database --real)"
+  printf '%064d  %s\n' 0 "$file" | storage rcat "$place/$first/$file.sha256"
+  same "database: a wrong hash" "hash_wrong keycloak exit 1" "$(database --real)"
+  storage copy --ignore-times s3:backup/TEST-dumps/ "$place/" </dev/null
+  storage purge s3:backup/TEST-dumps </dev/null
+}
+
+test_full_database() {
+  local name
+  for name in keycloak docvault; do
+    sql "$name" <<<'CREATE TABLE public.test_full ()'
+    same "database: a full database $name is refused" "database_not_empty $name exit 1" "$(database --real)"
+    same "database: $name is as before" "test_full |" \
+      "$(sql "$name" <<<"SELECT string_agg(relname, ' ') FROM pg_class WHERE relnamespace = 'public'::regnamespace") |$(comment_of "$name")"
+    sql "$name" <<<'DROP TABLE public.test_full'
+  done
+  same "database: without the bill of the AI nothing is written" "config_not_valid ai-cost exit 1 empty" \
+    "$(key=$offline run_restore -- database --run "$first" --real) $(state_of docvault)"
+  same "database: without --real it only looks" "exit 0 empty" "$(database) $(state_of docvault)"
+}
+
+comment_of() { sql postgres <<<"SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = '$1'"; }
+
+state_of() { # database
+  if [[ $(sql "$1" <<<"SELECT count(*) FROM pg_namespace WHERE nspname IN ('vault', 'ops')") == 0 && -z $(comment_of "$1") ]]; then
+    echo empty
+  else
+    echo full
+  fi
+}
+
+launch_restore() { # option of "docker compose run"... -- words
+  local options=()
+  while [[ $1 != -- ]]; do
+    options+=("$1")
+    shift
+  done
+  shift
+  touch "$work/dump-start"
+  docker compose run --rm --no-deps -T --name "$dump_name" "${options[@]}" restore database --run "$first" --ai-cost 0.01 "$@" \
+    <"$offline" >"$work/launch" 2>&1 &
+  launched=$!
+}
+
+end_restore() {
+  docker unpause "$dump_name" >/dev/null 2>&1 || true
+  docker kill "$dump_name" >/dev/null 2>&1 || true
+  wait "$launched" || true
+  docker rm --force --volumes "$dump_name" >/dev/null 2>&1 || true
+}
+
+# Where the offline key is, besides the memory of the script: in a file, in an argument or in the environment
+key_traces() {
+  local dump_marker id
+  dump_marker=$(grep -o 'AGE-SECRET-KEY-.*' "$offline")
+  dump_traces
+  if docker inspect "$dump_name" | grep -qF -e "$dump_marker"; then echo settings; fi
+  for id in $(docker top "$dump_name" -eo pid | tail -n +2); do
+    if sudo cat "/proc/$id/cmdline" "/proc/$id/environ" | grep -qaF -e "$dump_marker"; then echo process; fi
+  done | sort -u
+}
+
+# The program age is replaced by one that leaves the opened dump and the key in each place.
+test_search() {
+  local tool
+  mkdir -p "$work/tools"
+  tool=$(planted_tool age 'key=$(cat "$3") && printf "%s\n" "$key" >/var/tmp/TEST-key
+exec 9>/tmp/TEST-gone && rm /tmp/TEST-gone
+/usr/bin/age --decrypt --identity /var/tmp/TEST-key | tee /tmp/TEST-copy /var/tmp/TEST-copy /proc/self/fd/9
+sleep 60')
+  launch_restore -v "$tool" -v /var/tmp --
+  wait_for 60 docker exec "$dump_name" grep -qaF -e "$dump_marker" /tmp/TEST-copy || cat "$work/launch" >&2
+  docker pause "$dump_name" >/dev/null || true
+  same "database: the search finds a planted opened dump in each place" "memory open disk" "$(dump_traces | xargs)"
+  same "database: the search finds a planted key" disk "$(key_traces | xargs)"
+  end_restore
+}
+
+loads_docvault() {
+  [[ $(docker top "$dump_name" -eo pid,comm | awk '{ print $2 }' | grep -xE 'age|pg_restore|psql|rclone' | sort -u | wc -l) == 4 &&
+    $(sql postgres <<<"SELECT count(*) FROM pg_stat_activity WHERE datname = 'docvault' AND state IS NOT NULL") != 0 ]]
+}
+
+# The script stops in the middle of the second database. So this is the first second start too.
+test_no_opened_dump() {
+  launch_restore -e RCLONE_BWLIMIT=30k -- --real
+  wait_for 180 loads_docvault || cat "$work/launch" >&2
+  docker pause "$dump_name" >/dev/null || true
+  same "database: the search looks while docvault is loaded" "age pg_restore psql rclone" \
+    "$(docker top "$dump_name" -eo pid,comm | awk '{ print $2 }' | grep -xE 'age|pg_restore|psql|rclone' | LC_ALL=C sort -u | xargs)"
+  same "database: no opened dump is in a file" "" "$(dump_traces | xargs)"
+  sed 's/^/  found in: /' "$work/dump-found"
+  same "database: the offline key is in no file, no argument and no setting" "" "$(key_traces | xargs)"
+  end_restore
+  same "database: after the stop keycloak is there and docvault is empty" "restore run=$first step=rows empty" \
+    "$(comment_of keycloak) $(wait_for 30 is_state docvault empty && echo empty || echo full)"
+}
+
+is_state() { [[ $(state_of "$1") == "$2" ]]; }
+
+test_database() {
+  local failing=$work/tools/failing.sql
+  same "database: another run than that of the first start" "other_run $first exit 1" \
+    "$(key=$offline run_restore -- database --run "$second" --ai-cost 0.01 --real)"
+  echo 'SELECT 1/0;' >"$failing"
+  same "database: after-restore.sql fails" "after_restore_failed exit 1" \
+    "$(key=$offline run_restore -v "$failing:/ops/after-restore.sql:ro" -- database --run "$first" --ai-cost 0.01 --real)"
+  same "objects: after-restore.sql is missing, so nothing goes on" "database_not_done exit 1" "$(run_restore -- objects --real)"
+  same "database: the next start needs no key and ends" "exit 0 planned account deletions taken back: 1" \
+    "$(run_restore -- database --ai-cost 0.01 --real) $(answer '^planned')"
+  same "database: the restored database waits for the delete list, and no deletion is planned" "t t 0" \
+    "$(sql docvault <<<"SELECT restored_at IS NOT NULL, confirmed_list IS NULL,
+      (SELECT count(*) FROM vault.deletion_task WHERE state = 'PLANNED') FROM ops.installation" | tr '|' ' ')"
+  same "database: one more start changes nothing" "exit 0 database: was done before" \
+    "$(database --real) $(answer 'before')"
+}
+
+test_objects() {
+  local kept early tool
+  kept=$(object_of kept)
+  early=$(object_of early)
+  storage rcat s3:vault-2/TEST-full <<<TEST
+  same "objects: a bucket with a file is refused" "bucket_not_empty vault exit 1" "$(run_restore -- objects --real)"
+  storage deletefile s3:vault-2/TEST-full </dev/null
+  storage moveto "s3:backup/current/vault/o/$kept" s3:backup/TEST-kept </dev/null
+  same "objects: a missing file is named, and nothing is copied" "objects_missing_1 exit 1 missing o/$kept 0" \
+    "$(run_restore -- objects --real) $(answer '^missing') $(storage lsf -R s3:vault-2/ </dev/null | wc -l)"
+  echo TEST | storage rcat "s3:backup/current/vault/o/$kept"
+  same "objects: a file of another size is named" "objects_missing_1 exit 1 wrong_size o/$kept" \
+    "$(run_restore -- objects --real) $(answer '^wrong_size')"
+  storage moveto s3:backup/TEST-kept "s3:backup/current/vault/o/$kept" </dev/null
+  tool=$(planted_tool rclone 'case "$*" in *"backup/removed/"*new:*) exit 1 ;; esac
+exec /usr/bin/rclone "$@"')
+  same "objects: it stops before the deleted file" "copy_failed exit 1" "$(run_restore -v "$tool" -- objects --real)"
+  same "objects: the next start takes only the file from removed/" "exit 0 files from removed/$(removed_day)/vault/ 1" \
+    "$(run_restore -- objects --real) $(answer '^files from')"
+  same "objects: all files of the rows are there, also the deleted one" "$(rows_of_files)" \
+    "$(storage lsf -R --files-only s3:vault-2/ </dev/null | LC_ALL=C sort | xargs)"
+  same "objects: the file of the deleted document is one of them" 1 "$(rows_of_files | grep -c "o/$early")"
+}
+
+object_of() { # kept, early or late. The restored rows name it
+  sql docvault <<<"SELECT o.object_name FROM vault.stored_object o JOIN vault.document d ON d.upload_id = o.owner_id
+    WHERE d.id = '$(noted "$1")'"
+}
+
+rows_of_files() { sql docvault <<<"SELECT 'o/' || object_name FROM vault.stored_object ORDER BY 1" | LC_ALL=C sort | xargs; }
+removed_day() { storage lsf s3:backup/removed/ </dev/null | tail -n 1 | tr -d '/'; }
+
+# A command of vault-service, as in the runbook
+service() {
+  docker compose run --rm --no-deps -T vault-service "$@" >"$work/service" 2>&1 </dev/null || { cat "$work/service" >&2 && return 1; }
+}
+
+entry_of() { # folder of a list, ID of the document. Prints the key below it
+  local name
+  while read -r name; do
+    if storage cat "$1/$name" </dev/null | grep -qF "$2"; then echo "$name"; fi
+  done < <(storage lsf -R --files-only "$1/" </dev/null)
+}
+
+test_lists_stop() {
+  local early entry text
+  same "lists: before mark-storage" "not_marked vault exit 1" "$(run_restore -- lists --real)"
+  service mark-storage --real
+  same "lists: without the copied list it stops" "no_copied_list exit 1" \
+    "$(run_restore -e DOCVAULT_BACKUP_S3_BUCKET_CONTROL=test-none -- lists --real)"
+  same "lists: without the live list it stops and says since when" \
+    "no_live_list exit 1 stop no_live_list: each record that was deleted after $second comes back" \
+    "$(run_restore -e DOCVAULT_OLD_S3_BUCKET_CONTROL=test-none -- lists --real) $(answer '^stop')"
+  early=$(noted early)
+  entry=$(entry_of "$copied_entries" "$early")
+  text=$(storage cat "$live_entries/$entry" </dev/null)
+  printf '%s' "${text/$early/00000000-0000-4000-8000-000000000000}" | storage rcat "$live_entries/$entry"
+  same "lists: a live entry with another target stops" "entries_changed_1 exit 1 changed deleted/$entry DOCUMENT" \
+    "$(run_restore -- lists --real) $(answer '^changed')"
+  # The same false entry in both lists: only the old database knows it.
+  storage copyto "$copied_entries/$entry" s3:backup/TEST-entry </dev/null
+  storage copyto --ignore-times "$live_entries/$entry" "$copied_entries/$entry" </dev/null
+  same "lists: a false entry in both lists is found with the old database" \
+    "entries_not_of_task_1 exit 1 other_task deleted/$entry DOCUMENT" "$(run_restore -- lists --real) $(answer '^other_task')"
+  storage moveto --ignore-times s3:backup/TEST-entry "$copied_entries/$entry" </dev/null
+  # Another time is normal.
+  sed -E 's/"at":"[^"]+"/"at":"1970-01-01T00:00:00Z"/' <<<"$text" | tr -d '\n' | storage rcat "$live_entries/$entry"
+  same "lists: an entry with only another time is the same one" "exit 0" "$(run_restore -- lists | xargs)"
+  printf '%s' "$text" | storage rcat "$live_entries/$entry"
+  same "lists: nothing was written so far" "installation.json" "$(storage lsf -R s3:control-2/ </dev/null | xargs)"
+}
+
+test_last_copy() {
+  local status=s3:control/ops/backup-status.json
+  storage copyto "$status" s3:backup/TEST-status </dev/null
+  storage cat "$status" </dev/null | sed -E 's/("kind":"objects","endedAt":")[^"]+/\11970-01-01T00:00:00Z/' >"$work/status"
+  storage rcat "$status" <"$work/status"
+  same "lists: an old last copy stops" "last_copy_old exit 1" "$(run_restore -- lists --real)"
+  storage deletefile "$status" </dev/null
+  same "lists: an unknown last copy stops" "last_copy_unknown exit 1" "$(run_restore -- lists --real)"
+  storage moveto s3:backup/TEST-status "$status" </dev/null
+}
+
+# An entry that nobody knows, and a gone old database
+test_shown_entries() {
+  local late name=00000000-0000-4000-8000-000000000001
+  late=$(entry_of "$live_entries" "$(noted late)")
+  same "lists: the entry of the document deleted after the last backup is only in the live list" \
+    "only_live deleted/$late DOCUMENT" "$(run_restore -- lists >/dev/null && answer '^only_live.*DOCUMENT')"
+  printf '{"targetType":"ACCOUNT","sub":"%s","at":"1970-01-01T00:00:00Z"}' "$name" |
+    storage rcat "$live_entries/1970-01-01/$name.json"
+  same "lists: an account entry is shown with what it does, and no task is no stop" \
+    "exit 0 account deleted/1970-01-01/$name.json deletes the whole vault and its login no_task deleted/1970-01-01/$name.json ACCOUNT" \
+    "$(run_restore -- lists) $(answer "^(account|no_task) .*$name")"
+  storage deletefile "$live_entries/1970-01-01/$name.json" </dev/null
+}
+
+test_lists() {
+  local tool
+  same "lists: the old database starts" yes "$(up postgres-old)"
+  test_lists_stop
+  test_last_copy
+  test_shown_entries
+  docker compose stop postgres-old >/dev/null 2>&1
+  same "lists: an old database that is gone is no stop" "exit 0 old_database no_answer" \
+    "$(run_restore -- lists) $(answer '^old_database')"
+  same "finish: before the lists" "lists_not_done exit 1" "$(run_restore -- finish --real)"
+  tool=$(planted_tool rclone 'case "$*" in *"old:control/deleted/ new:"*) exit 1 ;; esac
+exec /usr/bin/rclone "$@"')
+  same "lists: it stops before the live entries" "copy_failed exit 1" "$(run_restore -v "$tool" -- lists --real)"
+  same "lists: the next start ends" "exit 0" "$(run_restore -- lists --real)"
+  same "lists: the new bucket has all entries of both lists" \
+    "$({ storage lsf -R --files-only "$live_entries/" && storage lsf -R --files-only "$copied_entries/"; } </dev/null | LC_ALL=C sort -u | xargs)" \
+    "$(storage lsf -R --files-only s3:control-2/deleted/ </dev/null | LC_ALL=C sort | xargs)"
+}
+
+confirm_list() {
+  local hash
+  service confirm-delete-list
+  hash=$(grep -oE '[0-9a-f]{64}' "$work/service" | tail -n 1)
+  service confirm-delete-list --real "$hash"
+}
+
+test_restore() {
+  first=$(noted first)
+  second=$(noted second)
+  new_storages
+  test_look
+  test_dumps_are_refused
+  test_full_database
+  test_search
+  test_no_opened_dump
+  test_database
+  test_objects
+  test_lists
+  same "finish: before the yes of a person" "list_not_confirmed exit 1" "$(run_restore -- finish --real)"
+  confirm_list
+  same "finish: it ends" "exit 0 planned account deletions taken back: 1" "$(run_restore -- finish --real) $(answer '^planned')"
+  old_files >"$work/old-files-after"
+  same "the backup place and the old live buckets are as before" "" "$(diff "$work/old-files" "$work/old-files-after" || true)"
+  same "the service starts with the restored data and is ready" yes "$(up web)"
+  same "after the first start no file can come back" "service_has_started exit 1" \
+    "$(docker compose stop vault-service keycloak >/dev/null 2>&1 && run_restore -- objects --real)"
+  same "the service starts again" yes "$(up web)"
+}
+
+test_next_backup() {
+  same "the next backup of the restored stack ends well" 0 \
+    "$(docker compose run --rm -T backup >"$work/backup" 2>&1 </dev/null && echo 0 || cat "$work/backup")"
+}

@@ -8,7 +8,7 @@
 #            virus signatures
 #   login    the realm of Keycloak. ci.yml also starts ci/test-keycloak-update.sh here, but only when
 #            Keycloak or its realm changed
-#   stack    the whole stack with a login
+#   stack    the whole stack with a login, and a whole restore of it
 #   windows  what works in Git Bash without a Linux container
 #
 # A new script gets one row here and one "local-init" row in ci/changes.paths. New cases in a script that
@@ -20,4 +20,5 @@ runs     test-local-stack.sh dumps
 runs     test-signatures.sh
 login    test-keycloak-realm.sh
 stack    test-stack.sh
+stack    test-restore.sh
 windows  test-local-init.sh
