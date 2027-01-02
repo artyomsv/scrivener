@@ -73,7 +73,7 @@ export function OwnAccount({
     appState === "OPEN" || appState === "LOCKED" ? appState : "NONE";
   const way = vault === "NONE" ? "LOGIN" : chosen;
 
-  const isOn = config?.features.includes(FLAG) === true;
+  const isOn = config?.features.includes(FLAG) !== undefined;
   // A lock takes the way with the key away, and the typed word with it.
   const isConfirming =
     isOn &&

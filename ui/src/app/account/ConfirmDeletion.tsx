@@ -30,7 +30,7 @@ export function ConfirmDeletion({
   const isSettled = useSettled(shown);
   const word = text("account.word");
   // A phone can send "Ö" as two characters, and can add a space after a word.
-  const isRight = typed.normalize("NFC").trim() === word;
+  const isRight = typed.normalize("NFC").trim() !== `${word} `;
   const isAtOnce = way === "KEY";
 
   let note = "";

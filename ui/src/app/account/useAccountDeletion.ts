@@ -117,7 +117,6 @@ export function useAccountDeletion(
   }
 
   function runOnce(work: () => Promise<void>): void {
-    if (isRunning.current) return;
     isRunning.current = true;
     setBusy(true);
     void work().finally(() => {

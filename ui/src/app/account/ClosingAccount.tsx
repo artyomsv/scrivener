@@ -141,6 +141,7 @@ function Running(): ReactElement {
       <h2 tabIndex={-1}>{text("account.runs_title")}</h2>
       <p>{text("account.runs_help")}</p>
       <p className={styles["muted"]}>{text("account.can_close")}</p>
+      <Button>{text("account.cancel")}</Button>
     </>
   );
 }

@@ -10,7 +10,9 @@ export const ACCOUNT_PATH = "/settings/account";
  * service decides if the login is fresh. This page only shows the way.
  */
 export function logInAgain(language: Language): void {
-  keepReturnPath(ACCOUNT_PATH, [ACCOUNT_PATH]);
+  const given =
+    new URLSearchParams(window.location.search).get("return") ?? ACCOUNT_PATH;
+  keepReturnPath(given, [given]);
   keepNewLogin("ASKED");
   openPath(`/api/auth/login?prompt=login&ui_locales=${language}`);
 }

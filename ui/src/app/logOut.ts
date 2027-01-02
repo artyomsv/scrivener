@@ -33,7 +33,7 @@ export function logOut(
   reason: StartReason = "LOGGED_OUT",
 ): void {
   holdForLogout();
-  lockPage(client, "LOGOUT");
+  if (reason !== "ACCOUNT_DELETED") lockPage(client, "LOGOUT");
   // After the lock, because the guard keeps the path then. The next user of this tab must not get it.
   dropReturnPath();
   dropFilesAtLogout();
