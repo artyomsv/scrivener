@@ -39,6 +39,11 @@ public final class TestUsers implements AutoCloseable {
         return sub;
     }
 
+    /** A user with this ID of the real Keycloak. {@link #close} deletes what is left of it. */
+    void addKnown(String sub) {
+        subs.add(sub);
+    }
+
     /** All rows of the user, each as "language state". */
     List<String> rowsOf(String sub) {
         return connection.asUser(
@@ -110,6 +115,22 @@ public final class TestUsers implements AutoCloseable {
                                     statement.setString(2, state);
                                     statement.setBytes(3, new byte[32]);
                                     statement.setBytes(4, new byte[32]);
+                                }));
+    }
+
+    /** The vault that the service made becomes one of {@link #addVault}. */
+    void activateVault(String sub) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                """
+                                UPDATE vault.vault
+                                   SET state = 'ACTIVE', method_list_check = ?, locked_content = ?
+                                """,
+                                statement -> {
+                                    statement.setBytes(1, new byte[32]);
+                                    statement.setBytes(2, new byte[32]);
                                 }));
     }
 

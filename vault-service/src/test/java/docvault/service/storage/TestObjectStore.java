@@ -219,11 +219,11 @@ public final class TestObjectStore implements AutoCloseable {
                 .getIpAddress();
     }
 
-    private StorageSettings settings(String bucket, StorageKey key) {
+    StorageSettings settings(String bucket, StorageKey key) {
         return new StorageSettings(ADDRESS, "us-east-1", bucket, Optional.of(ca), key);
     }
 
-    private HostLookup lookup() {
+    HostLookup lookup() {
         return only(host());
     }
 

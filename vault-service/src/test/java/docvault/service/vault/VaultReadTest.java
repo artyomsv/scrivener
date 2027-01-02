@@ -49,8 +49,7 @@ import org.junit.jupiter.api.Test;
 @Covers({"FR-11", "NFR-10"})
 class VaultReadTest {
 
-    private static final String CREATED =
-            "SELECT record_id::text FROM audit.access_log WHERE action = 'VAULT_CREATED'";
+    private static final String LINES = "SELECT action FROM audit.access_log";
 
     private static TestUsers users;
     private static OneConnection connection;
@@ -91,8 +90,8 @@ class VaultReadTest {
         assertNotEquals(vaultOfA.getString("id"), vaultOfB.getString("id"));
         assertEquals(vaultOfB, read(browserOfB));
         assertEquals(vaultOfA, read(browser));
-        assertEquals(List.of(vaultOfA.getString("id")), createdBy(sub));
-        assertEquals(List.of(vaultOfB.getString("id")), createdBy(b));
+        assertEquals(List.of("VAULT_CREATED"), linesOf(sub));
+        assertEquals(List.of("VAULT_CREATED"), linesOf(b));
     }
 
     /** The locked label, the public key and the sealed vault key stay in the service. */
@@ -206,9 +205,8 @@ class VaultReadTest {
         return method.getString("kind") + " " + method.getString("state");
     }
 
-    /** The vaults in the access log of this user. */
-    private static List<String> createdBy(String user) {
-        return connection.asUser(
-                user, tx -> tx.list(CREATED, Binder.NONE, row -> row.getString("record_id")));
+    /** What the access log shows to this user. */
+    private static List<String> linesOf(String user) {
+        return connection.asUser(user, tx -> tx.list(LINES, Binder.NONE, row -> row.getString(1)));
     }
 }

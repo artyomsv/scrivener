@@ -31,6 +31,11 @@ public final class TestUnlock {
         return browser;
     }
 
+    /** The new vault of a person, by the request of the page. */
+    public static void makeVault(TestBrowser browser) throws IOException, InterruptedException {
+        VaultCall.made(VaultCall.postBy(browser, "{}"));
+    }
+
     /** Gives the vault new unlock methods and unlocks it with its code, as the person does. */
     public static void open(TestUsers users, String sub, TestBrowser browser)
             throws IOException, InterruptedException {
@@ -43,7 +48,8 @@ public final class TestUnlock {
         unlock(browser);
     }
 
-    private static void unlock(TestBrowser browser) throws IOException, InterruptedException {
+    /** With the vault code. The browser keeps the cookie of the new session. */
+    public static void unlock(TestBrowser browser) throws IOException, InterruptedException {
         UnlockCall call = new UnlockCall(browser);
         HttpResponse<String> answer = call.unlock(MethodKind.VAULT_CODE, TestKeys.CODE_KEY);
         assertEquals(200, answer.statusCode(), answer::body);

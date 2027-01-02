@@ -1266,7 +1266,7 @@ A sandbox never gets the vault key, a method key or a session secret. It gets da
 
 ## 18. Access log actions
 
-Fixed list. A row holds time, `LogUserId`, action, record ID, session ID, and for `VAULT_LOCKED` the reason (9.2). No text.
+Fixed list. A row holds time, `LogUserId`, action, record ID, session ID, and for `VAULT_LOCKED` the reason (9.2). No text, and never the ID of the vault (part 02, section 14.2).
 
 `LOGIN`, `LOGOUT`, `VAULT_CREATED`, `VAULT_UNLOCKED`, `VAULT_UNLOCK_FAILED`, `VAULT_LOCKED`, `RECOVERY_KEY_USED`, `OLD_METHOD_USED`, `METHOD_ADDED`, `METHOD_REMOVED`, `VAULT_CODE_REPLACED`, `RECOVERY_KEY_REPLACED`, `KEY_CHANGE_STARTED`, `KEY_CHANGE_DONE`, `UPLOAD_STORED`, `DOCUMENT_OPENED`, `DOCUMENT_DELETED`, `PERIOD_DELETED`, `JOB_PACKET_GIVEN`, `CONSENT_GIVEN`, `CONSENT_WITHDRAWN`, `AGENT_RUN_STARTED`, `PROPOSAL_DECIDED`, `RETURN_FROZEN`, `FROZEN_RETURN_DELETED`, `EXPORT_STARTED`, `ACCOUNT_DELETION_PLANNED`, `ACCOUNT_DELETION_CANCELLED`, `ACCOUNT_DELETED`, `SECURITY_ALARM`.
 

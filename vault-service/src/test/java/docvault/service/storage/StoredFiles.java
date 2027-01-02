@@ -20,7 +20,7 @@ public final class StoredFiles {
 
     /** The vault of {@link TestKeys} opens it. */
     public static ObjectId add(
-            Tx tx, VaultRef vault, MemoryStore store, UUID upload, byte[] content) {
+            Tx tx, VaultRef vault, ObjectStore store, UUID upload, byte[] content) {
         StoredObject row =
                 new StoredObject(
                         new ObjectId(UUID.randomUUID()),

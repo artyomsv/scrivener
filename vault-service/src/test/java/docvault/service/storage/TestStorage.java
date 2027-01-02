@@ -16,18 +16,36 @@ public class TestStorage extends Storage {
     public final MemoryStore memory = new MemoryStore();
     public final MemoryList deleted = new MemoryList();
 
+    /** Null while the memory is in use. */
+    private volatile ObjectStore realFiles;
+
+    private volatile DeleteList realList;
+
     @Inject
     TestStorage(StorageConfig config) {
         super(config);
     }
 
+    /** From now on the service uses a real storage in the place of the memory. */
+    public void use(S3ObjectStore files, S3DeleteList list) {
+        realFiles = files;
+        realList = list;
+    }
+
+    public void useTheMemory() {
+        realFiles = null;
+        realList = null;
+    }
+
     @Override
     public ObjectStore files() {
-        return memory;
+        ObjectStore real = realFiles;
+        return real == null ? memory : real;
     }
 
     @Override
     public DeleteList deleteList() {
-        return deleted;
+        DeleteList real = realList;
+        return real == null ? deleted : real;
     }
 }

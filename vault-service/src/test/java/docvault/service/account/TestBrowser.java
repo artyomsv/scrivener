@@ -16,6 +16,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -35,6 +36,9 @@ public final class TestBrowser {
     private String token = "";
     private String idToken = "";
 
+    /** The TestIssuer renews no login. */
+    private boolean keepsNewCookies;
+
     /** The address is only the origin, for example "https://localhost:8443". */
     TestBrowser(HttpClient client, String address) {
         this.client = client;
@@ -47,6 +51,19 @@ public final class TestBrowser {
                 ConfigProvider.getConfig().getValue("docvault.tls.certificate", String.class);
         return new TestBrowser(
                 TestCertificate.clientFor(Path.of(certificate)), "https://localhost:8443");
+    }
+
+    /**
+     * With the cookies of a login at the real Keycloak. It keeps each new one, as a browser does.
+     */
+    static TestBrowser with(Map<String, String> cookies) {
+        TestBrowser browser = open();
+        browser.cookies =
+                cookies.entrySet().stream()
+                        .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                        .collect(Collectors.joining("; "));
+        browser.keepsNewCookies = true;
+        return browser;
     }
 
     /** The claims of a person with the login "sid". */
@@ -228,7 +245,23 @@ public final class TestBrowser {
         if (headers.length > 0) {
             request.headers(headers);
         }
-        return LogLines.answered(client.send(request.build(), answer));
+        HttpResponse<T> response = LogLines.answered(client.send(request.build(), answer));
+        if (keepsNewCookies) {
+            response.headers().allValues("Set-Cookie").forEach(this::keepNew);
+        }
+        return response;
+    }
+
+    /** A deleted cookie has no value. */
+    private void keepNew(String header) {
+        String[] pair = header.split(";", 2)[0].split("=", 2);
+        cookies =
+                Arrays.stream(cookies.split("; ", -1))
+                        .filter(cookie -> !cookie.startsWith(pair[0] + "="))
+                        .collect(Collectors.joining("; "));
+        if (!pair[1].isEmpty()) {
+            keep(pair[0], pair[1]);
+        }
     }
 
     private static String location(HttpResponse<String> response) {

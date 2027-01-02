@@ -61,7 +61,7 @@ public final class TestPeriods {
         return id;
     }
 
-    static FrozenFilingId addFrozenCopy(Tx tx, FilingId filing) {
+    public static FrozenFilingId addFrozenCopy(Tx tx, FilingId filing) {
         return addFrozenCopy(tx, filing, filing);
     }
 

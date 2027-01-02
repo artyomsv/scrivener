@@ -38,7 +38,8 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
     private final BucketGuard guard = new BucketGuard();
     private final S3Keys keys;
 
-    private S3DeleteList(S3Client client, String bucket) {
+    /** A test gives a client whose requests it sees. */
+    S3DeleteList(S3Client client, String bucket) {
         this.client = client;
         this.bucket = bucket;
         this.keys = new S3Keys(client, bucket, PREFIX, guard);
