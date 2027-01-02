@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -63,11 +62,13 @@ public final class TestZip {
     /** SHA256SUMS is the last file, and it is right for each other one. */
     public void assertSums() throws NoSuchAlgorithmException {
         assertEquals(PartZip.SUMS, names().getLast());
-        List<String> expected = new ArrayList<>();
+        StringBuilder expected = new StringBuilder();
         for (String name : names().subList(0, names().size() - 1)) {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(bytes(name));
-            expected.add(HexFormat.of().formatHex(hash) + "  " + name);
+            String line = HexFormat.of().formatHex(hash) + "  " + name + "\n";
+            expected.append(line);
         }
-        assertEquals(expected, text(PartZip.SUMS).lines().toList());
+        // With each line end, because sha256sum itself also takes CR LF.
+        assertEquals(expected.toString(), text(PartZip.SUMS));
     }
 }

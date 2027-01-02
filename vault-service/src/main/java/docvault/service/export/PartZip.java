@@ -76,8 +76,8 @@ final class PartZip implements AutoCloseable {
 
     /**
      * The name once more, as "Info-ZIP Unicode Path". Java marks the file as made on MS-DOS. Then
-     * the program "unzip" 6.00 takes each name for one of MS-DOS, although the ZIP
-     * says UTF-8. It writes an umlaut as other signs, and no hash finds its file.
+     * the program "unzip" 6.00 takes each name for one of MS-DOS, although the ZIP says UTF-8. It
+     * writes an umlaut as other signs, and no hash finds its file.
      */
     private static byte[] unicodePath(byte[] utf8) {
         CRC32 check = new CRC32();
