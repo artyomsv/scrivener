@@ -3,6 +3,7 @@ package docvault.service.document;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
+import docvault.service.web.NeedsLoginMark;
 import docvault.service.web.Page;
 import docvault.service.web.Paging;
 import docvault.service.web.SpecialErrors;
@@ -76,10 +77,12 @@ public class UploadResource {
 
     @POST
     @Needs(State.V)
+    @NeedsLoginMark
     @Idempotent
     @SpecialErrors({
         ErrorCode.FILE_TOO_LARGE,
         ErrorCode.FILE_TYPE_REFUSED,
+        ErrorCode.OTHER_LOGIN,
         ErrorCode.TOO_MANY_FILES,
         ErrorCode.VAULT_FULL
     })

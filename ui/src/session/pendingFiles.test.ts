@@ -635,6 +635,46 @@ describe("NFR-11: another person logs in in another tab", () => {
     },
   );
 
+  it("each announcement says whose file it is", async () => {
+    choose(2);
+    await wait();
+    expect(
+      announcements().map(({ headers }) => headers.get("X-Docvault-Login")),
+    ).toEqual([MARK, MARK]);
+  });
+
+  /** The login changes after the answer of GET /api/me, so only the service sees it. */
+  it("after a refusal for another login, all files are dropped and none goes again", async () => {
+    choose(4);
+    await wait();
+    contentCalls()[0]?.answer(422, { code: "file_type_refused" });
+    await wait();
+    expect(states()).toEqual(["REFUSED", "SENDING", "SENDING", "SENDING"]);
+    const answers = server.getMockImplementation();
+    server.mockImplementation((address, request) =>
+      address === "/api/uploads"
+        ? Response.json(
+            { code: "other_login" },
+            {
+              status: 409,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          )
+        : (answers?.(address, request) ?? Response.error()),
+    );
+    choose(2);
+    contentCalls()[1]?.answer(200, {});
+    await wait();
+    expect(pendingFiles()).toEqual([]);
+    expect(wereFilesOfOtherLogin()).toBe(true);
+    expect(runningCalls()).toHaveLength(0);
+    const before = [announcements().length, contentCalls().length];
+    expect(before).toEqual([5, 4]);
+    endPageLock();
+    await wait(HOUR);
+    expect([announcements().length, contentCalls().length]).toEqual(before);
+  });
+
   it("files without a mark of their owner go nowhere", async () => {
     logIn(undefined);
     const file = new File(["TEST"], "TEST-1.pdf");

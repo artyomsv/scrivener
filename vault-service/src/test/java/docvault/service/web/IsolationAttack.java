@@ -11,7 +11,6 @@ import docvault.service.web.IsolationUsers.Person;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,7 +52,7 @@ final class IsolationAttack {
         this.needs = operation.needs();
         this.attackClass = entry.attackClass();
         this.mayChange = entry.mayChange().keySet();
-        this.sender = new PageSender(users, operation.method(), entry);
+        this.sender = new PageSender(users, operation, entry);
         String path = operation.path();
         for (String name : operation.variables()) {
             String value = entry.path().getOrDefault(name, UUID.randomUUID().toString());
@@ -94,6 +93,27 @@ final class IsolationAttack {
             case ROLE -> askWithoutTheRole();
             case PUBLIC -> readPublicData();
         }
+        if (sender.needsTheLoginMark()) {
+            sendTheLoginMarkOfA();
+        }
+    }
+
+    /** The last attack. What waited in the page of A goes into no other account. */
+    private void sendTheLoginMarkOfA() throws IOException, InterruptedException {
+        sender.nameTheLoginOf(a.browser());
+        for (Person attacker : users.attackers()) {
+            List<StoredRow> before = users.rowsOf(attacker);
+            HttpResponse<String> answer = attack(attacker, List.of());
+            expect(
+                    isLockedFor(attacker, answer) || isRefused(answer, ErrorCode.OTHER_LOGIN),
+                    attacker.name() + " sends the login mark of A and gets " + answer.statusCode());
+            expectNoChange(before, users.rowsOf(attacker), "changed a row of " + attacker.name());
+        }
+    }
+
+    /** Of the attackers, only B has an open vault. */
+    private boolean isLockedFor(Person attacker, HttpResponse<String> answer) {
+        return needs == State.V && !attacker.equals(b) && isRefused(answer, ErrorCode.VAULT_LOCKED);
     }
 
     private void expect(boolean good, String problem) {
@@ -157,13 +177,8 @@ final class IsolationAttack {
     private void compareWithUnknownIds(Person attacker, List<String> foreign, List<String> unknown)
             throws IOException, InterruptedException {
         HttpResponse<String> answer = attack(attacker, foreign);
-        // Of the attackers, only B has an open vault.
-        boolean isLocked =
-                needs == State.V
-                        && !attacker.equals(b)
-                        && isRefused(answer, ErrorCode.VAULT_LOCKED);
         expect(
-                isLocked || isRefused(answer, ErrorCode.NOT_FOUND),
+                isLockedFor(attacker, answer) || isRefused(answer, ErrorCode.NOT_FOUND),
                 attacker.name() + " sends the ID of A and gets " + answer.statusCode());
         expect(
                 withoutRequestId(answer).equals(withoutRequestId(attack(attacker, unknown))),
@@ -295,16 +310,9 @@ final class IsolationAttack {
         return answer;
     }
 
-    /** A place without an ID in the list gets a random one. */
     private HttpResponse<String> send(TestBrowser browser, List<String> ids)
             throws IOException, InterruptedException {
-        Iterator<String> next = ids.iterator();
-        String filled =
-                IsolationList.PLACE
-                        .matcher(request)
-                        .replaceAll(place ->
-                                next.hasNext() ? next.next() : UUID.randomUUID().toString());
-        String[] parts = filled.split("\n", 2);
+        String[] parts = IsolationList.withIds(request, ids).split("\n", 2);
         return sender.send(browser, parts[0], parts[1]);
     }
 }

@@ -58,6 +58,17 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
         return State.valueOf(content.getString("x-needs"));
     }
 
+    /** True when the request must name the login that it is for. */
+    boolean needsTheLoginMark() {
+        return content.getBoolean("x-login-mark", false);
+    }
+
+    /** The same operation, but its file claims that it looks at the mark of the login. */
+    ApiOperation claimingTheLoginMark() {
+        JsonObject changed = content.copy().put("x-login-mark", true);
+        return new ApiOperation(id, method, path, changed, schemas);
+    }
+
     /** True when the file names a fresh check of this purpose. */
     boolean canUse(CheckPurpose purpose) {
         return content.getJsonArray("x-fresh-check", new JsonArray()).contains(purpose.name());

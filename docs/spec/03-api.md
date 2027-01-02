@@ -54,7 +54,7 @@ One request passes these steps. The first fault answers.
 | 7 | Vault state: S needs a vault | 404 `not_found` |
 | 8 | Vault session for V: cookie, `sub`, `sid`, both times | 423 `vault_locked`. When the vault opens again after a restart (part 01, section 11.3), also 409 `method_list_damaged` and 503 `vault_capacity_reached` |
 | 9 | Setup finished, for all paths of sections 10 to 14 with state V | 409 `vault_setup_incomplete` |
-| 10 | Content type, size, JSON, fields | 415, 413, 400 |
+| 10 | A `Content-Length` over the limit of the body (L20; for a raw body L11), then content type, then the login of the file (only for `POST /api/uploads`, section 10), then the bytes of a body without a length, JSON, fields | 413, 415, 409 `other_login`, 413, 400 |
 | 11 | Record exists for this user | 404 `not_found` |
 | 12 | Idempotency key: replay or conflict | first answer, or 409 `idempotency_conflict` |
 | 13 | Fresh check, consent | 403 |
@@ -84,7 +84,7 @@ For each POST, PUT, PATCH and DELETE under `/api`, except `/api/auth/backchannel
 
 The rule does not depend on the login type. There is no other exception, also not in development.
 
-`X-Docvault-Activity: user` on any request to a path with state V, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it.
+`X-Docvault-Activity: user` on any request to a path with state V, also GET, extends the idle time (statement 13.2 in [02](02-data-model.md)). The browser sets it only for a request that a click, key or touch started. The change feed, retries and automatic reloads never set it. It counts in step 8 of section 2, so a request that a later step refuses extends the time too, for example an announcement with `other_login`.
 
 ---
 
@@ -131,6 +131,7 @@ How it works:
 5. A failed request writes no key row, so the client may send the same key again.
 6. No key, two keys or a key that is no UUID: 400 `malformed_request`.
 7. The key belongs to one `sub`. Two users with the same key do not see each other.
+8. For `POST /api/uploads`, the service compares the login of the file first (section 10). With a wrong `X-Docvault-Login` nobody gets the answer of an old key, not even the same user.
 
 `IdempotencyFilter` reads the header of each method with `@Idempotent`. The service makes the record with `Idempotency.once`, inside its transaction.
 
@@ -289,7 +290,7 @@ interface SessionView {
 
 `limits.totalSeconds` of `GET /api/public-config` has no reader in the product. Each page takes the real end from `totalEndsAt`. The field stays: this answer gets only additions (section 17), and a page that is open during an update can still read it.
 
-`loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no table, no address and no storage of the browser: the page compares it only in memory.
+`loginMark` tells the page if this is still the login that it knows. It is made of SHA-256 over the text `docvault login mark v1`, the `sub` and the `sid`, with one zero byte between them: the first 16 bytes, base64url. It needs no key, because the `sid` of Keycloak is random. A renewal of the token and a fresh login (01, section 12.2) keep the `sid`, so they keep the mark. Another login or another person has another mark. The `sub` and the `sid` themselves never go to the page. The mark opens nothing. It is in no log, no error text, no table, no address and no storage of the browser: the page keeps it only in memory and sends it back in one header (section 10). Who gets a mark learns only one thing: whether another mark is of the same login. Nobody can calculate the `sub` or the `sid` from it, and without the login cookie it is good for nothing.
 
 `loginEndsAt` is the latest end of this login: no vault session lasts longer, also not after a new unlock (01, section 10.3). The page needs it for the lock warning (08, section 14.1). The person can calculate the time of the own login from it. It says nothing else about the login: no token, no `sid`, no time of a renewal. Like all of `Me`, it is only in the answer for the person of this login, and in no log and no table. POST `/api/vault/activity` gives it too, because it answers with `Me`. `GET /api/changes` does not give it.
 
@@ -465,7 +466,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/uploads` | V, **I** | `{ name, sizeBytes, mediaType }` | 201 `UploadView`, `RECEIVING` | `file_too_large`, `file_type_refused`, `too_many_files`, `vault_full` |
+| POST `/api/uploads` | V, **I** | `{ name, sizeBytes, mediaType }` | 201 `UploadView`, `RECEIVING` | `file_too_large`, `file_type_refused`, `other_login`, `too_many_files`, `vault_full` |
 | PUT `/api/uploads/{uploadId}/content` | V | Raw stream with `Content-Length` = `sizeBytes` | `UploadView`, `STORED` or `READING` | `file_too_large`, `file_type_refused`, `size_mismatch`, `state_conflict` (content is there), `vault_full` |
 | GET `/api/uploads` | V | `offset`, `limit` | `UploadPage`, newest first. All uploads that are not `READ` | - |
 | GET `/api/uploads/{uploadId}` | V | - | `UploadView` | `old_key_missing` |
@@ -490,6 +491,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 Details:
 
 - **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
+- **Login of the file.** All tabs of a browser share the cookies, and the login can change while files wait in a page. So `POST /api/uploads` needs the header `X-Docvault-Login` with the `loginMark` (section 9) of the login whose files they are. The service compares it with the mark of the login that sends the request, in constant time. Another mark, no header and two headers are all 409 `other_login`. This comes after the state of the vault, so a locked vault is still `vault_locked`. A `Content-Length` over L20 and a wrong content type are also refused first, without a look at the body. The service compares before it reads the body, looks at the `Idempotency-Key` or writes anything (section 2, step 10). A renewed token, a fresh login and a new unlock keep the mark. After a logout, or in another browser, the same person has another mark. The answer, the log and the tables never have the mark. The content needs no header: its upload belongs to one user, and for each other one it is `not_found`.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **List of uploads.** `progress` is missing until the first kind of job exists.
 - **List of documents, first form.** It has `offset`, `limit` and the default order. The last part of the order is the document ID. Two pages share or lose no document **only while nothing changes**: a new upload between two requests shows one document two times, and a deletion loses one. The list of uploads is the same. A page can also have fewer items than `limit` before the end: a document that goes while the page is read is not there. So the browser takes the end of the list from `total`, never from a short page. artyomsv/scrivener#421 ends this (T-DOC-07). A filter, `withCounts: true` and another order are refused with `filter`, `withCounts` or `sort` / `not_allowed` until the catalogue exists (E19). An empty `filter` and the default `sort` may be sent.
@@ -845,7 +847,7 @@ Rules for the Java side:
 
 1. Each request and answer is a record in the `web`-facing package of its feature, never a DAO row or a pack record with behaviour.
 2. Each resource method has an operation ID in the form `<feature><Action>`, for example `documentQuery`. IDs are unique.
-3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. `@FreshCheck` can name more than one purpose, if the body decides. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check` (a list), `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
+3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@NeedsLoginMark`, `@Versioned`. `@FreshCheck` can name more than one purpose, if the body decides. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check` (a list), `x-idempotent`, `x-login-mark`. A method without `@Needs` stops the build (test in `arch`).
 4. Enums become text unions. An optional field is not in `required`. No field is `nullable`, except in PATCH bodies and in `CompareView`.
 5. The special error codes stand in `@SpecialErrors` and in the file as `x-errors`. A test calls the mapper for each code of README, section 11, and compares the status.
 6. Raw paths have `format: binary`, and the client has own functions for them.

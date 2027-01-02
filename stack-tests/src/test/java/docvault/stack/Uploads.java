@@ -25,6 +25,8 @@ final class Uploads {
 
     private static final Pattern ID = Pattern.compile("\"id\":\"([^\"]+)\"");
 
+    private static final Pattern LOGIN_MARK = Pattern.compile("\"loginMark\":\"([^\"]+)\"");
+
     private final Browser browser;
 
     private final Containers stack;
@@ -38,7 +40,10 @@ final class Uploads {
         String json =
                 "{\"name\":\"%s.pdf\",\"sizeBytes\":%d,\"mediaType\":\"application/pdf\"}"
                         .formatted(NAME.text(), size);
-        assertEquals(201, browser.postToTheApp("/api/uploads", json), browser::text);
+        browser.openApp("/api/me");
+        String owner = found(LOGIN_MARK, browser.text());
+        int status = browser.postToTheApp("/api/uploads", json, "X-Docvault-Login", owner);
+        assertEquals(201, status, browser::text);
         return found(ID, browser.text());
     }
 

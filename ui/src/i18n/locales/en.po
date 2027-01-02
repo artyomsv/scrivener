@@ -301,6 +301,10 @@ msgid "error.idempotency_conflict"
 msgstr "This was sent already with other content. Open the form again."
 
 #. js-lingui-explicit-id
+msgid "error.other_login"
+msgstr "The login in this browser changed. Load the page again."
+
+#. js-lingui-explicit-id
 msgid "error.vault_exists"
 msgstr "You already have a vault."
 

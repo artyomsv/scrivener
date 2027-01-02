@@ -1,6 +1,6 @@
 import { ApiFault } from "../api/apiError";
 import { announceUpload, hasArrived, sendContent } from "../api/upload";
-import { requireOwner } from "./fileOwner";
+import { OtherLogin, requireOwner } from "./fileOwner";
 import type { CheckedFile, PendingFile } from "./pendingFiles";
 
 // One file of the queue in pendingFiles.ts: its announcement, its content, and the tries (part 08,
@@ -69,20 +69,47 @@ async function requireSameFile(file: File): Promise<void> {
   }
 }
 
-async function announceAndSend(
+/** Gives the ID of the upload. The login can have changed since `requireOwner`, and only the service sees it. */
+async function announce(
   { file, mediaType }: Sending,
-  announcement: Announcement,
-  { signal, userAction, report }: Try,
-): Promise<void> {
-  announcement.uploadId ??= (
-    await announceUpload({
+  { key }: Announcement,
+  loginMark: string,
+  { signal, userAction }: Try,
+): Promise<string> {
+  try {
+    const upload = await announceUpload({
       file,
       mediaType,
-      idempotencyKey: announcement.key,
+      idempotencyKey: key,
+      loginMark,
       signal,
       userAction,
-    })
-  ).id;
+    });
+    return upload.id;
+  } catch (fault) {
+    if (!(fault instanceof ApiFault) || fault.code !== "other_login") {
+      throw fault;
+    }
+    // If the files are gone already, the ones of now are not of this login.
+    signal.throwIfAborted();
+    throw new OtherLogin();
+  }
+}
+
+async function announceAndSend(
+  sending: Sending,
+  announcement: Announcement,
+  loginMark: string,
+  now: Try,
+): Promise<void> {
+  const { file } = sending;
+  const { signal, report } = now;
+  announcement.uploadId ??= await announce(
+    sending,
+    announcement,
+    loginMark,
+    now,
+  );
   await sendContent({
     uploadId: announcement.uploadId,
     file,
@@ -96,7 +123,7 @@ async function announceAndSend(
 /** Ends when the service has the file. */
 async function sendOnce(sending: Sending, now: Try): Promise<void> {
   const { signal } = now;
-  await requireOwner(signal);
+  let loginMark = await requireOwner(signal);
   signal.throwIfAborted();
   const old = sending.announcement;
   if (old !== undefined && isOld(old)) {
@@ -105,13 +132,13 @@ async function sendOnce(sending: Sending, now: Try): Promise<void> {
       return;
     sending.announcement = undefined;
     // The call took its time, and the login can have changed.
-    await requireOwner(signal);
+    loginMark = await requireOwner(signal);
     signal.throwIfAborted();
   }
   sending.announcement ??= { key: crypto.randomUUID(), madeAt: Date.now() };
   const { announcement } = sending;
   try {
-    await announceAndSend(sending, announcement, now);
+    await announceAndSend(sending, announcement, loginMark, now);
   } catch (fault) {
     const code = fault instanceof ApiFault ? fault.code : "";
     const isConflict = code === "state_conflict";

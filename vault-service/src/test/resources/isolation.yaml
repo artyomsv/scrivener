@@ -131,7 +131,7 @@ uploadContentSend:
   path: { uploadId: "{upload}" }
   raw: "%PDF-TEST"
 # UploadLimitsTest shows that the files of A do not count for B. AnnounceUploadTest compares the new
-# uploads of two people.
+# uploads of two people. The operation has x-login-mark, so each attacker also sends the mark of A.
 uploadCreate:
   class: SELF
   body: { name: TEST-letter.pdf, sizeBytes: 1, mediaType: application/pdf }
