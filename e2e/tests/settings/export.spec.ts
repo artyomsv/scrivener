@@ -24,7 +24,7 @@ test(
 
     await prepareButton(page).press("Enter");
     await expect(
-      page.getByRole("dialog").getByLabel("Vault code", { exact: true }),
+      page.getByRole("dialog").getByRole("heading", { level: 2 }),
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(prepareButton(page)).toBeFocused();
