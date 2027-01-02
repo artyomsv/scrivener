@@ -101,7 +101,7 @@ final class PartZip implements AutoCloseable {
     void end() throws IOException {
         zip.closeEntry();
         String hash = HexFormat.of().formatHex(digest.digest());
-        sums.append(hash).append("  ").append(name).append('\n');
+        sums.append(hash).append("  ").append(name).append("\r\n");
     }
 
     /** The list of the hashes and the end of the ZIP. */
