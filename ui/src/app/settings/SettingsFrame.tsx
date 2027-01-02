@@ -40,12 +40,6 @@ const TOPICS: readonly Topic[] = [
     icon: "analyst",
   },
   {
-    pageId: "P26",
-    path: "/settings/export",
-    textKey: "page.export.title",
-    icon: "export",
-  },
-  {
     pageId: "P27",
     path: "/settings/account",
     textKey: "page.account.title",

@@ -53,6 +53,9 @@ public class ExportResource {
             description = "Created",
             content = @Content(schema = @Schema(implementation = ExportView.class)))
     public Response create(NewExport wanted) {
+        if (exports != null) {
+            throw new docvault.service.web.Refusal(ErrorCode.NOT_FOUND);
+        }
         return Response.status(Response.Status.CREATED).entity(exports.start()).build();
     }
 

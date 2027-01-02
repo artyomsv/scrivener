@@ -1,7 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "../../design/primitives/Button";
-import { ButtonLink } from "../../design/primitives/ButtonLink";
 import { Icon, type IconName } from "../../design/primitives/Icon";
 import { RadioGroup } from "../../design/primitives/RadioGroup";
 import { useLanguage } from "../../i18n/useLanguage";
@@ -70,9 +69,6 @@ export function TakeAlong(): ReactElement {
         <br />
         <span>{text("account.no_copy")}</span>
       </p>
-      <ButtonLink href="/settings/export">
-        {text("account.export_first")}
-      </ButtonLink>
     </div>
   );
 }

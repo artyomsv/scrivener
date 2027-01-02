@@ -101,7 +101,7 @@ export const RIGHTS: readonly Fact[] = [
   { id: "right_rename", state: "now" },
   { id: "right_delete_document", state: "now" },
   // The text names what an export has today. The row below it has the rest.
-  { id: "right_export", state: "now" },
+  { id: "right_export", state: "planned" },
   { id: "right_export_rest", state: "planned" },
   { id: "right_see", state: "planned" },
   { id: "right_correct", state: "planned" },
