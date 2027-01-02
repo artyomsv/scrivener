@@ -98,21 +98,19 @@ describe("before the deletion", () => {
     },
   );
 
-  it("offers the export with its flag, and says that it does not have everything", async () => {
-    flags("account-deletion", "export");
-    await openAccount();
-    const link = await screen.findByRole("link", { name: "Export first" });
-    expect(link.getAttribute("href")).toBe("/settings/export");
-    expect(pageText()).toContain("The export does not have everything yet.");
-    expect(pageText()).not.toContain("cannot export everything at once");
-  });
-
-  it("offers no export without its flag", async () => {
-    await openAccount();
-    await screen.findByText("Take your documents with you first.");
-    expect(pageText()).toContain("The app cannot export everything at once");
-    expect(screen.queryByRole("link", { name: "Export first" })).toBeNull();
-  });
+  it.each([
+    ["with the button that deletes", ["account-deletion"]],
+    ["without it", []],
+  ] as const)(
+    "offers the export %s, and says what it lacks",
+    async (_when, on) => {
+      flags(...on);
+      await openAccount();
+      const link = await screen.findByRole("link", { name: "Export first" });
+      expect(link.getAttribute("href")).toBe("/settings/export");
+      expect(pageText()).toContain("The export does not have everything yet.");
+    },
+  );
 
   it("offers nothing that deletes while the flag is off", async () => {
     flags();
@@ -136,14 +134,14 @@ describe("before the deletion", () => {
 
   it("says to a person without a key that only a key opens the documents", async () => {
     await openAccount();
-    await screen.findByText(/you can download each original/);
+    await screen.findByRole("link", { name: "Export first" });
     act(() => {
       screen.getByRole("radio", { name: /^No, I lost all keys/ }).click();
     });
     expect(pageText()).toContain(
       "Without a key nobody can open your documents.",
     );
-    expect(pageText()).not.toContain("you can download each original");
+    expect(screen.queryByRole("link", { name: "Export first" })).toBeNull();
   });
 
   it("unlocks a locked vault first, and comes back here", async () => {

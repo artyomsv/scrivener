@@ -1354,7 +1354,11 @@ msgstr "Jeden Wert korrigieren."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_export"
-msgstr "Alles mitnehmen."
+msgstr "Ihre Dateien mitnehmen, und Tabellen Ihrer Dokumente, Personen und Jahre. Die Dateien dieses Exports sind nicht verschlüsselt."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_export_rest"
+msgstr "Auch den Text und die Werte Ihrer Dateien mitnehmen, und Ihre Erklärungen und Fragen."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_consent"

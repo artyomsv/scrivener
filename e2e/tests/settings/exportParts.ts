@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Download, Page } from "@playwright/test";
-import { expect } from "../../fixtures/exportService.ts";
+import { expect } from "../../fixtures/listeners.ts";
 import type { VaultCode } from "../../fixtures/vaultCode.ts";
 import {
   chooseFiles,
@@ -10,7 +10,14 @@ import {
   type TestFile,
   withFilesOnDisk,
 } from "../documents/documents.ts";
-import { openExport, partButton, prepareButton } from "./export.ts";
+import {
+  checkDialog,
+  expectWarning,
+  type Language,
+  openExport,
+  partButton,
+  prepareButton,
+} from "./export.ts";
 
 // The steps of a person with the real service, and the ZIP as another program reads it.
 
@@ -39,19 +46,22 @@ export async function upload(
 
 export async function prepare(page: Page, vaultCode: VaultCode): Promise<void> {
   await openExport(page);
-  await expect(page.getByRole("main")).toContainText(
-    "The files are not encrypted.",
-  );
-  await prepareButton(page).click();
-  const dialog = page.getByRole("dialog");
+  await makeList(page, vaultCode);
+}
+
+/** From the page with the warning to the list of parts. */
+export async function makeList(
+  page: Page,
+  vaultCode: VaultCode,
+  language: Language = "en",
+): Promise<void> {
+  await expectWarning(page, language);
+  await prepareButton(page, language).click();
+  const { field, confirm } = checkDialog(page, language);
   // The first code of this person. The newest one is the recovery key.
-  await vaultCode.enter(
-    dialog.getByLabel("Vault code", { exact: true }),
-    "password app",
-    0,
-  );
-  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(partButton(page, 1)).toBeVisible();
+  await vaultCode.enter(field, "password app", 0);
+  await confirm.click();
+  await expect(partButton(page, 1, language)).toBeVisible();
 }
 
 export async function load(page: Page, button: string): Promise<Download> {
@@ -71,6 +81,8 @@ export async function namesIn(download: Download): Promise<string[]> {
 export async function textIn(
   download: Download,
   name: string,
+  encoding: BufferEncoding = "utf8",
 ): Promise<string> {
-  return (await run("unzip", ["-p", await download.path(), name])).stdout;
+  const place = await download.path();
+  return (await run("unzip", ["-p", place, name], { encoding })).stdout;
 }

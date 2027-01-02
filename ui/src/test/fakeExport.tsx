@@ -5,7 +5,6 @@ import type { Language } from "../i18n/language";
 import {
   account,
   fake,
-  flags,
   openApp,
   refusal,
   settle,
@@ -62,7 +61,6 @@ export async function loadExport(): Promise<void> {
 /** For "beforeEach". */
 export function startFakeExport(): void {
   startAccount();
-  flags("export", "account-deletion");
   account("OPEN");
   documents(3);
   fake.answers[START] = view();

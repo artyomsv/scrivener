@@ -4,7 +4,6 @@ import { FreshCheckDialog } from "../freshCheck/FreshCheckDialog";
 import { focusShownHeading } from "../settings/SettingsFrame";
 import { AccountNotice } from "./AccountNotice";
 import { ConfirmDeletion } from "./ConfirmDeletion";
-import { hasExport } from "./exportOffer";
 import type { Notice } from "./notices";
 import { ReadyAccount } from "./ReadyAccount";
 import { useAccountDeletion, type Way } from "./useAccountDeletion";
@@ -85,7 +84,6 @@ export function DeleteAccount({
     content = (
       <ReadyAccount
         vault={vault}
-        hasExport={hasExport(config.features)}
         way={way}
         onWay={onWay}
         onGoOn={() => {

@@ -7,7 +7,7 @@ import { type Pane, SettingsFrame } from "../settings/SettingsFrame";
 import { meQuery } from "../startQueries";
 import { ExportContent } from "./ExportContent";
 
-/** P26. Only for an open vault, and only with the flag "export". */
+/** P26. Only for an open vault. */
 export function ExportPage(): ReactElement {
   const text = useText();
   const { data: me } = useQuery({ ...meQuery, enabled: false });
