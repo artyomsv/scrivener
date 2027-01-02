@@ -2,7 +2,8 @@ import type { QueryClient } from "@tanstack/react-query";
 
 // The browser loads another page in the place of this one: the page of the logout, or the welcome page after the
 // logout of another tab. Until it is there, this page still gets answers and can even go to the welcome page by
-// itself. But the notes of session/returnPath.ts are for the next page then, so this one keeps and deletes none.
+// itself. But the notes of returnPath.ts are for the next page then, so this one keeps and deletes none. And it
+// asks the service nothing again: the login is over, so the answer would be a fault.
 
 /** Longer than the service waits for the end of the vault sessions (L04), with the way over the login service. */
 export const LONGEST_LOGOUT = 20_000;

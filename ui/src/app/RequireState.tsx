@@ -16,7 +16,7 @@ import { takeReturnPath } from "../session/returnPath";
 import { hasStartScreen, StartErrorScreen } from "./errors/startScreens";
 import { type Decision, decide, isJump, type UserState } from "./guard";
 import { keepPathBefore } from "./jump";
-import { isLeaving } from "./leaving";
+import { isLeaving } from "../session/leaving";
 import { HOME, type Page, RETURN_PATHS } from "./pages";
 import { StartWait } from "./StartWait";
 import { meQuery, publicConfigQuery } from "./startQueries";

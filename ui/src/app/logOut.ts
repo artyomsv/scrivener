@@ -9,7 +9,7 @@ import {
   type StartReason,
 } from "../session/returnPath";
 import { openPath } from "./browserPage";
-import { LONGEST_LOGOUT, startLeaving } from "./leaving";
+import { LONGEST_LOGOUT, startLeaving } from "../session/leaving";
 import { LOGOUT_PATH } from "./shell/navigation";
 import { holdActivity } from "./watchActivity";
 

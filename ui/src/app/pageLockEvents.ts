@@ -22,7 +22,7 @@ import {
 import { onTabMessage, type TabMessage } from "../session/tabMessages";
 import { loadAgain, openPath } from "./browserPage";
 import { ROOT_HANDLERS } from "./errors/supportFacts";
-import { isLeaving } from "./leaving";
+import { isLeaving } from "../session/leaving";
 import { holdForLogout } from "./logOut";
 import { PAGES } from "./pages";
 import { readPreference, readTheme, switchTheme } from "./preferences";

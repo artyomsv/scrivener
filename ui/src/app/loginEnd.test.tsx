@@ -44,6 +44,8 @@ const MARK = "TEST-mark";
 const MESSAGE = { type: "logged-out" };
 const NEXT_POLL = "GET /api/changes?after=TEST-1";
 let otherTab: BroadcastChannel;
+/** So many questions to the service have got "login_required". The browser writes each one to the console. */
+let refused = 0;
 
 beforeAll(async () => {
   await loadShell();
@@ -52,6 +54,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   startAccount();
+  refused = 0;
   vi.stubGlobal("scrollTo", vi.fn());
   vi.mocked(openPath).mockReset().mockReturnValue(undefined);
   vi.mocked(loadAgain).mockReset().mockReturnValue(undefined);
@@ -69,8 +72,12 @@ afterEach(() => {
 function endLogin(): void {
   const ended = refusal("login_required", 401);
   fake.answers["GET /api/me"] = { appState: "ANONYMOUS", roles: [] };
-  fake.answers["GET /api/account"] = ended;
-  fake.answers[NEXT_POLL] = ended;
+  const refuse = () => {
+    refused += 1;
+    return ended;
+  };
+  fake.answers["GET /api/account"] = refuse;
+  fake.answers[NEXT_POLL] = refuse;
 }
 
 /** Each way in which the old tab itself asks the service. */
@@ -138,6 +145,7 @@ describe("a logout in another tab", () => {
     // This page says it, so it is not loaded again.
     expect(openPath).not.toHaveBeenCalled();
     expect(loadAgain).not.toHaveBeenCalled();
+    expect(refused).toBe(way === "GET /api/me" ? 0 : 1);
     expectNoData();
   });
 
@@ -152,6 +160,19 @@ describe("a logout in another tab", () => {
     expect.soft(readStartReason()).toBe("LOGIN_ENDED");
     expect.soft(takeReturnPath(RETURN_PATHS)).toBeNull();
     if (way !== "a poll") expectNoData();
+  });
+
+  it("is told by a message: a question on its way is stopped, and not asked again", async () => {
+    await openOldTab();
+    const slow = vi.fn(() => new Promise(() => undefined));
+    fake.answers["GET /api/account"] = slow;
+    act(() => void QUESTIONS["the page of the account at a focus"]?.());
+    await settle();
+    expect(slow).toHaveBeenCalledOnce();
+    endLogin();
+    await hearMessage();
+    expect(openPath).toHaveBeenCalledExactlyOnceWith("/welcome");
+    expect(refused).toBe(0);
   });
 });
 

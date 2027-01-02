@@ -25,7 +25,7 @@ import {
   type DeletionEnd,
   type StartReason,
 } from "../session/returnPath";
-import { whenStaying } from "./leaving";
+import { whenStaying } from "../session/leaving";
 import { HOME } from "./pages";
 import { StartArt } from "./StartArt";
 import styles from "./StartPage.module.css";
