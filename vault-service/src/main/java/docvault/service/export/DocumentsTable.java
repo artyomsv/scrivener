@@ -87,7 +87,9 @@ final class DocumentsTable {
         add(cells, document.type(), type -> CsvCell.of(typeNames.apply(type)));
         add(cells, document.year(), DocumentsTable::number);
         add(cells, document.person(), this::person);
-        cells.add(text(personIdOf(document.person())));
+        String known = personIdOf(document.person());
+        boolean isNamed = known != null && persons.containsKey(UUID.fromString(known));
+        cells.add(text(isNamed ? null : known));
         cells.add(text(document.personText()));
         add(cells, document.issuer(), CsvCell::of);
         add(cells, document.documentDate(), date -> CsvCell.of(date.toString()));

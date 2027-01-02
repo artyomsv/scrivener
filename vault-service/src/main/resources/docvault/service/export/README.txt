@@ -84,8 +84,7 @@ Ausnahme:
 
 Alle Personen gehören zum Eintrag des Tresors. Steht ein Problem bei "Tresor",
 dann fehlen auch die Namen, Rollen und Geburtsjahre aller Personen. vault.csv
-hat dann nur die IDs der Personen, die bei einem Dokument stehen. Diese Liste
-kann zu kurz sein, und die Zahl oben zählt die Personen nicht.
+hat dann nur die IDs der Personen, die bei einem Dokument stehen. 
 
 
 4. DIE TABELLEN ÖFFNEN (CSV)

@@ -38,7 +38,7 @@ record VaultWords(String german, String english) {
                             new VaultWords(
                                     "Schlüssel: Wiederherstellungsschlüssel", "Key: recovery key");
                 };
-        return state == MethodState.ACTIVE
+        return state != MethodState.ENROLLED
                 ? words
                 : new VaultWords(
                         words.german + ", nicht fertig eingerichtet",

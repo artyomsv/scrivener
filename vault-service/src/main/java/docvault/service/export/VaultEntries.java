@@ -190,7 +190,7 @@ final class VaultEntries {
                 new NewerValue(
                         document,
                         property,
-                        DocumentsTable.wordOf(stored.state()),
+                        property.equals("issuer") ? null : DocumentsTable.wordOf(stored.state()),
                         text.apply(value),
                         id.apply(value)));
     }

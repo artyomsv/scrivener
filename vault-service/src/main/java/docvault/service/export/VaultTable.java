@@ -126,7 +126,7 @@ final class VaultTable {
                     documents.getOrDefault(first, first.toString()),
                     copy.decidedAt(),
                     copy.document(),
-                    first.toString());
+                    copy.document().toString());
         }
     }
 

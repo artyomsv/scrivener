@@ -5,6 +5,7 @@ CREATE TABLE vault.period (
   vault_id        UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
   version         INT  NOT NULL DEFAULT 1,
   locked_content  BYTEA NOT NULL,
+  sealed_note     BYTEA,
   format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
