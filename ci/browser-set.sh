@@ -7,8 +7,8 @@
 #   ci/browser-set.sh [--start | --open-vaults] [--part <number>] <new folder>
 #
 # --start ends when the stack runs. It starts no browser.
-# --part runs only the tests of this part, see ci/browser-set.mjs. Part 1 also runs the planted faults and the
-# tests with @serial, and part 2 the 12 red tests of --open-vaults. Without this word all of it runs here, as in
+# --part runs only the tests of this part, see ci/browser-set.mjs. Part 1 also runs the planted faults, and
+# part 2 the tests with @serial and the 12 red tests of --open-vaults. Without this word all of it runs here, as in
 # the full run. The new folder gets "ran" with the reports for the comparison of the parts.
 # --open-vaults also runs 12 red tests with a vault. They must not fill the service; when they keep their
 # vaults, only 8 of them get one. In the full run, and when a file of this proof changes (ci/changes.paths).
@@ -22,6 +22,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
+# Measured on a machine with 4 cores (part 11, section 7.3). A fourth one leaves no free core.
+WORKERS=3
 only_start=no
 open_vaults=no
 part=""
@@ -104,6 +106,8 @@ reported() { # name of the report, word for Playwright...
   shift
   PLAYWRIGHT_JSON_OUTPUT_FILE=$report ci/browser-tests.sh "$ca" "$@"
 }
+
+ticks() { awk 'NR == 1 { for (i = 2; i <= 9; i++) all += $i; print all, all - $5 - $6 }' /proc/stat; } # all, busy
 
 has_part() { [[ -z $part || $part == "$1" ]]; }
 
@@ -269,10 +273,15 @@ fi
 mkdir "$ran"
 reported all --project pr --project serial --list --reporter json || fail "Playwright cannot list the tests"
 # It pauses Keycloak, so it runs alone (part 11, section 7.3).
-if has_part 1; then
+if has_part 2; then
   reported serial --project serial --reporter list,json || fail "a browser test that runs alone is red"
 fi
 # At the end, because each run deletes the pictures and reports of the one before.
-reported pr --project pr --reporter list,json ${patterns[@]+"${patterns[@]}"} || fail "a browser test is red"
+before=$(ticks)
+reported pr --project pr --workers "$WORKERS" --reporter list,json ${patterns[@]+"${patterns[@]}"} ||
+  fail "a browser test is red"
+# Says if one more worker or a slower machine is possible.
+echo "$before $(ticks)" | awk -v cores="$(nproc)" -v workers="$WORKERS" \
+  '{ printf "load: %d workers used %.1f of %d cores\n", workers, cores * ($4 - $2) / ($3 - $1), cores }'
 echo "ok   the browser tests are green, $SECONDS s for all"
 node ci/browser-set.mjs time "$ran" "$((SECONDS - proof_seconds))" ${part:+"$part"}
