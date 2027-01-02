@@ -184,7 +184,7 @@ class StackSearchTest {
                 kind, place, LEAKS.get(kind).name(), "UTF-8, " + writing + ", as written, NFC");
     }
 
-    private static Map<Kind, Marker> oneForEachKind(String area) {
+    static Map<Kind, Marker> oneForEachKind(String area) {
         Map<Kind, Marker> markers = new EnumMap<>(Kind.class);
         for (Kind kind : Docker.KINDS) {
             markers.put(kind, Marker.fresh(area + "-" + kind.name().toLowerCase(Locale.ROOT)));

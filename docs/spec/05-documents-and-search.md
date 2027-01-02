@@ -1510,7 +1510,7 @@ A document whose record has a format that this version does not know stops part 
 
 **`access-log.csv`** has the own lines, the newest first, as the page for the activity (part 08, P21). Columns: `time_utc`, `action` and `reason` (the codes of README, sections 18 and 9.2), `text_de` and `text_en` (the same in words), `record` and `session` (IDs). The words are in the code, because nobody finds them on a page when the app is gone. The line `EXPORT_STARTED` of this export is there too.
 
-**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads and documents, explains each file, reason and state, says what is not in the export and that a long file name is cut, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
+**`README.txt`** is German first and then English. It warns that the files are not encrypted, has the numbers of parts, originals, skipped uploads and documents, says how the ZIP files are called and how the numbers of the originals go on over all parts, explains each file, reason and state and the columns of both tables that a person needs, says what is not in the export and that a long file name is cut, and has one command each for Windows (PowerShell) and macOS that checks `SHA256SUMS`. UTF-8 with byte order mark and CR LF, so that also the old Notepad shows it right.
 
 **One rule for each original of the plan:** it is whole in the ZIP, or `missing.csv` of the same part names it, or the connection is cut. So no original is missing in silence.
 
@@ -1526,7 +1526,7 @@ A document whose record has a format that this version does not know stops part 
 - A change that is seen before the first byte of the file leaves only this file out. A file that became longer is always seen there, because S3 tells its size first. A file in a ZIP cannot be taken back, so a change that is seen later cuts the connection. The plan remembers this upload, and the next try of the same part names it in `missing.csv`. Each changed file gives the alarm `object_changed`.
 - S3 that does not answer is no changed file. Before the first byte of the ZIP the answer is `service_unavailable`, later the connection is cut. The person tries the part again.
 - The first bytes go to the browser only after about 64 KiB. So a fault in the first small files can still have its usual code. In part 1 the tables count too: with some hundred documents, a fault of the first original cuts the connection.
-- The flag `export` stays off until the conditions at P26 (08) are true. One of them: a search in the test stack has shown that no part leaves a file on a disk of a container (artyomsv/scrivener#308).
+- The flag `export` stays off until the conditions at P26 (08) are true. Two of them are shown by each run of `images gate`: no part leaves a file on a disk of a container of the local stack (T-DOC-22), and the export opens without the app (T-DOC-11).
 
 ### 18.3 Format rules
 
@@ -1542,7 +1542,7 @@ A document whose record has a format that this version does not know stops part 
 | CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front, also the name of a column. The rule for hidden signs comes first, so no such sign hides a `=`. Number columns hold only our own number format. `values.json` will have the exact text |
 | Broken stream | The connection is cut, and the answer has no end. The service waits until the connection is closed before it gives the fault to Quarkus. Else Quarkus writes the end of the answer behind the bytes that still wait, and a slow client gets a half part that looks whole. So the browser shows a failed download. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
 
-Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashes with `SHA256SUMS`, and compare the number of originals with the vault.
+Test for MVP point 7 (T-DOC-11): a small program in `stack-tests` knows only `README.txt`, in German and then in English. It opens the parts with the ZIP library of Java, compares all hashes with `SHA256SUMS`, runs the command of the text, and compares the numbers, the lists and both tables with the originals. A test compares the originals with what was uploaded. The reader first looks for each sentence that it needs, so a text that leaves one out is red. T-DOC-22 looks for a part on the disks (part 10, section 8).
 
 ---
 
@@ -1624,7 +1624,6 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](../spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
 | `web` cuts a browser that takes nothing from a running part of an export for 60 s (18.1). This is the default of nginx, read and not tried | artyomsv/scrivener#1338 |
-| An export leaves no file on a disk of a container (18.1). The code opens no file, and the tests of `web` and of the local stack show it only for other answers of the same path | artyomsv/scrivener#309: `ci/search-stack.sh` with a part of an export |
 | A browser shows a part that is cut as a failed download (18.3). The client of Java and `curl` see the fault | artyomsv/scrivener#309, with the page for the export |
 | L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |
