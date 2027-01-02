@@ -135,6 +135,7 @@ const UNLOCK = "Unlock your vault";
 // The first load of a file can take longer than a test waits for a heading.
 beforeAll(async () => {
   await loadShell();
+  await import("./account/account");
   await import("./documents/documents");
   await import("./settings/settings");
   await import("./setup/setup");

@@ -2,7 +2,12 @@ import type { QueryClient } from "@tanstack/react-query";
 import { holdPolling } from "../api/changes";
 import { lockPage } from "../session/lockPage";
 import { dropFilesAtLogout } from "../session/filesAtLogout";
-import { dropReturnPath, keepStartReason } from "../session/returnPath";
+import {
+  dropDeletionEnd,
+  dropReturnPath,
+  keepStartReason,
+  type StartReason,
+} from "../session/returnPath";
 import { openPath } from "./browserPage";
 import { LOGOUT_PATH } from "./shell/navigation";
 import { holdActivity } from "./watchActivity";
@@ -20,13 +25,21 @@ export function holdForLogout(): void {
   setTimeout(holdActivity(), LONGEST_LOGOUT);
 }
 
-/** The logout is a page of the service. Before it, this page and the other tabs are empty. */
-export function logOut(client: QueryClient): void {
+/**
+ * The logout is a page of the service. Before it, this page and the other tabs are empty. The page of the
+ * account also ends like this, with the reason that the account is deleted.
+ */
+export function logOut(
+  client: QueryClient,
+  reason: StartReason = "LOGGED_OUT",
+): void {
   holdForLogout();
   lockPage(client, "LOGOUT");
   // After the lock, because the guard keeps the path then. The next user of this tab must not get it.
   dropReturnPath();
+  // Not at a logout of another tab: this tab can be the one that waits for the end of a deletion.
+  dropDeletionEnd();
   dropFilesAtLogout();
-  keepStartReason("LOGGED_OUT");
+  keepStartReason(reason);
   openPath(LOGOUT_PATH);
 }

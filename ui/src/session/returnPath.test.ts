@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  dropDeletionEnd,
   dropLockReason,
+  dropReturnPath,
   dropStartReason,
   isPathOf,
+  keepDeletionEnd,
   keepLockReason,
+  keepNewLogin,
   keepReturnPath,
   keepStartReason,
+  readDeletionEnd,
   readLockReason,
+  readNewLogin,
   readStartReason,
   takeReturnPath,
 } from "./returnPath";
@@ -99,6 +105,37 @@ describe("the reason for the welcome page", () => {
   );
 });
 
+it("the new login of the page of the account is one of two words, and a logout drops it", () => {
+  for (const stored of ["", "asked", "https://canary.invalid/"]) {
+    sessionStorage.setItem("docvault.login", stored);
+    expect(readNewLogin()).toBeNull();
+  }
+  for (const step of ["ASKED", "AWAY"] as const) {
+    keepNewLogin(step);
+    expect(readNewLogin()).toBe(step);
+  }
+  expect(Object.keys(sessionStorage)).toEqual(["docvault.login"]);
+  dropReturnPath();
+  expect(sessionStorage).toHaveLength(0);
+});
+
+it("the end of a deletion is one of two words, and not every logout drops it", () => {
+  for (const stored of ["", "unknown", "CANARY-end"]) {
+    sessionStorage.setItem("docvault.deletion", stored);
+    expect(readDeletionEnd()).toBeNull();
+  }
+  for (const end of ["UNKNOWN", "RUNS"] as const) {
+    keepDeletionEnd(end);
+    expect(readDeletionEnd()).toBe(end);
+  }
+  expect(Object.keys(sessionStorage)).toEqual(["docvault.deletion"]);
+  // A tab also does this when another tab has seen the end of the login first.
+  dropReturnPath();
+  expect(readDeletionEnd()).toBe("RUNS");
+  dropDeletionEnd();
+  expect(sessionStorage).toHaveLength(0);
+});
+
 it("the reason for the unlock page has its own name and list", () => {
   sessionStorage.setItem("docvault.lock", "CANARY-reason");
   expect(readLockReason()).toBeNull();
@@ -125,7 +162,10 @@ it("works in a browser that refuses the storage", () => {
     dropStartReason();
     keepLockReason("IDLE");
     dropLockReason();
+    keepDeletionEnd("UNKNOWN");
+    dropDeletionEnd();
   }).not.toThrow();
+  expect(readDeletionEnd()).toBeNull();
   expect(takeReturnPath(PATTERNS)).toBeNull();
   expect(readStartReason()).toBeNull();
   expect(readLockReason()).toBeNull();

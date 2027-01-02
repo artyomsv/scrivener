@@ -145,6 +145,13 @@ describe("the state of the vault", () => {
     expect(screen.getByRole("button", { name: "Vault: Open" })).toBeTruthy();
   });
 
+  it("promises no way to open it while the account is being deleted", async () => {
+    await show("P27", "CLOSING");
+    const banner = screen.getByRole("banner").textContent;
+    expect(banner).toContain("no vault can be opened");
+    expect(banner).not.toContain("The vault code opens it");
+  });
+
   it("has the minutes and the buttons from outside", async () => {
     const lockNow = vi.fn();
     const stayOpen = vi.fn();
