@@ -4,6 +4,7 @@ import docvault.service.accesslog.dao.AccessLogDao;
 import docvault.service.db.Tx;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 
 /** Where the other features write what happened (docs/spec/README, section 18). */
 @Singleton
@@ -29,5 +30,13 @@ public class AccessLog {
         if (!dao.has(tx, event)) {
             dao.add(tx, event);
         }
+    }
+
+    /**
+     * The own lines below this ID, the newest first. Another line that comes in between changes
+     * nothing in the next answer.
+     */
+    public List<AccessLogEntry> before(Tx tx, long id, int most) {
+        return dao.before(tx, id, most);
     }
 }

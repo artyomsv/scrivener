@@ -42,7 +42,7 @@ class ExportPartTest extends PartWork {
 
         assertEquals(
                 List.of(FIRST, SECOND, "originals/00003_TEST-letter.pdf", "SHA256SUMS"),
-                zip.names());
+                zip.namesAfterTheTables());
         assertArrayEquals(Originals.original(SIZE), zip.bytes(FIRST));
         assertEquals(UploadRows.CONTENT, zip.text(SECOND));
         zip.assertSums();
@@ -58,7 +58,9 @@ class ExportPartTest extends PartWork {
         ExportId export = ExportCall.idOf(new ExportCall(browser).started());
 
         TestZip zip = loaded(export.value());
-        assertEquals(List.of("originals/00001_TEST-letter.pdf", "SHA256SUMS"), zip.names());
+        assertEquals(
+                List.of("originals/00001_TEST-letter.pdf", "SHA256SUMS"),
+                zip.namesAfterTheTables());
         zip.assertSums();
     }
 
@@ -87,8 +89,8 @@ class ExportPartTest extends PartWork {
 
         for (int i = 0; i < 2; i++) {
             TestZip zip = loaded(export);
-            assertEquals(List.of("SHA256SUMS"), zip.names());
-            assertEquals("", zip.text("SHA256SUMS"));
+            assertEquals(List.of("SHA256SUMS"), zip.namesAfterTheTables());
+            zip.assertSums();
         }
     }
 
@@ -145,7 +147,8 @@ class ExportPartTest extends PartWork {
                     }
                 });
 
-        assertEquals(List.of(FIRST, "missing.csv", "SHA256SUMS"), zips.getFirst().names());
+        assertEquals(
+                List.of(FIRST, "missing.csv", "SHA256SUMS"), zips.getFirst().namesAfterTheTables());
         assertTrue(log.toString().contains("/api/exports/{exportId}/parts/{part}"), log::toString);
         assertNamesNothing(log, export, first, second);
     }

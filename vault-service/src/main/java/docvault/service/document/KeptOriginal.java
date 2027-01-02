@@ -41,7 +41,13 @@ public sealed interface KeptOriginal {
         OLD_KEY_MISSING,
 
         /** The file is lost, somebody changed it, or its data key does not open. */
-        FILE_DAMAGED;
+        FILE_DAMAGED,
+
+        /** The file is still on its way. The plan never has it. */
+        NOT_COMPLETE,
+
+        /** The upload came after the plan. */
+        AFTER_PLAN;
 
         @Override
         public String toString() {
