@@ -736,6 +736,7 @@ export interface components {
         /** @enum {string} */
         MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
         MethodView: {
+            afterRestore?: components["schemas"]["RestoredUse"];
             contentDamaged?: boolean;
             createdAt: components["schemas"]["Instant"];
             id: components["schemas"]["UUID"];
@@ -865,6 +866,8 @@ export interface components {
         };
         /** @enum {string} */
         ReadingState: "RECEIVING" | "STORED" | "READING" | "SPLIT_REVIEW" | "READ" | "FAILED" | "BLOCKED";
+        /** @enum {string} */
+        RestoredUse: "REFUSED" | "PERMITTED";
         /** @enum {string} */
         Role: "corpus-editor" | "operator";
         SessionView: {
@@ -1012,6 +1015,7 @@ export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type ReadingState = components['schemas']['ReadingState'];
+export type RestoredUse = components['schemas']['RestoredUse'];
 export type Role = components['schemas']['Role'];
 export type SessionView = components['schemas']['SessionView'];
 export type SortDirection = components['schemas']['SortDirection'];

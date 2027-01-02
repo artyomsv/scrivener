@@ -170,6 +170,20 @@ public final class TestKeys {
         return id.value();
     }
 
+    /** True when this unlock key opens the vault key at the method of this kind. */
+    static boolean opens(Tx tx, MethodKind kind, String unlockKey) {
+        VaultRef vault = new VaultDao().mine(tx).orElseThrow();
+        StoredMethod method =
+                METHODS.all(tx, vault).stream()
+                        .filter(one -> one.kind() == kind)
+                        .findFirst()
+                        .orElseThrow();
+        byte[] key = unlockKey.getBytes(StandardCharsets.US_ASCII);
+        return VaultKeyTests.open(KeyBytes.copyOf(key), vault, method)
+                .filter(VAULT_KEY::isSameAs)
+                .isPresent();
+    }
+
     /**
      * Opens the stored values as the unlock does. True when all give one vault key, and it is the
      * key of the check value.

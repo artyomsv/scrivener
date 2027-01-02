@@ -133,7 +133,7 @@ final class CheckRules {
         boolean good =
                 method.filter(found -> found.id().equals(check.method()))
                         .filter(found -> found.state() == check.purpose().methodState())
-                        .filter(found -> !found.listedForDeletion())
+                        .filter(found -> !found.isRefused())
                         .isPresent();
         return good ? Optional.empty() : Optional.of(ErrorCode.UNLOCK_FAILED);
     }

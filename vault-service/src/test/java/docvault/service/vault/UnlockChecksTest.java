@@ -12,6 +12,8 @@ import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.SessionRows;
 import docvault.service.db.Work;
+import docvault.service.deletion.Deletions;
+import docvault.service.deletion.dao.DeletionTaskDao;
 import docvault.service.vault.CheckRules.KeyBody;
 import docvault.service.vault.CheckRules.Request;
 import docvault.service.vault.dao.TestVaults;
@@ -229,7 +231,11 @@ class UnlockChecksTest {
 
     private static UnlockChecks checksOf(CheckOwner who) {
         return new UnlockChecks(
-                connection.of(who::sub), new VaultDao(), new UnlockMethodDao(), DAO);
+                connection.of(who::sub),
+                new VaultDao(),
+                new UnlockMethodDao(),
+                DAO,
+                new RestoredMethods(new Deletions(new DeletionTaskDao())));
     }
 
     private static CheckView start(CheckOwner who) {

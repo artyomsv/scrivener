@@ -9,6 +9,8 @@ import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.Tx;
 import docvault.service.db.Work;
+import docvault.service.deletion.Deletions;
+import docvault.service.deletion.dao.DeletionTaskDao;
 import docvault.service.vault.CheckRules.Request;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
@@ -197,7 +199,11 @@ class ChecksAtTheSameTimeTest {
 
     private UnlockChecks checksOf(OneConnection connection) {
         return new UnlockChecks(
-                connection.of(owner::sub), new VaultDao(), new UnlockMethodDao(), DAO);
+                connection.of(owner::sub),
+                new VaultDao(),
+                new UnlockMethodDao(),
+                DAO,
+                new RestoredMethods(new Deletions(new DeletionTaskDao())));
     }
 
     private List<String> counts() {

@@ -45,7 +45,7 @@ final class RestoredTargets {
         return found;
     }
 
-    private Found find(StoredEntry.What what) {
+    Found find(StoredEntry.What what) {
         return what.target() == DeletionTarget.ACCOUNT ? account(what) : record(what);
     }
 
