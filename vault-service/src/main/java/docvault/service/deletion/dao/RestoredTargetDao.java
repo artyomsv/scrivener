@@ -24,7 +24,8 @@ public class RestoredTargetDao {
 
     private static final String ACCOUNT =
             """
-            SELECT EXISTS (SELECT 1 FROM vault.app_user WHERE sub = current_setting('docvault.sub')),
+            SELECT EXISTS (SELECT 1 FROM vault.app_user
+                            WHERE sub = current_setting('docvault.sub')),
                    (SELECT id FROM vault.vault WHERE owner_sub = current_setting('docvault.sub'))
             """;
 

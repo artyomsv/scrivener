@@ -133,16 +133,14 @@ class StoredDeleteListTest {
         add(upload().encode());
         UUID unknown = add(upload().put("targetType", target.name()).encode());
 
-        assertEquals(
-                Optional.of(unknown), assertRefused(DeleteListFault.TARGET_UNKNOWN).entry());
+        assertEquals(Optional.of(unknown), assertRefused(DeleteListFault.TARGET_UNKNOWN).entry());
     }
 
     @Test
     void anUnknownWordStopsAll() {
         UUID unknown = add(upload().put("targetType", "TEST").put("more", 1).encode());
 
-        assertEquals(
-                Optional.of(unknown), assertRefused(DeleteListFault.TARGET_UNKNOWN).entry());
+        assertEquals(Optional.of(unknown), assertRefused(DeleteListFault.TARGET_UNKNOWN).entry());
     }
 
     @Test
@@ -150,8 +148,7 @@ class StoredDeleteListTest {
         UUID large = add(upload().encode());
         list.tooLarge = Optional.of(large);
 
-        assertEquals(
-                Optional.of(large), assertRefused(DeleteListFault.ENTRY_TOO_LARGE).entry());
+        assertEquals(Optional.of(large), assertRefused(DeleteListFault.ENTRY_TOO_LARGE).entry());
     }
 
     @Test

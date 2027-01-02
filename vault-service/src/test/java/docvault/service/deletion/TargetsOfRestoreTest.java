@@ -52,8 +52,7 @@ class TargetsOfRestoreTest {
     void anEntryNeverReachesIntoAnotherVault() throws Exception {
         Rows ofOther = restored.test.upload(other, 1);
         restored.addEntry(user, ofOther);
-        restored.plan.addRecord(
-                DeletionTarget.UPLOAD, UUID.randomUUID(), ofOther.upload().value());
+        restored.plan.addRecord(DeletionTarget.UPLOAD, UUID.randomUUID(), ofOther.upload().value());
         List<StoredRow> before = AllRows.of(restored.connection, other);
 
         List<JsonObject> lines = planAndRun();

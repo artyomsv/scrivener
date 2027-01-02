@@ -103,8 +103,8 @@ public class ObjectPurge implements AutoCloseable {
 
     /**
      * @param count comes last in each round, and false means that it has to come again soon
-     * @param mayWork true while this instance holds the lock, and no person must look at the
-     *     delete list of a restored database first
+     * @param mayWork true while this instance holds the lock, and no person must look at the delete
+     *     list of a restored database first
      */
     ObjectPurge(
             Sql sql,

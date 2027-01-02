@@ -165,8 +165,8 @@ class PlanOfRestoreTest {
                   FOR EACH ROW EXECUTE FUNCTION public.test_stop();
                 """);
 
-        LogLines.of(() ->
-                assertThrows(RuntimeException.class, () -> restored.plan.service().settle()));
+        LogLines.of(
+                () -> assertThrows(RuntimeException.class, () -> restored.plan.service().settle()));
         assertEquals("marked confirmed", restored.mark());
         assertEquals(List.of(), restored.test.states(user));
 
@@ -261,7 +261,10 @@ class PlanOfRestoreTest {
     private void assertHasNoName(List<JsonObject> lines) {
         String text = lines.toString();
         for (String name :
-                List.of(user, restored.vaultOf(user).toString(), gone.upload().value().toString())) {
+                List.of(
+                        user,
+                        restored.vaultOf(user).toString(),
+                        gone.upload().value().toString())) {
             assertFalse(text.contains(name), "the log names a user, a vault or a record");
         }
     }

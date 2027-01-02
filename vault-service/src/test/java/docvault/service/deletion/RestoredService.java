@@ -13,7 +13,7 @@ import java.util.UUID;
  * A restored database with made-up users, and the service in it. The storage is in memory.
  * AfterRestoreAtStartTest has a real one.
  */
-final class RestoredService implements AutoCloseable {
+final class RestoredService {
 
     /** The rows of other tests. Their tasks would run here too. */
     private static final String EMPTY =
@@ -67,8 +67,8 @@ final class RestoredService implements AutoCloseable {
                         + " FROM ops.installation");
     }
 
-    @Override
-    public void close() throws Exception {
+    /** Each test has its own one, so it always ends with this. */
+    void close() throws Exception {
         connection.close();
         database.drop();
     }

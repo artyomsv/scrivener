@@ -17,8 +17,8 @@ import java.util.List;
 
 /**
  * Without a word it starts the service. The word "migrate" starts only the migrations,
- * "mark-storage" looks at the buckets, "release-garbage" ends a stop, and "confirm-delete-list" says
- * yes to the delete list after a restore.
+ * "mark-storage" looks at the buckets, "release-garbage" ends a stop, and "confirm-delete-list"
+ * says yes to the delete list after a restore.
  */
 @QuarkusMain
 public class Main {

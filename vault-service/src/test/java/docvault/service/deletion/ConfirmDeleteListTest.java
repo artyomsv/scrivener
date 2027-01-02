@@ -122,8 +122,7 @@ class ConfirmDeleteListTest {
     @Test
     void aFaultHasItsCodeAndTheNameOfTheFile() {
         UUID broken = restored.plan.add("TEST");
-        assertEquals(
-                broken.toString(), assertRefused("entry_not_valid").getString("entryId"));
+        assertEquals(broken.toString(), assertRefused("entry_not_valid").getString("entryId"));
         assertRefused("entry_not_valid", "--real", NO_HASH);
 
         restored.test.list.fault = Optional.of(StoreFault.UNREACHABLE);
