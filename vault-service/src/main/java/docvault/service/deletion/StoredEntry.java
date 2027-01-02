@@ -75,7 +75,7 @@ record StoredEntry(UUID name, What what) {
      * LoginDeletion} takes only an ID of Keycloak. With another text the task would never end.
      */
     private static What account(JsonObject entry) {
-        String sub = id(entry, SUB).toString();
+        String sub = text(entry, SUB);
         if (entry.containsKey(VAULT)) {
             id(entry, VAULT);
         }

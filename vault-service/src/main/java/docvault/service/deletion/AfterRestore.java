@@ -121,15 +121,14 @@ public class AfterRestore {
             tell(DeleteListFault.LIST_IS_READ);
         }
         StoredDeleteList stored = StoredDeleteList.read(list.get());
-        if (!stored.hash().equals(confirmed)) {
+        if (stored.entries().isEmpty() || !stored.hash().equals(confirmed)) {
             throw new DeleteListException(DeleteListFault.LIST_CHANGED);
         }
         Map<StoredEntry.What, Found> found = targets.find(stored.entries());
-        // Before the commit: after a stop behind it no later start would write this line.
-        tellLeftOut(found);
         int planned = sql.asWorker(tx -> add(tx, confirmed, found.values()));
         SafeLog.info(
                 LogEvent.AFTER_RESTORE_PLANNED, new NumberField(NumberField.Name.COUNT, planned));
+        tellLeftOut(found);
     }
 
     /**
