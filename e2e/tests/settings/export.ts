@@ -164,9 +164,9 @@ async function checkOf(route: Route): Promise<string> {
  * points at this button. It stays for 7 seconds, and axe finds it without a name when the button is gone.
  */
 export async function messagesAreGone(page: Page): Promise<void> {
-  await expect(
-    page.locator('[data-live-announcer="true"] [role="img"]'),
-  ).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole("log").getByRole("img")).toHaveCount(0, {
+    timeout: 10_000,
+  });
 }
 
 export async function openExport(page: Page): Promise<void> {
