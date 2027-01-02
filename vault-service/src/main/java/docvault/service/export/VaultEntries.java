@@ -64,12 +64,8 @@ final class VaultEntries {
                 at,
                 vaultEntry(),
                 personEntries(),
-                vault.content().isEmpty()
-                        ? List.of()
-                        : years.stream().map(VaultEntries::year).toList(),
-                vault.content().isEmpty()
-                        ? List.of()
-                        : vault.keys().stream().map(VaultEntries::key).toList(),
+                years.stream().map(VaultEntries::year).toList(),
+                vault.keys().stream().map(VaultEntries::key).toList(),
                 papers.documents().stream().flatMap(this::newerValues).toList(),
                 samePapers());
     }
@@ -103,7 +99,12 @@ final class VaultEntries {
     }
 
     private static PersonEntry person(Person person) {
-        return new PersonEntry(person.personId(), person.name(), person.role(), null, null);
+        return new PersonEntry(
+                person.personId(),
+                person.name(),
+                person.role(),
+                person.birthYear().orElse(null),
+                null);
     }
 
     private static PersonEntry lostPerson(UUID id) {

@@ -47,7 +47,6 @@ NICHT in diesem Export sind:
 - der gelesene Text, die Beträge aus Ihren Dokumenten und die Stellen auf den
   Seiten
 - Ihre Erklärungen und Ihre Fragen
-- die Liste der Personen mit Rolle und Geburtsjahr
 - wie weit das Lesen eines Uploads ist, zum Beispiel ob es nicht gelungen ist
   und welche Seiten niemand lesen konnte
 - der Name und die E-Mail-Adresse Ihrer Anmeldung und Ihre Einstellungen
@@ -203,7 +202,6 @@ NOT in this export are:
 - the text that was read, the amounts of your documents and the places on the
   pages
 - your returns and your questions
-- the list of persons with their role and year of birth
 - how far the reading of an upload is, for example if it failed and which pages
   nobody could read
 - the name and the email address of your login, and your settings

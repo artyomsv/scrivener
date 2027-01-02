@@ -9,7 +9,6 @@ import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -67,15 +66,6 @@ public class ListedVault {
         this.labels = labels;
     }
 
-    private static OpenedRecord<UnlockMethodContentV1> keyOf(StoredMethod key) {
-        return key.sealedVaultKey()
-                .map(SealedVaultKey::publicKey)
-                .map(Base64.getEncoder().withoutPadding()::encodeToString)
-                .map(text -> new UnlockMethodContentV1(Optional.of(text), Optional.empty()))
-                .map(OpenedRecord::whole)
-                .orElse(NO_NAME);
-    }
-
     /** What does not open is in the list too, and it hides nothing else. The log says it. */
     public Household all(Tx tx, VaultRef ref, OpenVault open) {
         Optional<VaultContentV1> content = contents.open(tx, ref, open);
@@ -91,7 +81,7 @@ public class ListedVault {
                                         key.kind(),
                                         key.state(),
                                         key.createdAt(),
-                                        names.getOrDefault(key.id(), keyOf(key))))
+                                        names.getOrDefault(key.id(), NO_NAME)))
                         .toList();
         return new Household(ref.id().value(), content, keys);
     }

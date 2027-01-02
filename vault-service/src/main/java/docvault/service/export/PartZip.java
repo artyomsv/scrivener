@@ -101,9 +101,6 @@ final class PartZip implements AutoCloseable {
     void end() throws IOException {
         zip.closeEntry();
         String hash = HexFormat.of().formatHex(digest.digest());
-        if (name.equals("data/vault.json")) {
-            return;
-        }
         sums.append(hash).append("  ").append(name).append('\n');
     }
 
