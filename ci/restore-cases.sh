@@ -446,9 +446,9 @@ test_restore() {
 # Each code of the script has its row in the runbook.
 test_codes() {
   local code
-  for code in $(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u); do
+  while read -r code; do
     grep -qF "\`$code" "$work/docs/runbooks/R03-restore.md" || echo "$code"
-  done
+  done < <(grep -ohE '\b(fail|ask) "?[a-z]+_[a-z_]+' "$root"/deploy/ops/restore*.sh | sed -E 's/.*[ "]//' | sort -u)
 }
 
 # The block of commands in R03 that has this text
@@ -468,6 +468,7 @@ delete_old_places() {
     s/OLD_BUCKETS=.*/OLD_BUCKETS='vault control vault-1 control-1 vault-2'/
     s/OLD_VOLUMES=.*/OLD_VOLUMES='postgres-data postgres-data-1'/" >"$work/delete-old"
   (
+    # shellcheck disable=SC2329 # The runbook calls it.
     stack() { docker compose "$@"; }
     cd "$work"
     # shellcheck source=/dev/null
