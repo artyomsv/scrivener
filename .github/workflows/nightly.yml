@@ -50,6 +50,6 @@ jobs:
           code=0
           for pair in "chromium-headless-shell serial" "firefox serial-firefox" "webkit serial-webkit"; do
             read -r browser project <<<"$pair"
-            E2E_BROWSER=$browser ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list --project "$project" tests/settings/exportLine.spec.ts || code=1
+            E2E_BROWSER=$browser ci/browser-tests.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" --reporter list "--project=$project" tests/settings/exportLine.spec.ts || code=1
           done
           exit "$code"
