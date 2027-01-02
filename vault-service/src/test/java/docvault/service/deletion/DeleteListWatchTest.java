@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -166,7 +167,10 @@ class DeleteListWatchTest {
                 new RestoreDao() {
                     @Override
                     public boolean isOpen(Tx tx, TaskRow target) {
-                        test.deleteNow(user, DeletionTarget.UPLOAD, upload);
+                        // It has a transaction of its own, so it is another thread.
+                        CompletableFuture.runAsync(
+                                        () -> test.deleteNow(user, DeletionTarget.UPLOAD, upload))
+                                .join();
                         return false;
                     }
                 };

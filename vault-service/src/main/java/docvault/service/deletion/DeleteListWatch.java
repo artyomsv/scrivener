@@ -124,8 +124,14 @@ class DeleteListWatch {
             return canWork() ? lookAtAll(list.get()) : WITHOUT_THE_LOCK;
         } catch (ObjectStoreException e) {
             notChecked(e.fault(), Optional.empty());
-        } catch (RuntimeException _) {
-            notChecked(DeleteListFault.DATABASE_REFUSED, Optional.empty());
+        } catch (RuntimeException e) {
+            if (!closed) {
+                SafeLog.warn(
+                        LogEvent.DELETE_LIST_NOT_CHECKED,
+                        e,
+                        new CodeField(
+                                CodeField.Name.FAILURE_CODE, DeleteListFault.DATABASE_REFUSED));
+            }
         }
         return AFTER_A_FAULT;
     }

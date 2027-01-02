@@ -197,13 +197,14 @@ class RestoredMethodTest {
     }
 
     private RestoredUse useOf(MethodKind kind) {
+        MethodId method = new MethodId(methodOf(user, kind));
         return restored.asUser(
                 user,
                 tx -> {
                     VaultRef vault = new VaultDao().mine(tx).orElseThrow();
                     return methods()
                             .of(tx, vault, new UnlockMethodDao().all(tx, vault))
-                            .get(new MethodId(methodOf(user, kind)));
+                            .get(method);
                 });
     }
 
