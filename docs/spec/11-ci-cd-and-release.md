@@ -110,7 +110,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 1. The rules of 09, section 5.1 stay: actions pinned to a full commit ID, downloads checked with SHA-256, `persist-credentials: false`, texts of people only through `env`, no `pull_request_target`, no `workflow_run`, no trigger by a comment, no self-hosted runner, reports only as artifacts. This part changes rules 6 to 8 as follows.
 2. **Cancel:** an older run is cancelled only on pull requests. On `master` a running run always ends.
 3. **Names of the required checks are unique.** GitHub compares only the name of the job. So the jobs are called `ci gate`, `security gate`, `images gate`, `cluster gate`, not four times `gate`.
-4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. `ci/gate-needs.sh` compares the lists of `ci.yml` and `images.yml` with their jobs. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
+4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. `ci/gate-needs.sh` compares the lists of `ci.yml` and `images.yml` with their jobs. It is also red when no job reads an output of `changes`: then a job was lost together with its entry. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
 5. **A required check always starts.** No path filter on a `pull_request` trigger. Exception: `official-samples.yml`, which is no required check (section 4.11). A job without work ends green in seconds.
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
@@ -166,7 +166,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 5 min | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, `java-fast` and `java-build` 12 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 5 min | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`; nightly 02:41 UTC; by hand. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the trigger and the commit | Pull request only | 20 min | Pull request 9:00 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -192,7 +192,8 @@ A normal pull request starts at most 19 jobs: eleven in `ci.yml`, six in `images
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs. Before it, `ci/base-check.sh` (section 3, rule 14) | always |
 | `static` | Format, lint, wrapper check, the self-test of the job filter and the gate, `ci/self-tests.mjs`, `changelog` (section 8.4), question sets (part 06, section 18.1), consistency of the documents | always |
 | `self-tests-checks`, `self-tests-runs`, `self-tests-release` | The self-tests of the scripts in `ci/` and of `tools/`, each in one of the three jobs. Those of the scans are in `security.yml` | The files that these tests start, copy or read: scripts in `ci/`, `tools/`, `.github/workflows/`, and single files that a release reads |
-| `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
+| `java-fast` | Build of all modules and `testFast` with `arch`, both on a machine where Docker is stopped; OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
+| `java-build` | The checks of the build itself, all in `ci/gradle-base-check.sh` or `:build-logic:check`. Always: two builds give the same jar bytes. Only with the switch `build-rules`: the tests of `build-logic` with their planted faults, its own rules, and the new start of `arch` after a changed file | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `ci/gradle-base-check.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml`. `build-rules`: the same without the modules, `stack-tests/` and `fake-ai/` |
 | `java-services`, in three parts at the same time | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/ops/*.sql`, `deploy/images.lock`, `docs/architecture.md`, `docs/spec/README.md`, `docs/spec/02-data-model.md` and `docs/spec/09-build-deploy-operate.md` (their lists of tables, columns and rights), `ci/`, `.github/actions/`, `ci.yml` |
 | `java-services-parts` | `ci/java-services.mjs compare`: each compiled test class ran in exactly one part | The same as `java-services` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different or a library asks for a range of versions; the new files are then an artifact. Planted wrong hashes, missing lock entries and a range | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
@@ -204,6 +205,19 @@ A normal pull request starts at most 19 jobs: eleven in `ci.yml`, six in `images
 | `ci gate` | Result of all jobs above. It does not wait for the other gates: GitHub asks for all four before a merge (section 5) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
+
+**`java-build` is beside `java-fast`.** One job for both needed 520 to 825 s of its 900 s, and one run was stopped (02.01.2027). What each check protects, and why it starts when it must:
+
+| Check | Protects | Starts |
+|---|---|---|
+| Two builds give the same jar bytes | A release can be compared with its source | With each Java file, resource, library or plugin: each of them can bring a time, a path or another order into a jar |
+| Tests of `build-logic` | A wrong format, a warning, an Error Prone finding, a missing tier or test stops the build | With `build-rules`: they use small builds of their own, the plugins, the catalogue and the hashes, and no module |
+| `build-logic` keeps its own rules | The same rules for the plugins themselves | With `build-rules`: it changes only files of `build-logic` |
+| A changed file starts `arch` again | A rule never answers from an old result | With `build-rules`: `arch/build.gradle.kts` says which files `arch` reads, and the test of one rule shows it |
+
+- The fast tests run once, with Docker stopped. A second full run only for this needed 85 to 152 s. They always run (`--rerun`): a result from the cache says nothing about Docker.
+- The log names each class of `testFast` when it starts. So a stopped job shows what ran.
+- The limit of both jobs is at least 1.5 times their longest measured run.
 
 **The self-tests have own jobs.** In `static` they needed 10 to 15 minutes, and one run was stopped by its time limit (26.12.2026). They do not depend on the product, so most changes do not need them.
 
@@ -402,7 +416,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 | Cache | Content | Written by | Size (T) |
 |---|---|---|---|
-| Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
+| Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. `java-fast` also loads the libraries of the tests of `build-logic` before it saves, because `java-build` saves nothing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Virus signatures | The three files of ClamAV, about 113 MB, and the file in which `freshclam` remembers how long to wait. Written only by the full run | `nightly.yml` | 0.1 GB for each night, GitHub deletes them after 7 days |
 | List of the pictures | Name and SHA-256 of each picture of the browser set, for section 7.8. Only a pull request restores it | `images.yml` on `master` | 15 KB for each run |

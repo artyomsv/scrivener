@@ -69,7 +69,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release keycloak-update open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests"
+everything="java-fast java-build java-services dependency-files local-init ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release build-rules keycloak-update open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -86,36 +86,44 @@ test_paths() {
   same "the promises and the list of readable fields also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/architecture.md)"
   same "the decisions about a restore also test the database" "java-fast java-services" "$(files pull_request docs/spec/09-build-deploy-operate.md)"
   same "the texts of the user interface also test the UI" "java-fast ui images" "$(files pull_request docs/spec/08-user-interface.md)"
-  same "the test values of the keys also test the UI" "java-fast java-services ui docproc images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
-  same "the crypto of Java also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request vault-crypto/src/TEST.java)"
+  same "the test values of the keys also test the UI" "java-fast java-build java-services ui docproc images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
+  same "the crypto of Java also tests docproc" "java-fast java-build java-services docproc images semgrep" "$(files pull_request vault-crypto/src/TEST.java)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
   same "a page of the design is a document" "java-fast" "$(files pull_request design/reference/TEST/a.html)"
   same "the list of the reference pictures also makes pictures" "java-fast ui images" "$(files pull_request design/reference/index.json)"
   same "a changelog fragment is a document" "java-fast" "$(files pull_request changelog.d/none-TEST.md)"
-  same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
-  same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
-  same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
-  same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
-  same "the hashes of the Java libraries" "java-fast java-services dependency-files docproc images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
-  same "the lock file of the plugins in the settings" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request settings-gradle.lockfile)"
-  same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
-  same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
+  same "a Java module" "java-fast java-build java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
+  same "a Markdown file inside a module is an image input" "java-fast java-build java-services images semgrep" "$(files pull_request agent/TEST.md)"
+  same "the build file of a module" "java-fast java-build java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
+  same "a Java lock file" "java-fast java-build java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
+  same "the hashes of the Java libraries" "java-fast java-build java-services dependency-files docproc images build-rules semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
+  same "the lock file of the plugins in the settings" "java-fast java-build java-services dependency-files images build-rules semgrep dependency-scan licence-check" "$(files pull_request settings-gradle.lockfile)"
+  same "the job contract also tests docproc" "java-fast java-build java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
+  same "a sandbox module needs the cluster" "java-fast java-build java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
   same "the UI" "java-fast ui images semgrep" "$(files pull_request ui/src/TEST.ts)"
   same "the browser tests" "java-fast ui images semgrep" "$(files pull_request e2e/tests/TEST.spec.ts)"
   same "the end of a vault after a test starts its proof" "java-fast ui images open-vaults semgrep" "$(files pull_request e2e/fixtures/vaultUser.ts)"
-  same "the limit of open vaults starts the proof" "java-fast java-services images open-vaults semgrep" \
+  same "the limit of open vaults starts the proof" "java-fast java-build java-services images open-vaults semgrep" \
     "$(files pull_request vault-service/src/main/java/docvault/service/session/OpenVaults.java)"
   same "the script of the browser set starts the proof" \
     "java-fast java-services dependency-files ui docproc images open-vaults semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/browser-set.sh)"
+  same "a convention plugin starts the checks of the build" \
+    "java-fast java-build java-services dependency-files docproc images build-rules semgrep" \
+    "$(files pull_request build-logic/src/main/kotlin/TEST.kt)"
+  same "the list of scanned files starts the checks of the build" "java-fast java-build java-services dependency-files images build-rules semgrep" \
+    "$(files pull_request arch/build.gradle.kts)"
+  same "the script of the checks of the build starts them" \
+    "java-fast java-build java-services dependency-files ui docproc images build-rules semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "$(files pull_request ci/gradle-base-check.sh)"
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
   same "the chart" "java-fast images cluster chart-install semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
-  same "the gateway needs the cluster and tests docproc" "java-fast java-services docproc images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
+  same "the gateway needs the cluster and tests docproc" "java-fast java-build java-services docproc images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install self-tests-release keycloak-update semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "a new tool for the cluster runs its tests again" \
-    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "java-fast java-build java-services dependency-files ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release build-rules semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/tools.lock)"
   same "the file of Calico runs the tests of the cluster" \
     "java-fast java-services dependency-files ui docproc images chart-install self-tests-checks semgrep dependency-scan licence-check private-mode-check scan-tests" \
@@ -126,7 +134,7 @@ test_paths() {
   same "a tool with a self-test starts it" "java-fast images self-tests-release semgrep" "$(files pull_request tools/changelog/TEST.mjs)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the realm of Keycloak" "java-fast java-services local-init images keycloak-update semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
-  same "a migration of the database" "java-fast java-services local-init images self-tests-release semgrep" \
+  same "a migration of the database" "java-fast java-build java-services local-init images self-tests-release semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
   same "the SQL after a restore" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/ops/TEST.sql)"
@@ -264,9 +272,12 @@ test_gate() {
 }
 
 needs() { # the lines of the jobs
-  local code=0
   printf 'on:\n  push:\njobs:\n%s\n' "$1" >"$work/workflow.yml"
-  "$scripts/gate-needs.sh" "$work/workflow.yml" >/dev/null 2>&1 || code=$?
+  needs_of "$work/workflow.yml"
+}
+needs_of() { # workflow file
+  local code=0
+  "$scripts/gate-needs.sh" "$1" >/dev/null 2>&1 || code=$?
   echo "exit $code"
 }
 
@@ -280,6 +291,30 @@ test_gate_needs() {
   same "needs: a comment is not a job" "exit 0" "$(needs $'  # TEST-c:\n'"$jobs"$'\n    needs: [TEST-a, TEST-b]')"
   same "needs: a gate without a list" "exit 2" "$(needs "$jobs")"
   same "needs: no jobs" "exit 2" "$(needs "")"
+
+  jobs=$'  changes:\n    outputs:\n      TEST-a: TEST # TEST\n    steps: []\n  gate:\n    needs: [changes, TEST-a]\n  TEST-a:\n'
+  same "needs: a job reads its output of changes" "exit 0" "$(needs "$jobs"$'    if: needs.changes.outputs.TEST-a == true')"
+  same "needs: no job reads an output of changes" "exit 1" "$(needs "$jobs"$'    # if: needs.changes.outputs.TEST-a == true')"
+  same "needs: a job reads an output that changes does not have" "exit 1" \
+    "$(needs "$jobs"$'    if: needs.changes.outputs.TEST-a == true && needs.changes.outputs.TEST-b == true')"
+}
+
+# The real job java-build cannot go without a red check.
+test_java_build() {
+  local copy=$work/java-build.yml result
+  local changes='"changes":{"result":"success","outputs":{"java-build":"true","build-rules":"true"}}'
+  same "java-build: ci.yml is complete" "exit 0" "$(needs_of "$workflow")"
+  sed '/^      - java-build$/d' "$workflow" >"$copy"
+  same "java-build: it is not in the list of the gate" "exit 1" "$(needs_of "$copy")"
+  awk '/^  [^ ]/ { off = ($1 == "java-build:") } !off' "$workflow" >"$copy"
+  same "java-build: the job is lost" "exit 1" "$(needs_of "$copy")"
+  sed -i '/^      - java-build$/d' "$copy"
+  same "java-build: the job and its place in the list are lost" "exit 1" "$(needs_of "$copy")"
+  for result in cancelled failure skipped; do
+    same "java-build: it has work and is $result" "exit 1" "$(gate "{$changes,\"java-build\":{\"result\":\"$result\"}}")"
+  done
+  same "java-build: the paths switched it off" "exit 0" \
+    "$(gate "{${changes//true/false},\"java-build\":{\"result\":\"skipped\"}}")"
 }
 
 # Each machine of the job browser-repeat must get its own part. With 3/3 on all three machines a test runs
@@ -360,10 +395,20 @@ test_commits
 test_stacked
 test_gate
 test_gate_needs
+test_java_build
 test_own_parts
 test_fault_limit
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'
+  plant "a Java module" changes.paths '/^place vault-service/s/ java-build//'
+  plant "a convention plugin starts the checks of the build" changes.paths '/^place build-logic/s/ build-rules//'
+  plant "the list of scanned files starts the checks of the build" changes.paths '/^place arch/s/ build-rules//'
+  plant "the script of the checks of the build starts them" changes.paths '/^extra ci.gradle-base-check.sh/d'
+  plant "needs: no job reads an output of changes" gate-needs.sh 's/if (!(name in read))/if (0)/'
+  plant "needs: a job reads an output that changes does not have" gate-needs.sh 's/if (!(name in has))/if (0)/'
+  plant "java-build: the job and its place in the list are lost" gate-needs.sh 's/if (!(name in read))/if (0)/'
+  plant "java-build: ci.yml is complete" ci.yml '/^      - java-build$/d'
+  plant "java-build: it is not in the list of the gate" gate-needs.sh 's/^  exit 1$/  exit 0/'
   plant "a lock file in an unknown folder is unknown" changes.sh 's/\[\[ .* == extra \]\] || known=yes/known=yes/'
   plant "a push with a zero ID switches on everything" changes.sh 's/everything "there is no commit before"/true/;s/everything "the list of files is empty"/true/'
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
